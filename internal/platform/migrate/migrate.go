@@ -3,7 +3,6 @@ package migrate
 import (
 	"context"
 	"crypto/sha256"
-	"embed"
 	"encoding/hex"
 	"fmt"
 	"io/fs"
@@ -11,10 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	dbschema "github.com/qunv/remotee/db"
 )
-
-//go:embed migrations/*.sql
-var migrationFS embed.FS
 
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 	conn, err := pool.Acquire(ctx)
@@ -31,7 +28,7 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 	if _, err = conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS remotee_schema_migrations(name TEXT PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`); err != nil {
 		return err
 	}
-	entries, err := fs.ReadDir(migrationFS, "migrations")
+	entries, err := fs.ReadDir(dbschema.Migrations, "migrations")
 	if err != nil {
 		return err
 	}
@@ -41,7 +38,7 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 			continue
 		}
 		name := entry.Name()
-		data, err := migrationFS.ReadFile("migrations/" + name)
+		data, err := dbschema.Migrations.ReadFile("migrations/" + name)
 		if err != nil {
 			return err
 		}

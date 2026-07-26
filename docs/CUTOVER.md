@@ -144,7 +144,7 @@ Kiểm tra thêm:
 - Office Preview trả PDF với `X-Frame-Options: SAMEORIGIN` và cache miss/hit đúng revision;
 - login và File Request password trả `429` cùng `Retry-After` sau ngưỡng thất bại;
 - body/header vượt giới hạn trả `413/431`;
-- migration chạy được trên schema legacy mới và lần chạy thứ hai idempotent;
+- `001_init.sql` chạy được trên database mới lẫn schema pre-consolidation, xoá toàn bộ bảng `firmware_*` và idempotent ở lần chạy thứ hai;
 - restart dọn archive/Office staging orphan và app trở lại healthy;
 - backup/restore drill phục hồi PostgreSQL và `.private-drive/state.json`, đồng thời kiểm tra SHA-256 bundle;
 - `/healthz` chứa version/commit/build time; `/metrics` trả `401/200` đúng token và operations snapshot có process/database state;
@@ -238,7 +238,7 @@ Rollback toàn bộ vẫn có thể dùng một image C++ bất biến được 
 5. Giữ nguyên PostgreSQL schema, Samba root và profile media volume.
 6. Tắt Docker mutations trong rollback artifact trừ khi change approval yêu cầu rõ ràng.
 
-Không rollback migration `020_remotee_session_bridge.sql` hoặc `021_public_share_unlock_sessions.sql`; các bảng/cột bổ sung tương thích và không cản C++ standalone.
+Không chỉnh sửa checksum của `001_init.sql` sau khi đã phát hành. Migration hợp nhất giữ các bảng session/share cần thiết nhưng chủ động xoá toàn bộ bảng `firmware_*`; rollback ứng dụng không được giả định các bảng firmware vẫn tồn tại.
 
 Rollback theo từng route không còn được hỗ trợ trong runtime Go-only vì fallback proxy đã bị xóa. Thực hiện bằng revert commit hoặc deploy image Go trước đó.
 

@@ -13,6 +13,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
+COPY db ./db
 COPY internal ./internal
 RUN LDFLAGS="-s -w \
       -X github.com/qunv/remotee/internal/platform/buildinfo.Version=${REMOTEE_VERSION} \

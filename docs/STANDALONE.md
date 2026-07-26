@@ -8,7 +8,7 @@
 remotee/
 ├── cmd/ and internal/          Go source
 ├── config/                     runtime configuration
-├── db/migrations/              bootstrap schema 001–019
+├── db/migrations/              canonical idempotent schema (`001_init.sql`)
 ├── ui/                         static web application
 ├── test/smoke/                 runtime and operational gates
 ├── tools/                      backup, release and deployment tooling
@@ -22,7 +22,7 @@ remotee/
 └── go.mod / go.sum
 ```
 
-Go migrations `020` and `021` are embedded in `internal/platform/migrate`. A new PostgreSQL database is bootstrapped with `db/migrations/001–019`, then the application or `remotee-migrate` applies the embedded migrations. Schema migrations never seed a known administrator password; on the first application startup, `REMOTEE_BOOTSTRAP_ADMIN_PASSWORD` must be supplied when no active admin exists.
+`db/migrations/001_init.sql` is the single canonical schema source. PostgreSQL bootstrap and the Go `remotee-migrate` command use the same embedded file. The migration is idempotent, consolidates pre-existing Remotee schemas, and removes all `firmware_*` tables. It never seeds a known administrator password; on the first application startup, `REMOTEE_BOOTSTRAP_ADMIN_PASSWORD` must be supplied when no active admin exists.
 
 ## Independence rules
 

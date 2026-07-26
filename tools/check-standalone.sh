@@ -17,7 +17,7 @@ trap cleanup EXIT
 required=(
   Dockerfile Makefile go.mod go.sum
   config/remotee.json
-  db/migrations/001_initial_schema.sql
+  db/migrations/001_init.sql
   docker-compose.yml docker-compose.local.yml docker-compose.release.yml
   ui/index.html
   tools/backup-remotee.sh tools/deploy-production.sh

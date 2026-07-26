@@ -104,7 +104,7 @@ database_name="${REMOTEE_DATABASE_NAME:-benzen-database}"
 docker exec "$postgres_container" pg_isready -U "$database_user" -d "$database_name" >/dev/null
 schema_present="$(docker exec "$postgres_container" psql -At -v ON_ERROR_STOP=1 -U "$database_user" -d "$database_name" -c "SELECT to_regclass('public.app_users') IS NOT NULL")"
 if [[ "$schema_present" != t ]]; then
-  echo "Database schema is missing app_users; apply db/migrations/001-019 before deployment" >&2
+  echo "Database schema is missing app_users; apply db/migrations/001_init.sql before deployment" >&2
   exit 1
 fi
 admin_present="$(docker exec "$postgres_container" psql -At -v ON_ERROR_STOP=1 -U "$database_user" -d "$database_name" -c "SELECT EXISTS(SELECT 1 FROM app_users WHERE role='admin' AND active=TRUE)")"

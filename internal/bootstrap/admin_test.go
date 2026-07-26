@@ -41,7 +41,7 @@ func TestEnsureAdminExplainsMissingFirstBootPassword(t *testing.T) {
 }
 
 func TestInitialMigrationDoesNotSeedKnownAdministratorPassword(t *testing.T) {
-	path := filepath.Join("..", "..", "db", "migrations", "001_initial_schema.sql")
+	path := filepath.Join("..", "..", "db", "migrations", "001_init.sql")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

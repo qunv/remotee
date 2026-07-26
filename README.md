@@ -58,6 +58,8 @@ make smoke
 
 `REMOTEE_BOOTSTRAP_ADMIN_PASSWORD` is used only when the database has no active administrator. Supply it for the first startup of a fresh database, then remove it from `.env` or the production runtime environment after the administrator has been created. Existing installations with an active admin do not require it.
 
+Database schema được quản lý bởi một file duy nhất: `db/migrations/001_init.sql`. File này được PostgreSQL bootstrap và Go migrator dùng chung, có thể chạy lại an toàn, đồng thời loại bỏ toàn bộ bảng `firmware_*`.
+
 Để chứng minh project không đọc bất kỳ file nào từ thư mục cha:
 
 ```bash

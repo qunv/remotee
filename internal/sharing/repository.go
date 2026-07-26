@@ -153,36 +153,17 @@ ON CONFLICT DO NOTHING`, token, recipients, creatorID)
 	return item, nil
 }
 
-// Revoke preserves the legacy firmware bridge semantics: a mirrored firmware
-// share revokes both the firmware record and its file_shares mirror, while a
-// normal Private Drive share only updates file_shares.
 func (r *Repository) Revoke(ctx context.Context, token string, actorID int64, admin bool) (bool, error) {
 	var revoked bool
 	err := r.pool.QueryRow(ctx, `
-WITH bridge_info AS (
-  SELECT bridge.firmware_share_id,bridge.file_share_token,firmware.created_by,firmware.revoked_at
-  FROM firmware_file_share_bridge bridge
-  JOIN firmware_share_links firmware ON firmware.id=bridge.firmware_share_id
-  WHERE bridge.file_share_token=$1
-), firmware_target AS (
-  SELECT * FROM bridge_info
-  WHERE revoked_at IS NULL AND ($3::boolean OR created_by=$2)
-), revoked_firmware AS (
-  UPDATE firmware_share_links firmware SET revoked_at=NOW()
-  FROM firmware_target target WHERE firmware.id=target.firmware_share_id
-  RETURNING firmware.id
-), revoked_firmware_file AS (
-  UPDATE file_shares share SET revoked_at=NOW()
-  FROM firmware_target target WHERE share.token=target.file_share_token
-  RETURNING share.token
-), revoked_regular AS (
-  UPDATE file_shares share SET revoked_at=NOW()
-  WHERE share.token=$1 AND share.revoked_at IS NULL
-    AND NOT EXISTS(SELECT 1 FROM bridge_info)
-    AND ($3::boolean OR share.created_by=$2)
-  RETURNING share.token
+WITH revoked_share AS (
+  UPDATE file_shares
+  SET revoked_at=NOW()
+  WHERE token=$1 AND revoked_at IS NULL
+    AND ($3::boolean OR created_by=$2)
+  RETURNING token
 )
-SELECT EXISTS(SELECT 1 FROM revoked_firmware) OR EXISTS(SELECT 1 FROM revoked_regular)`, token, actorID, admin).Scan(&revoked)
+SELECT EXISTS(SELECT 1 FROM revoked_share)`, token, actorID, admin).Scan(&revoked)
 	return revoked, err
 }
 

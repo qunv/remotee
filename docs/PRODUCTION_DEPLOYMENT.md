@@ -156,7 +156,7 @@ Không xóa C++ source hoặc rollback image trong observation window. Trước 
 
 - preflight;
 - pre-deployment backup;
-- legacy + Go migrations;
+- the canonical idempotent `001_init.sql` migration;
 - immutable release Compose startup;
 - authenticated smoke;
 - build/health/metrics/Docker isolation verification;
