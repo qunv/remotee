@@ -133,11 +133,29 @@ func (s *Service) createSession(ctx context.Context, p access.Principal, ip, ua 
 	err = s.pool.QueryRow(ctx, `WITH known AS (SELECT EXISTS(SELECT 1 FROM account_sessions WHERE user_id=$1 AND ip_address=$4::inet AND user_agent=$5 AND created_at>=NOW()-INTERVAL '90 days') value), inserted AS (INSERT INTO account_sessions(session_key,token_hash,user_id,ip_address,user_agent,device_name,expires_at) VALUES($2::uuid,$3,$1,$4::inet,$5,$6,NOW()+($7::bigint*INTERVAL '1 second')) RETURNING session_key), notice AS (INSERT INTO security_notifications(user_id,kind,title,message,details) SELECT $1,'new_login','Đăng nhập mới','Tài khoản vừa đăng nhập từ '||$6||' ('||$4||').',jsonb_build_object('ipAddress',$4,'deviceName',$6) FROM known WHERE NOT known.value RETURNING id) SELECT NOT known.value FROM known,inserted`, p.ID, credential.ID, credential.TokenHash, ip, ua, deviceName(ua), s.cfg.Server.SessionLifetimeSeconds).Scan(&newDevice)
 	return credential, newDevice, err
 }
+
+const resolveSessionQuery = `
+WITH candidate AS MATERIALIZED (
+  SELECT sess.session_key,u.id,u.username,u.display_name,u.role::text role
+  FROM account_sessions sess
+  JOIN app_users u ON u.id=sess.user_id
+  WHERE sess.token_hash=$1 AND sess.revoked_at IS NULL AND sess.expires_at>NOW() AND u.active=TRUE
+  LIMIT 1
+), touched AS (
+  UPDATE account_sessions sess
+  SET last_seen_at=NOW()
+  FROM candidate
+  WHERE sess.session_key=candidate.session_key
+    AND sess.last_seen_at<NOW()-INTERVAL '30 seconds'
+  RETURNING sess.session_key
+)
+SELECT id,username,display_name,role,session_key::text FROM candidate`
+
 func (s *Service) resolveSession(ctx context.Context, token string) (access.Principal, error) {
 	var p access.Principal
 	var role string
 	tokenHash := cryptox.SHA256Hex(token)
-	err := s.pool.QueryRow(ctx, `UPDATE account_sessions sess SET last_seen_at=CASE WHEN sess.last_seen_at<NOW()-INTERVAL '30 seconds' THEN NOW() ELSE sess.last_seen_at END FROM app_users u WHERE sess.token_hash=$1 AND sess.user_id=u.id AND sess.revoked_at IS NULL AND sess.expires_at>NOW() AND u.active=TRUE RETURNING u.id,u.username,u.display_name,u.role::text,sess.session_key::text`, tokenHash).Scan(&p.ID, &p.Username, &p.DisplayName, &role, &p.SessionID)
+	err := s.pool.QueryRow(ctx, resolveSessionQuery, tokenHash).Scan(&p.ID, &p.Username, &p.DisplayName, &role, &p.SessionID)
 	if err != nil {
 		return p, err
 	}
@@ -148,11 +166,30 @@ func (s *Service) resolveSession(ctx context.Context, token string) (access.Prin
 	p.Role = parsed
 	return p, nil
 }
+
+const resolveTokenQuery = `
+WITH candidate AS MATERIALIZED (
+  SELECT t.id token_id,u.id,u.username,u.display_name,u.role::text role
+  FROM api_tokens t
+  JOIN app_users u ON u.id=t.user_id
+  WHERE t.token_hash=encode(digest($1,'sha256'),'hex')
+    AND t.revoked_at IS NULL AND t.expires_at>NOW() AND u.active=TRUE
+    AND (t.scopes?'all' OR t.scopes?$2)
+  LIMIT 1
+), touched AS (
+  UPDATE api_tokens token
+  SET last_used_at=NOW()
+  FROM candidate
+  WHERE token.id=candidate.token_id
+    AND (token.last_used_at IS NULL OR token.last_used_at<NOW()-INTERVAL '5 minutes')
+  RETURNING token.id
+)
+SELECT id,username,display_name,role FROM candidate`
+
 func (s *Service) resolveToken(ctx context.Context, token, scope string) (access.Principal, error) {
 	var p access.Principal
 	var role string
-	var tokenID int64
-	err := s.pool.QueryRow(ctx, `SELECT t.id,u.id,u.username,u.display_name,u.role::text FROM api_tokens t JOIN app_users u ON u.id=t.user_id WHERE t.token_hash=encode(digest($1,'sha256'),'hex') AND t.revoked_at IS NULL AND t.expires_at>NOW() AND u.active=TRUE AND (t.scopes?'all' OR t.scopes?$2) LIMIT 1`, token, scope).Scan(&tokenID, &p.ID, &p.Username, &p.DisplayName, &role)
+	err := s.pool.QueryRow(ctx, resolveTokenQuery, token, scope).Scan(&p.ID, &p.Username, &p.DisplayName, &role)
 	if err != nil {
 		return p, err
 	}
@@ -162,7 +199,6 @@ func (s *Service) resolveToken(ctx context.Context, token, scope string) (access
 	}
 	p.Role = parsed
 	p.APIToken = true
-	_, _ = s.pool.Exec(ctx, "UPDATE api_tokens SET last_used_at=NOW() WHERE id=$1", tokenID)
 	return p, nil
 }
 
