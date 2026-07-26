@@ -19,15 +19,20 @@ func (s *Service) media(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.BadRequest(err.Error())
 	}
-	info, err := os.Lstat(target.Absolute)
-	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+	file, err := volume.Root.Open(target.Relative)
+	if err != nil {
 		return httpx.BadRequest("Chỉ có thể xem trước tệp media thông thường.")
 	}
-	mimeType, ok := mediaMimeType(target.Absolute)
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return httpx.BadRequest("Chỉ có thể xem trước tệp media thông thường.")
+	}
+	mimeType, ok := mediaMimeType(target.Relative)
 	if !ok {
 		return &httpx.Error{Status: http.StatusUnsupportedMediaType, Message: "Định dạng tệp này không hỗ trợ xem trước trực tiếp."}
 	}
-	return serveManagedFile(w, r, target.Absolute, filepath.Base(target.Absolute), mimeType, false)
+	return serveManagedFile(w, r, file, info, filepath.Base(target.Relative), mimeType, false)
 }
 
 func (s *Service) download(w http.ResponseWriter, r *http.Request) error {
@@ -39,23 +44,19 @@ func (s *Service) download(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.BadRequest(err.Error())
 	}
-	info, err := os.Lstat(target.Absolute)
-	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
-		return httpx.BadRequest("Chỉ có thể tải tệp thông thường.")
-	}
-	return serveManagedFile(w, r, target.Absolute, filepath.Base(target.Absolute), "application/octet-stream", true)
-}
-
-func serveManagedFile(w http.ResponseWriter, r *http.Request, path, name, mimeType string, download bool) error {
-	file, err := os.Open(path)
+	file, err := volume.Root.Open(target.Relative)
 	if err != nil {
-		return httpx.NotFound("Không tìm thấy tệp.")
+		return httpx.BadRequest("Chỉ có thể tải tệp thông thường.")
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return httpx.NotFound("Không tìm thấy tệp.")
+		return httpx.BadRequest("Chỉ có thể tải tệp thông thường.")
 	}
+	return serveManagedFile(w, r, file, info, filepath.Base(target.Relative), "application/octet-stream", true)
+}
+
+func serveManagedFile(w http.ResponseWriter, r *http.Request, file *os.File, info os.FileInfo, name, mimeType string, download bool) error {
 	w.Header().Set("Content-Type", mimeType)
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")

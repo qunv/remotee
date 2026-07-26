@@ -55,7 +55,7 @@ func (s *Service) uploadMessage(w http.ResponseWriter, r *http.Request) error {
 	cleanup := true
 	defer func() {
 		if cleanup {
-			removePaths(uploadedPaths)
+			s.removeUploadedPaths(uploadedPaths)
 		}
 	}()
 
@@ -97,7 +97,7 @@ func (s *Service) uploadMessage(w http.ResponseWriter, r *http.Request) error {
 			if remaining <= 0 {
 				return httpx.BadRequest("Tên hoặc dung lượng tệp tải lên không hợp lệ.")
 			}
-			directory, err := s.files.MkdirAllNoSymlinks(
+			_, err := s.files.MkdirAllNoSymlinks(
 				filepath.ToSlash(filepath.Join(chatStorageDirectory, fmt.Sprintf("%d", conversationID))), 0o750,
 			)
 			if err != nil {
@@ -107,19 +107,19 @@ func (s *Service) uploadMessage(w http.ResponseWriter, r *http.Request) error {
 			if err != nil {
 				return httpx.ServiceUnavailable("Không thể tạo tên tệp an toàn.", err)
 			}
-			destination := filepath.Join(directory, storedName)
+			storagePath := filepath.ToSlash(filepath.Join(chatStorageDirectory, fmt.Sprintf("%d", conversationID), storedName))
 			counter := &countingReader{reader: part}
-			if err := filesystem.AtomicWrite(destination, 0o640, remaining, counter); err != nil {
+			if err := s.files.AtomicWrite(storagePath, 0o640, remaining, counter); err != nil {
 				if errors.Is(err, filesystem.ErrTooLarge) {
 					return httpx.BadRequest("Tên hoặc dung lượng tệp tải lên không hợp lệ.")
 				}
 				return httpx.ServiceUnavailable("Không thể lưu tệp đính kèm.", err)
 			}
 			totalBytes += counter.count
-			uploadedPaths = append(uploadedPaths, destination)
+			uploadedPaths = append(uploadedPaths, storagePath)
 			uploaded = append(uploaded, attachmentInput{
 				Source:       "upload",
-				StoragePath:  filepath.ToSlash(filepath.Join(chatStorageDirectory, fmt.Sprintf("%d", conversationID), storedName)),
+				StoragePath:  storagePath,
 				OriginalName: originalName,
 				MimeType:     mimeTypeForName(originalName),
 				FileSize:     counter.count,
@@ -189,15 +189,15 @@ WHERE attachment.id=$1 AND member.user_id=$2 AND message.revoked_at IS NULL
 	if fileSize < 0 {
 		return httpx.NotFound("Tệp đính kèm không hợp lệ.")
 	}
-	return serveAttachmentFile(w, r, resolved, originalName, mimeType)
-}
-
-func serveAttachmentFile(w http.ResponseWriter, r *http.Request, path, originalName, mimeType string) error {
-	file, err := os.Open(path)
+	file, err := s.files.Open(resolved)
 	if err != nil {
 		return httpx.NotFound("Tệp đính kèm không còn tồn tại.")
 	}
 	defer file.Close()
+	return serveAttachmentFile(w, r, file, originalName, mimeType)
+}
+
+func serveAttachmentFile(w http.ResponseWriter, r *http.Request, file *os.File, originalName, mimeType string) error {
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		return httpx.NotFound("Tệp đính kèm không còn tồn tại.")
@@ -238,11 +238,10 @@ func (s *Service) resolveAttachmentPath(source, storagePath string) (string, err
 	if source != "upload" && source != "samba" {
 		return "", errors.New("Tệp đính kèm không hợp lệ.")
 	}
-	resolved, err := s.files.ResolveNoSymlinks(clean)
-	if err != nil {
+	if _, err := s.files.Stat(clean); err != nil {
 		return "", errors.New("Không thể truy cập tệp đính kèm.")
 	}
-	return resolved, nil
+	return filepath.ToSlash(clean), nil
 }
 
 func multipartFileName(part *multipart.Part) string {
@@ -303,8 +302,8 @@ func (r *countingReader) Read(buffer []byte) (int, error) {
 	return read, err
 }
 
-func removePaths(paths []string) {
+func (s *Service) removeUploadedPaths(paths []string) {
 	for _, path := range paths {
-		_ = os.Remove(path)
+		_ = s.files.Remove(path, false)
 	}
 }

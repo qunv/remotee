@@ -16,8 +16,9 @@ var (
 )
 
 type Root struct {
-	path string
-	real string
+	path     string
+	real     string
+	identity os.FileInfo
 }
 
 func OpenRoot(path string) (*Root, error) {
@@ -28,12 +29,16 @@ func OpenRoot(path string) (*Root, error) {
 	clean := filepath.Clean(absolute)
 	real, err := filepath.EvalSymlinks(clean)
 	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		}
-		real = clean
+		return nil, err
 	}
-	return &Root{path: clean, real: real}, nil
+	info, err := os.Stat(real)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("filesystem root is not a directory")
+	}
+	return &Root{path: real, real: real, identity: info}, nil
 }
 func (r *Root) Path() string { return r.path }
 func CleanRelative(value string) (string, error) {
@@ -168,36 +173,5 @@ func (r *Root) ResolveNoSymlinks(relative string) (string, error) {
 // MkdirAllNoSymlinks creates a relative directory tree while rejecting
 // symlink and non-directory components.
 func (r *Root) MkdirAllNoSymlinks(relative string, perm fs.FileMode) (string, error) {
-	clean, err := CleanRelative(relative)
-	if err != nil {
-		return "", err
-	}
-	rootInfo, err := os.Lstat(r.path)
-	if err != nil {
-		return "", err
-	}
-	if rootInfo.Mode()&os.ModeSymlink != 0 || !rootInfo.IsDir() {
-		return "", ErrOutsideRoot
-	}
-	current := r.path
-	if clean == "" {
-		return current, nil
-	}
-	for _, component := range strings.Split(filepath.ToSlash(clean), "/") {
-		current = filepath.Join(current, component)
-		info, statErr := os.Lstat(current)
-		if errors.Is(statErr, os.ErrNotExist) {
-			if err := os.Mkdir(current, perm); err != nil && !errors.Is(err, os.ErrExist) {
-				return "", err
-			}
-			info, statErr = os.Lstat(current)
-		}
-		if statErr != nil {
-			return "", statErr
-		}
-		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-			return "", ErrOutsideRoot
-		}
-	}
-	return current, nil
+	return r.mkdirAllNoSymlinks(relative, perm)
 }

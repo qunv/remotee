@@ -142,11 +142,11 @@ func TestResolveAttachmentPathEnforcesSourcePolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := service.resolveAttachmentPath("upload", ".server-manager-chat/1/stored"); err != nil || got != internal {
-		t.Fatalf("upload path = %q, %v", got, err)
+	if got, err := service.resolveAttachmentPath("upload", ".server-manager-chat/1/stored"); err != nil || got != ".server-manager-chat/1/stored" {
+		t.Fatalf("upload path = %q, %v (absolute fixture %q)", got, err, internal)
 	}
-	if got, err := service.resolveAttachmentPath("samba", "docs/report.pdf"); err != nil || got != samba {
-		t.Fatalf("samba path = %q, %v", got, err)
+	if got, err := service.resolveAttachmentPath("samba", "docs/report.pdf"); err != nil || got != "docs/report.pdf" {
+		t.Fatalf("samba path = %q, %v (absolute fixture %q)", got, err, samba)
 	}
 	for _, item := range []struct{ source, path string }{
 		{"upload", "docs/report.pdf"},
@@ -173,8 +173,13 @@ func TestServeAttachmentFileSupportsRangeAndDownload(t *testing.T) {
 
 	rangeRequest := httptest.NewRequest(http.MethodGet, "/api/chat/attachments/1", nil)
 	rangeRequest.Header.Set("Range", "bytes=2-5")
+	rangeFile, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rangeFile.Close()
 	rangeResponse := httptest.NewRecorder()
-	if err := serveAttachmentFile(rangeResponse, rangeRequest, path, "video.bin", "application/octet-stream"); err != nil {
+	if err := serveAttachmentFile(rangeResponse, rangeRequest, rangeFile, "video.bin", "application/octet-stream"); err != nil {
 		t.Fatal(err)
 	}
 	result := rangeResponse.Result()
@@ -189,9 +194,14 @@ func TestServeAttachmentFileSupportsRangeAndDownload(t *testing.T) {
 		t.Fatalf("missing streaming security headers: %v", result.Header)
 	}
 
+	downloadFile, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer downloadFile.Close()
 	downloadRequest := httptest.NewRequest(http.MethodGet, "/api/chat/attachments/1?download=1", nil)
 	downloadResponse := httptest.NewRecorder()
-	if err := serveAttachmentFile(downloadResponse, downloadRequest, path, "báo cáo.pdf", "application/pdf"); err != nil {
+	if err := serveAttachmentFile(downloadResponse, downloadRequest, downloadFile, "báo cáo.pdf", "application/pdf"); err != nil {
 		t.Fatal(err)
 	}
 	disposition := downloadResponse.Header().Get("Content-Disposition")

@@ -2,6 +2,7 @@ package filesystem
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -78,6 +79,101 @@ func TestResolveNoSymlinksRejectsInternalSymlink(t *testing.T) {
 	resolved, err := root.ResolveNoSymlinks("target.txt")
 	if err != nil || resolved != filepath.Join(rootPath, "target.txt") {
 		t.Fatalf("resolved = %q, %v", resolved, err)
+	}
+}
+
+func TestSecureOpenDescriptorSurvivesPathReplacement(t *testing.T) {
+	rootPath := t.TempDir()
+	safePath := filepath.Join(rootPath, "document.txt")
+	if err := os.WriteFile(safePath, []byte("safe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outside, []byte("outside"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := OpenRoot(rootPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := root.Open("document.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if err := os.Rename(safePath, filepath.Join(rootPath, "original.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, safePath); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if _, err := file.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := io.ReadAll(file)
+	if err != nil || string(opened) != "safe" {
+		t.Fatalf("opened descriptor = %q, %v", opened, err)
+	}
+	if _, err := root.Open("document.txt"); !errors.Is(err, ErrOutsideRoot) {
+		t.Fatalf("replacement symlink open error = %v", err)
+	}
+}
+
+func TestSecureAtomicWriteReplacesSymlinkWithoutFollowingIt(t *testing.T) {
+	rootPath := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outside, []byte("outside"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	destination := filepath.Join(rootPath, "value.txt")
+	if err := os.Symlink(outside, destination); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	root, err := OpenRoot(rootPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := root.AtomicWrite("value.txt", 0o600, 32, strings.NewReader("updated")); err != nil {
+		t.Fatal(err)
+	}
+	outsideData, err := os.ReadFile(outside)
+	if err != nil || string(outsideData) != "outside" {
+		t.Fatalf("outside target changed = %q, %v", outsideData, err)
+	}
+	info, err := os.Lstat(destination)
+	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		t.Fatalf("destination was not replaced safely: %v, %v", info, err)
+	}
+	data, err := os.ReadFile(destination)
+	if err != nil || string(data) != "updated" {
+		t.Fatalf("destination = %q, %v", data, err)
+	}
+}
+
+func TestSecureRootRejectsDirectoryReplacement(t *testing.T) {
+	parent := t.TempDir()
+	rootPath := filepath.Join(parent, "root")
+	if err := os.Mkdir(rootPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rootPath, "safe.txt"), []byte("safe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := OpenRoot(rootPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(rootPath, filepath.Join(parent, "original")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(rootPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rootPath, "safe.txt"), []byte("attacker"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := root.Open("safe.txt"); !errors.Is(err, ErrOutsideRoot) {
+		t.Fatalf("replaced root error = %v", err)
 	}
 }
 

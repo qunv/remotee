@@ -54,17 +54,14 @@ func resolveManagedPath(volume managedVolume, input string, allowRoot bool) (res
 			return resolvedPath{}, httpx.BadRequest("Đường dẫn có tên tệp hoặc thư mục không hợp lệ.")
 		}
 	}
-	absolute, err := volume.Root.ResolveNoSymlinks(clean)
-	if errors.Is(err, os.ErrNotExist) {
+	if _, err := volume.Root.Stat(clean); errors.Is(err, os.ErrNotExist) {
 		return resolvedPath{}, httpx.BadRequest("Không tìm thấy tệp hoặc thư mục.")
-	}
-	if errors.Is(err, filesystem.ErrOutsideRoot) {
+	} else if errors.Is(err, filesystem.ErrOutsideRoot) {
 		return resolvedPath{}, httpx.BadRequest("Không hỗ trợ thao tác qua symbolic link.")
-	}
-	if err != nil {
+	} else if err != nil {
 		return resolvedPath{}, httpx.BadRequest("Không thể đọc đường dẫn trong share Samba.")
 	}
-	return resolvedPath{Absolute: absolute, Relative: filepath.ToSlash(clean)}, nil
+	return resolvedPath{Absolute: filepath.Join(volume.RootPath, clean), Relative: filepath.ToSlash(clean)}, nil
 }
 
 func resolveDirectory(volume managedVolume, input string) (resolvedPath, error) {
@@ -72,7 +69,7 @@ func resolveDirectory(volume managedVolume, input string) (resolvedPath, error) 
 	if err != nil {
 		return resolvedPath{}, err
 	}
-	info, err := os.Stat(path.Absolute)
+	info, err := volume.Root.Stat(path.Relative)
 	if err != nil || !info.IsDir() {
 		return resolvedPath{}, httpx.BadRequest("Đường dẫn đã chọn không phải thư mục.")
 	}

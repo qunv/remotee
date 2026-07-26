@@ -3,6 +3,7 @@ package files
 import (
 	"bytes"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
 	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
 	"github.com/qunv/server-manager/remotee/internal/privatedrive"
 )
@@ -32,7 +32,7 @@ func validUTF8Text(value string) bool {
 }
 
 func (s *Service) getText(w http.ResponseWriter, r *http.Request) error {
-	_, target, info, err := s.resolveTextTarget(r, r.URL.Query().Get("path"), "mở")
+	volume, target, info, err := s.resolveTextTarget(r, r.URL.Query().Get("path"), "mở")
 	if err != nil {
 		return err
 	}
@@ -42,7 +42,12 @@ func (s *Service) getText(w http.ResponseWriter, r *http.Request) error {
 			Message: "Tệp văn bản vượt quá giới hạn 5 MB của trình soạn thảo.",
 		}
 	}
-	content, err := os.ReadFile(target.Absolute)
+	file, err := volume.Root.Open(target.Relative)
+	if err != nil {
+		return &httpx.Error{Status: http.StatusInternalServerError, Message: "Không thể đọc nội dung tệp.", Cause: err}
+	}
+	defer file.Close()
+	content, err := io.ReadAll(io.LimitReader(file, maxEditableTextBytes+1))
 	if err != nil {
 		return &httpx.Error{Status: http.StatusInternalServerError, Message: "Không thể đọc nội dung tệp.", Cause: err}
 	}
@@ -117,10 +122,10 @@ func (s *Service) putText(w http.ResponseWriter, r *http.Request) error {
 		if currentRevision != expectedRevision {
 			return httpx.Conflict("Tệp đã được thay đổi bởi tiến trình hoặc người dùng khác. Hãy tải lại trước khi lưu.")
 		}
-		if writeErr := filesystem.AtomicWrite(target.Absolute, info.Mode().Perm(), maxEditableTextBytes, bytes.NewReader([]byte(content))); writeErr != nil {
+		if writeErr := volume.Root.AtomicWrite(target.Relative, info.Mode().Perm(), maxEditableTextBytes, bytes.NewReader([]byte(content))); writeErr != nil {
 			return &httpx.Error{Status: http.StatusInternalServerError, Message: "Không thể hoàn tất lưu tệp.", Cause: writeErr}
 		}
-		updatedInfo, statErr := os.Stat(target.Absolute)
+		updatedInfo, statErr := volume.Root.Stat(target.Relative)
 		if statErr != nil {
 			return &httpx.Error{Status: http.StatusInternalServerError, Message: "Đã lưu nhưng không thể đọc phiên bản mới.", Cause: statErr}
 		}
@@ -152,11 +157,11 @@ func (s *Service) resolveTextTarget(r *http.Request, path, action string) (manag
 	if err != nil {
 		return managedVolume{}, resolvedPath{}, nil, httpx.NotFound(err.Error())
 	}
-	info, err := os.Lstat(target.Absolute)
+	info, err := volume.Root.Stat(target.Relative)
 	if err != nil {
 		return managedVolume{}, resolvedPath{}, nil, httpx.NotFound("Không tìm thấy tệp hoặc thư mục.")
 	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+	if !info.Mode().IsRegular() {
 		return managedVolume{}, resolvedPath{}, nil, httpx.BadRequest("Chỉ có thể " + action + " tệp văn bản thông thường.")
 	}
 	if !isEditableTextFile(target.Absolute) {

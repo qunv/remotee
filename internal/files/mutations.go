@@ -36,19 +36,17 @@ func (s *Service) rename(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	destination := filepath.Join(filepath.Dir(source.Absolute), *input.Name)
-	if exists, existsErr := pathExists(destination); existsErr != nil {
-		return internalMutationError("Không thể kiểm tra tên đích.", existsErr)
-	} else if exists {
-		return httpx.Conflict("Tên này đã tồn tại trong thư mục.")
-	}
-	if err := os.Rename(source.Absolute, destination); err != nil {
-		return internalMutationError("Không thể đổi tên tệp hoặc thư mục.", err)
-	}
 	target := filepath.ToSlash(filepath.Join(filepath.Dir(source.Relative), *input.Name))
 	if filepath.Dir(source.Relative) == "." {
 		target = *input.Name
 	}
+	if err := volume.Root.Rename(source.Relative, target, true); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return httpx.Conflict("Tên này đã tồn tại trong thư mục.")
+		}
+		return internalMutationError("Không thể đổi tên tệp hoặc thư mục.", err)
+	}
+	destination := filepath.Join(volume.RootPath, filepath.FromSlash(target))
 	details := map[string]any{"from": source.Relative, "to": target}
 	s.writeAudit(r.Context(), principal.ID, "files.rename", target, details)
 	s.recordDriveActivity(r.Context(), volume, principal, destination, target, "files.rename", details)
@@ -84,16 +82,14 @@ func (s *Service) move(w http.ResponseWriter, r *http.Request) error {
 	if info.IsDir() && sameOrDescendant(destinationDirectory.Absolute, source.Absolute) {
 		return httpx.BadRequest("Không thể di chuyển thư mục vào chính nó hoặc thư mục con của nó.")
 	}
-	destination := filepath.Join(destinationDirectory.Absolute, filepath.Base(source.Absolute))
-	if exists, existsErr := pathExists(destination); existsErr != nil {
-		return internalMutationError("Không thể kiểm tra thư mục đích.", existsErr)
-	} else if exists {
-		return httpx.Conflict("Thư mục đích đã có nội dung cùng tên.")
-	}
-	if err := os.Rename(source.Absolute, destination); err != nil {
+	target := filepath.ToSlash(filepath.Join(destinationDirectory.Relative, filepath.Base(source.Relative)))
+	if err := volume.Root.Rename(source.Relative, target, true); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return httpx.Conflict("Thư mục đích đã có nội dung cùng tên.")
+		}
 		return internalMutationError("Không thể di chuyển tệp hoặc thư mục.", err)
 	}
-	target := filepath.ToSlash(filepath.Join(destinationDirectory.Relative, filepath.Base(source.Absolute)))
+	destination := filepath.Join(volume.RootPath, filepath.FromSlash(target))
 	details := map[string]any{"from": source.Relative, "to": target}
 	s.writeAudit(r.Context(), principal.ID, "files.move", target, details)
 	s.recordDriveActivity(r.Context(), volume, principal, destination, target, "files.move", details)
@@ -157,7 +153,7 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request) error {
 		output["trashed"] = true
 		output["trashItem"] = item
 	} else {
-		if err := os.RemoveAll(target.Absolute); err != nil {
+		if err := volume.Root.RemoveAll(target.Relative); err != nil {
 			return internalMutationError("Không thể xoá tệp hoặc thư mục.", err)
 		}
 		output["trashed"] = false
@@ -190,14 +186,14 @@ func (s *Service) createDirectory(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	target := filepath.Join(parent.Absolute, *input.Name)
-	if err := os.Mkdir(target, 0o755); err != nil {
+	targetPath := filepath.ToSlash(filepath.Join(parent.Relative, *input.Name))
+	if err := volume.Root.Mkdir(targetPath, 0o755); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return httpx.Conflict("Tên này đã tồn tại trong thư mục.")
 		}
 		return internalMutationError("Không thể tạo thư mục trên Samba.", err)
 	}
-	targetPath := filepath.ToSlash(filepath.Join(parent.Relative, *input.Name))
+	target := filepath.Join(volume.RootPath, filepath.FromSlash(targetPath))
 	details := map[string]any{"path": targetPath}
 	s.writeAudit(r.Context(), principal.ID, "files.directory.create", targetPath, details)
 	s.recordDriveActivity(r.Context(), volume, principal, target, targetPath, "files.directory.create", details)
@@ -315,7 +311,7 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 	}
-	if err := filesystem.AtomicWrite(destination, permissions, s.maxUploadBytes, spool); err != nil {
+	if err := volume.Root.AtomicWrite(targetPath, permissions, s.maxUploadBytes, spool); err != nil {
 		return internalMutationError("Không thể hoàn tất upload tệp.", err)
 	}
 	details := map[string]any{"path": targetPath, "size": uint64(max(fileSize, 0)), "overwritten": destinationExists}
@@ -358,8 +354,8 @@ func (s *Service) mutationTarget(r *http.Request, path string) (managedVolume, r
 	if err != nil {
 		return managedVolume{}, resolvedPath{}, nil, err
 	}
-	info, err := os.Lstat(target.Absolute)
-	if err != nil || info.Mode()&os.ModeSymlink != 0 || (!info.Mode().IsRegular() && !info.IsDir()) {
+	info, err := volume.Root.Stat(target.Relative)
+	if err != nil || (!info.Mode().IsRegular() && !info.IsDir()) {
 		return managedVolume{}, resolvedPath{}, nil, httpx.BadRequest("Chỉ có thể thao tác tệp hoặc thư mục thông thường.")
 	}
 	return volume, target, info, nil

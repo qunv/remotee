@@ -185,8 +185,17 @@ func TestServeManagedFileRangeAndDownload(t *testing.T) {
 	}
 	rangeRequest := httptest.NewRequest(http.MethodGet, "/api/files/media", nil)
 	rangeRequest.Header.Set("Range", "bytes=3-6")
+	rangeFile, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rangeFile.Close()
+	rangeInfo, err := rangeFile.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
 	rangeResponse := httptest.NewRecorder()
-	if err := serveManagedFile(rangeResponse, rangeRequest, path, "video.bin", "video/mp4", false); err != nil {
+	if err := serveManagedFile(rangeResponse, rangeRequest, rangeFile, rangeInfo, "video.bin", "video/mp4", false); err != nil {
 		t.Fatal(err)
 	}
 	result := rangeResponse.Result()
@@ -201,9 +210,18 @@ func TestServeManagedFileRangeAndDownload(t *testing.T) {
 		t.Fatalf("missing media security headers: %v", result.Header)
 	}
 
+	downloadFile, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer downloadFile.Close()
+	downloadInfo, err := downloadFile.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
 	downloadRequest := httptest.NewRequest(http.MethodGet, "/api/files/download", nil)
 	downloadResponse := httptest.NewRecorder()
-	if err := serveManagedFile(downloadResponse, downloadRequest, path, `report "final".bin`, "application/octet-stream", true); err != nil {
+	if err := serveManagedFile(downloadResponse, downloadRequest, downloadFile, downloadInfo, `report "final".bin`, "application/octet-stream", true); err != nil {
 		t.Fatal(err)
 	}
 	if disposition := downloadResponse.Header().Get("Content-Disposition"); !strings.HasPrefix(disposition, "attachment;") || !strings.Contains(disposition, "filename") {
