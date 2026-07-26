@@ -65,6 +65,140 @@ func TestStatePreservesUnknownFields(t *testing.T) {
 	}
 }
 
+func TestCachedStateReadDoesNotWaitForFileLock(t *testing.T) {
+	root := t.TempDir()
+	store, err := New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.WithState(t.Context(), true, func(state *State) error {
+		state.Stars["1"] = []string{"cached"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	storage, err := store.storagePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	lockFile, err := os.OpenFile(filepath.Join(storage, "state.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lockFile.Close()
+	if err := syscall.Flock(int(lockFile.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Flock(int(lockFile.Fd()), syscall.LOCK_UN)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if err := store.WithState(ctx, false, func(state *State) error {
+		if len(state.Stars["1"]) != 1 || state.Stars["1"][0] != "cached" {
+			t.Fatalf("cached state = %#v", state.Stars)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("cached read waited for state lock: %v", err)
+	}
+}
+
+func TestCachedStateAllowsConcurrentReaders(t *testing.T) {
+	store, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.WithState(t.Context(), false, func(*State) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	entered := make(chan struct{}, 2)
+	release := make(chan struct{})
+	errorsCh := make(chan error, 2)
+	for range 2 {
+		go func() {
+			errorsCh <- store.WithState(t.Context(), false, func(*State) error {
+				entered <- struct{}{}
+				<-release
+				return nil
+			})
+		}()
+	}
+	for range 2 {
+		select {
+		case <-entered:
+		case <-time.After(time.Second):
+			close(release)
+			t.Fatal("read-only state callbacks were serialized")
+		}
+	}
+	close(release)
+	for range 2 {
+		if err := <-errorsCh; err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestStateCacheReloadsAfterExternalReplacement(t *testing.T) {
+	root := t.TempDir()
+	store, err := New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.WithState(t.Context(), true, func(state *State) error {
+		state.Stars["1"] = []string{"before"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	storage, err := store.storagePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	external := defaultState()
+	external.Stars["1"] = []string{"after"}
+	if err := writeState(filepath.Join(storage, "state.json"), external); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.WithState(t.Context(), false, func(state *State) error {
+		if len(state.Stars["1"]) != 1 || state.Stars["1"][0] != "after" {
+			t.Fatalf("stale state cache = %#v", state.Stars)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFailedStateWriteDoesNotMutateCache(t *testing.T) {
+	store, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.WithState(t.Context(), true, func(state *State) error {
+		state.Stars["1"] = []string{"original"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	expected := errors.New("stop")
+	err = store.WithState(t.Context(), true, func(state *State) error {
+		state.Stars["1"][0] = "mutated"
+		return expected
+	})
+	if !errors.Is(err, expected) {
+		t.Fatalf("failed write error = %v", err)
+	}
+	if err := store.WithState(t.Context(), false, func(state *State) error {
+		if state.Stars["1"][0] != "original" {
+			t.Fatalf("failed write leaked into cache: %#v", state.Stars)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestStateLockHonorsContextCancellation(t *testing.T) {
 	root := t.TempDir()
 	store, err := New(root)

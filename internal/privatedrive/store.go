@@ -211,9 +211,24 @@ func (s *State) PrependRecent(userID int64, identity, path, name, action string,
 	return nil
 }
 
+type stateFingerprint struct {
+	exists     bool
+	size       int64
+	modifiedAt int64
+	device     uint64
+	inode      uint64
+}
+
 type Store struct {
 	root *filesystem.Root
-	mu   sync.Mutex
+
+	storageMu sync.Mutex
+	storage   string
+
+	mu          sync.RWMutex
+	state       State
+	fingerprint stateFingerprint
+	loaded      bool
 }
 
 func New(rootPath string) (*Store, error) {
@@ -227,28 +242,214 @@ func New(rootPath string) (*Store, error) {
 func (s *Store) Root() *filesystem.Root { return s.root }
 
 func (s *Store) WithState(ctx context.Context, write bool, fn func(*State) error) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	storage, err := s.ensureStorage()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	storage, err := s.storagePath()
 	if err != nil {
 		return err
+	}
+	statePath := filepath.Join(storage, "state.json")
+	if write {
+		return s.withStateWrite(ctx, storage, statePath, fn)
+	}
+	fingerprint, err := fingerprintState(statePath)
+	if err != nil {
+		return err
+	}
+	s.mu.RLock()
+	if s.loaded && s.fingerprint == fingerprint {
+		err := fn(&s.state)
+		s.mu.RUnlock()
+		return err
+	}
+	s.mu.RUnlock()
+	return s.withStateReload(ctx, storage, statePath, fingerprint, fn)
+}
+
+func (s *Store) withStateReload(ctx context.Context, storage, statePath string, observed stateFingerprint, fn func(*State) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.loaded && s.fingerprint == observed {
+		return fn(&s.state)
 	}
 	lock, err := acquireFileLock(ctx, filepath.Join(storage, "state.lock"))
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
-	state, err := readState(filepath.Join(storage, "state.json"))
+	fingerprint, err := fingerprintState(statePath)
 	if err != nil {
 		return err
 	}
-	if err := fn(&state); err != nil {
+	if !s.loaded || s.fingerprint != fingerprint {
+		state, err := readState(statePath)
+		if err != nil {
+			return err
+		}
+		s.state = state
+		s.fingerprint = fingerprint
+		s.loaded = true
+	}
+	return fn(&s.state)
+}
+
+func (s *Store) withStateWrite(ctx context.Context, storage, statePath string, fn func(*State) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	lock, err := acquireFileLock(ctx, filepath.Join(storage, "state.lock"))
+	if err != nil {
 		return err
 	}
-	if !write {
+	defer lock.Close()
+	fingerprint, err := fingerprintState(statePath)
+	if err != nil {
+		return err
+	}
+	if !s.loaded || s.fingerprint != fingerprint {
+		state, err := readState(statePath)
+		if err != nil {
+			return err
+		}
+		s.state = state
+		s.fingerprint = fingerprint
+		s.loaded = true
+	}
+	working := cloneState(s.state)
+	if err := fn(&working); err != nil {
+		return err
+	}
+	if err := writeState(statePath, working); err != nil {
+		return err
+	}
+	fingerprint, err = fingerprintState(statePath)
+	if err != nil {
+		return err
+	}
+	s.state = working
+	s.fingerprint = fingerprint
+	s.loaded = true
+	return nil
+}
+
+func (s *Store) storagePath() (string, error) {
+	s.storageMu.Lock()
+	defer s.storageMu.Unlock()
+	if s.storage != "" {
+		return s.storage, nil
+	}
+	storage, err := s.ensureStorage()
+	if err != nil {
+		return "", err
+	}
+	s.storage = storage
+	return storage, nil
+}
+
+func fingerprintState(path string) (stateFingerprint, error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return stateFingerprint{}, nil
+	}
+	if err != nil {
+		return stateFingerprint{}, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return stateFingerprint{}, fmt.Errorf("Private Drive state is not a regular file")
+	}
+	fingerprint := stateFingerprint{
+		exists: true, size: info.Size(), modifiedAt: info.ModTime().UnixNano(),
+	}
+	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
+		fingerprint.device = uint64(stat.Dev)
+		fingerprint.inode = stat.Ino
+	}
+	return fingerprint, nil
+}
+
+func cloneState(input State) State {
+	output := State{
+		Version: input.Version,
+		Stars:   cloneStringSlices(input.Stars), Tags: cloneStringSlices(input.Tags),
+		Recent: cloneRawMessageMap(input.Recent), Trash: cloneRawMessages(input.Trash),
+		Versions:               make(map[string][]Version, len(input.Versions)),
+		Events:                 make([]Event, len(input.Events)),
+		ShareOptions:           cloneRawMessageValues(input.ShareOptions),
+		FileRequests:           cloneRawMessageValues(input.FileRequests),
+		FileRequestSubmissions: cloneRawMessages(input.FileRequestSubmissions),
+		Extra:                  cloneRawMessageValues(input.Extra),
+	}
+	for key, versions := range input.Versions {
+		output.Versions[key] = append([]Version(nil), versions...)
+	}
+	for index, event := range input.Events {
+		output.Events[index] = event
+		output.Events[index].Details = cloneAnyMap(event.Details)
+	}
+	output.normalize()
+	return output
+}
+
+func cloneStringSlices(input map[string][]string) map[string][]string {
+	output := make(map[string][]string, len(input))
+	for key, values := range input {
+		output[key] = append([]string(nil), values...)
+	}
+	return output
+}
+
+func cloneRawMessages(input []json.RawMessage) []json.RawMessage {
+	output := make([]json.RawMessage, len(input))
+	for index, value := range input {
+		output[index] = append(json.RawMessage(nil), value...)
+	}
+	return output
+}
+
+func cloneRawMessageMap(input map[string][]json.RawMessage) map[string][]json.RawMessage {
+	output := make(map[string][]json.RawMessage, len(input))
+	for key, values := range input {
+		output[key] = cloneRawMessages(values)
+	}
+	return output
+}
+
+func cloneRawMessageValues(input map[string]json.RawMessage) map[string]json.RawMessage {
+	output := make(map[string]json.RawMessage, len(input))
+	for key, value := range input {
+		output[key] = append(json.RawMessage(nil), value...)
+	}
+	return output
+}
+
+func cloneAnyMap(input map[string]any) map[string]any {
+	if input == nil {
 		return nil
 	}
-	return writeState(filepath.Join(storage, "state.json"), state)
+	output := make(map[string]any, len(input))
+	for key, value := range input {
+		output[key] = cloneAny(value)
+	}
+	return output
+}
+
+func cloneAny(value any) any {
+	switch current := value.(type) {
+	case map[string]any:
+		return cloneAnyMap(current)
+	case []any:
+		output := make([]any, len(current))
+		for index, child := range current {
+			output[index] = cloneAny(child)
+		}
+		return output
+	case json.RawMessage:
+		return append(json.RawMessage(nil), current...)
+	case []byte:
+		return append([]byte(nil), current...)
+	default:
+		return current
+	}
 }
 
 func (s *Store) ensureStorage() (string, error) {
