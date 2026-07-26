@@ -36,12 +36,21 @@ type ShareRepository interface {
 	Find(context.Context, string) (Share, bool, error)
 	Create(context.Context, string, string, string, int64, int, string, []int64) (Share, error)
 	Revoke(context.Context, string, int64, bool) (bool, error)
-	IncrementDownload(context.Context, string) error
+	ReserveDownload(context.Context, string, int) (string, error)
+	CommitDownload(context.Context, string) error
+	ReleaseDownload(context.Context, string) error
 	CanAccess(context.Context, Share, int64, bool) (bool, error)
 	EnsureUnlockKey(context.Context, string, string, time.Time) error
 	IsUnlocked(context.Context, string, string) (bool, error)
 	CleanupUnlocks(context.Context)
+	CleanupDownloadReservations(context.Context)
 }
+
+var (
+	ErrDownloadLimit              = errors.New("share download limit reached")
+	ErrShareInactive              = errors.New("share is no longer active")
+	ErrDownloadReservationMissing = errors.New("download reservation is no longer active")
+)
 
 type Repository struct{ pool *pgxpool.Pool }
 
@@ -177,17 +186,74 @@ SELECT EXISTS(SELECT 1 FROM revoked_firmware) OR EXISTS(SELECT 1 FROM revoked_re
 	return revoked, err
 }
 
-func (r *Repository) IncrementDownload(ctx context.Context, token string) error {
-	command, err := r.pool.Exec(ctx, `
+func (r *Repository) ReserveDownload(ctx context.Context, token string, maximum int) (string, error) {
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	var downloads int64
+	if err := tx.QueryRow(ctx, `
+SELECT download_count FROM file_shares
+WHERE token=$1 AND revoked_at IS NULL AND expires_at>NOW()
+FOR UPDATE`, token).Scan(&downloads); errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrShareInactive
+	} else if err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM file_share_download_reservations WHERE share_token=$1 AND expires_at<=NOW()`, token); err != nil {
+		return "", err
+	}
+	var reservations int64
+	if err := tx.QueryRow(ctx, `
+SELECT COUNT(*) FROM file_share_download_reservations
+WHERE share_token=$1 AND expires_at>NOW()`, token).Scan(&reservations); err != nil {
+		return "", err
+	}
+	if maximum > 0 && downloads+reservations >= int64(maximum) {
+		return "", ErrDownloadLimit
+	}
+	var reservationID string
+	if err := tx.QueryRow(ctx, `
+INSERT INTO file_share_download_reservations(share_token)
+VALUES($1) RETURNING id::text`, token).Scan(&reservationID); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	return reservationID, nil
+}
+
+func (r *Repository) CommitDownload(ctx context.Context, reservationID string) error {
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	var token string
+	if err := tx.QueryRow(ctx, `
+DELETE FROM file_share_download_reservations
+WHERE id=$1::uuid RETURNING share_token`, reservationID).Scan(&token); errors.Is(err, pgx.ErrNoRows) {
+		return ErrDownloadReservationMissing
+	} else if err != nil {
+		return err
+	}
+	command, err := tx.Exec(ctx, `
 UPDATE file_shares SET download_count=download_count+1,last_downloaded_at=NOW()
-WHERE token=$1 AND revoked_at IS NULL AND expires_at>NOW()`, token)
+WHERE token=$1`, token)
 	if err != nil {
 		return err
 	}
 	if command.RowsAffected() != 1 {
-		return fmt.Errorf("share is no longer active")
+		return ErrShareInactive
 	}
-	return nil
+	return tx.Commit(ctx)
+}
+
+func (r *Repository) ReleaseDownload(ctx context.Context, reservationID string) error {
+	_, err := r.pool.Exec(ctx, `DELETE FROM file_share_download_reservations WHERE id=$1::uuid`, reservationID)
+	return err
 }
 
 func (r *Repository) CanAccess(ctx context.Context, share Share, userID int64, authenticated bool) (bool, error) {
@@ -229,4 +295,8 @@ func (r *Repository) IsUnlocked(ctx context.Context, key, token string) (bool, e
 
 func (r *Repository) CleanupUnlocks(ctx context.Context) {
 	_, _ = r.pool.Exec(ctx, `DELETE FROM public_share_unlock_sessions WHERE expires_at<=NOW()`)
+}
+
+func (r *Repository) CleanupDownloadReservations(ctx context.Context) {
+	_, _ = r.pool.Exec(ctx, `DELETE FROM file_share_download_reservations WHERE expires_at<=NOW()`)
 }

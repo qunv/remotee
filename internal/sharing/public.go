@@ -1,6 +1,7 @@
 package sharing
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -413,28 +415,30 @@ func (s *Service) downloadShare(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || !fileInfo.Mode().IsRegular() {
 		return httpx.NotFound("Nội dung được chia sẻ không còn tồn tại.")
 	}
-	if shouldCountSharedDownload(r) {
-		if err := s.drive.ReserveShareDownload(r.Context(), token, accessResult.Share.DownloadCount); err != nil {
-			return &httpx.Error{Status: http.StatusTooManyRequests, Message: err.Error(), Cause: err}
+	countDownload := shouldCountSharedDownload(r)
+	reservationID := ""
+	reservationFinalized := false
+	if countDownload {
+		reservationID, err = s.repo.ReserveDownload(r.Context(), token, accessResult.Options.MaxDownloads)
+		if errors.Is(err, ErrDownloadLimit) {
+			return &httpx.Error{Status: http.StatusTooManyRequests, Message: "Link đã đạt giới hạn lượt tải.", Cause: err}
 		}
-		if err := s.repo.IncrementDownload(r.Context(), token); err != nil {
-			s.logger.Warn("record share download count failed", "token", token, "error", err)
+		if errors.Is(err, ErrShareInactive) {
+			return &httpx.Error{Status: http.StatusGone, Message: "Link chia sẻ không còn hiệu lực.", Cause: err}
 		}
-		relative := accessResult.Share.RelativePath
-		if value, err := filepath.Rel(s.drive.Root().Path(), downloadFile); err == nil {
-			relative = filepath.ToSlash(value)
+		if err != nil {
+			return httpx.ServiceUnavailable("Không thể giữ lượt tải cho link chia sẻ.", err)
 		}
-		details := map[string]any{
-			"token": token, "accessScope": accessResult.Share.AccessScope,
-			"public": !accessResult.Authenticated,
-		}
-		actor := actorFromPrincipal(accessResult.Principal, accessResult.Authenticated, "Truy cập công khai")
-		if err := s.drive.RecordActivity(r.Context(), actor, downloadFile, relative, "files.share.download", details); err != nil {
-			s.logger.Warn("record public share download activity failed", "token", token, "error", err)
-		}
-		if accessResult.Authenticated {
-			s.auditWrite(r.Context(), accessResult.Principal.ID, "files.share.download", relative, details)
-		}
+		defer func() {
+			if reservationFinalized {
+				return
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if releaseErr := s.repo.ReleaseDownload(ctx, reservationID); releaseErr != nil {
+				s.logger.Warn("release abandoned share download reservation failed", "token", token, "reservation", reservationID, "error", releaseErr)
+			}
+		}()
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
@@ -446,11 +450,102 @@ func (s *Service) downloadShare(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", safeDownloadName(filepath.Base(downloadFile))))
-	http.ServeContent(w, r, filepath.Base(downloadFile), fileInfo.ModTime(), file)
+	response := &downloadResponseWriter{ResponseWriter: w}
+	target := http.ResponseWriter(w)
+	if countDownload {
+		target = response
+	}
+	http.ServeContent(target, r, filepath.Base(downloadFile), fileInfo.ModTime(), file)
+	counted := false
+	if countDownload {
+		delivered := response.complete(fileInfo.Size())
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if delivered {
+			reservationFinalized = true
+			if commitErr := s.repo.CommitDownload(ctx, reservationID); commitErr != nil {
+				s.logger.Warn("commit share download reservation failed", "token", token, "reservation", reservationID, "error", commitErr)
+			} else {
+				counted = true
+			}
+		} else {
+			if releaseErr := s.repo.ReleaseDownload(ctx, reservationID); releaseErr != nil {
+				s.logger.Warn("release unused share download reservation failed", "token", token, "reservation", reservationID, "error", releaseErr)
+			} else {
+				reservationFinalized = true
+			}
+		}
+	}
+	if counted {
+		activityCtx, activityCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer activityCancel()
+		relative := accessResult.Share.RelativePath
+		if value, relativeErr := filepath.Rel(s.drive.Root().Path(), downloadFile); relativeErr == nil {
+			relative = filepath.ToSlash(value)
+		}
+		details := map[string]any{
+			"token": token, "accessScope": accessResult.Share.AccessScope,
+			"public": !accessResult.Authenticated,
+		}
+		actor := actorFromPrincipal(accessResult.Principal, accessResult.Authenticated, "Truy cập công khai")
+		if activityErr := s.drive.RecordActivity(activityCtx, actor, downloadFile, relative, "files.share.download", details); activityErr != nil {
+			s.logger.Warn("record public share download activity failed", "token", token, "error", activityErr)
+		}
+		if accessResult.Authenticated {
+			s.auditWrite(activityCtx, accessResult.Principal.ID, "files.share.download", relative, details)
+		}
+	}
 	return nil
 }
 
+type downloadResponseWriter struct {
+	http.ResponseWriter
+	status   int
+	bytes    int64
+	writeErr error
+}
+
+func (w *downloadResponseWriter) WriteHeader(status int) {
+	if w.status != 0 {
+		return
+	}
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *downloadResponseWriter) Write(data []byte) (int, error) {
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	n, err := w.ResponseWriter.Write(data)
+	w.bytes += int64(n)
+	if err != nil && w.writeErr == nil {
+		w.writeErr = err
+	}
+	return n, err
+}
+
+func (w *downloadResponseWriter) complete(fileSize int64) bool {
+	if w.writeErr != nil || w.status < http.StatusOK || w.status >= http.StatusMultipleChoices {
+		return false
+	}
+	expected := fileSize
+	if value := w.Header().Get("Content-Length"); value != "" {
+		parsed, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || parsed < 0 {
+			return false
+		}
+		expected = parsed
+	}
+	return w.bytes == expected
+}
+
+func (w *downloadResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 func shouldCountSharedDownload(r *http.Request) bool {
-	rangeHeader := r.Header.Get("Range")
+	if r.Method != http.MethodGet {
+		return false
+	}
+	rangeHeader := strings.TrimSpace(r.Header.Get("Range"))
 	return rangeHeader == "" || strings.HasPrefix(rangeHeader, "bytes=0-")
 }

@@ -43,12 +43,14 @@ SELECT
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='account_sessions' AND column_name='reauthenticated_at'),
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='account_sessions' AND column_name='token_hash' AND is_nullable='NO'),
   to_regclass('public.public_share_unlock_sessions') IS NOT NULL,
-  to_regclass('public.share_unlock_sessions') IS NOT NULL;")"
-IFS='|' read -r migration_count has_reauth has_session_hash has_public_unlock has_session_unlock <<<"$result"
-test "$migration_count" = 3
+  to_regclass('public.share_unlock_sessions') IS NOT NULL,
+  to_regclass('public.file_share_download_reservations') IS NOT NULL;")"
+IFS='|' read -r migration_count has_reauth has_session_hash has_public_unlock has_session_unlock has_download_reservations <<<"$result"
+test "$migration_count" = 4
 test "$has_reauth" = t
 test "$has_session_hash" = t
 test "$has_public_unlock" = t
 test "$has_session_unlock" = t
+test "$has_download_reservations" = t
 
 printf 'migration smoke passed: database=%s remotee_migrations=%s seeded_users=%s idempotent=yes\n' "$database" "$migration_count" "$seeded_users"

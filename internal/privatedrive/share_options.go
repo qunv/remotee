@@ -27,19 +27,18 @@ type ShareOptions struct {
 }
 
 type shareOptionRecord struct {
-	MaxDownloads      int                        `json:"maxDownloads"`
-	AllowUpload       bool                       `json:"allowUpload"`
-	UploadOnly        bool                       `json:"uploadOnly"`
-	Title             string                     `json:"title"`
-	Message           string                     `json:"message"`
-	Accent            string                     `json:"accent"`
-	CompanyName       string                     `json:"companyName"`
-	LogoURL           string                     `json:"logoUrl"`
-	UpdatedAt         string                     `json:"updatedAt"`
-	PasswordSalt      string                     `json:"passwordSalt,omitempty"`
-	PasswordHash      string                     `json:"passwordHash,omitempty"`
-	ReservedDownloads int64                      `json:"reservedDownloads,omitempty"`
-	Extra             map[string]json.RawMessage `json:"-"`
+	MaxDownloads int                        `json:"maxDownloads"`
+	AllowUpload  bool                       `json:"allowUpload"`
+	UploadOnly   bool                       `json:"uploadOnly"`
+	Title        string                     `json:"title"`
+	Message      string                     `json:"message"`
+	Accent       string                     `json:"accent"`
+	CompanyName  string                     `json:"companyName"`
+	LogoURL      string                     `json:"logoUrl"`
+	UpdatedAt    string                     `json:"updatedAt"`
+	PasswordSalt string                     `json:"passwordSalt,omitempty"`
+	PasswordHash string                     `json:"passwordHash,omitempty"`
+	Extra        map[string]json.RawMessage `json:"-"`
 }
 
 func (r *shareOptionRecord) UnmarshalJSON(data []byte) error {
@@ -53,6 +52,9 @@ func (r *shareOptionRecord) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
+	// reservedDownloads was used by the legacy JSON-backed quota reservation.
+	// Treat it as a known deprecated field so the next write drops it instead
+	// of preserving stale quota state through Extra.
 	for _, key := range []string{"maxDownloads", "allowUpload", "uploadOnly", "title", "message", "accent", "companyName", "logoUrl", "updatedAt", "passwordSalt", "passwordHash", "reservedDownloads"} {
 		delete(raw, key)
 	}
@@ -71,9 +73,6 @@ func (r shareOptionRecord) MarshalJSON() ([]byte, error) {
 	}
 	if r.PasswordHash != "" {
 		value["passwordHash"] = r.PasswordHash
-	}
-	if r.ReservedDownloads != 0 {
-		value["reservedDownloads"] = r.ReservedDownloads
 	}
 	for key, raw := range r.Extra {
 		if _, exists := value[key]; !exists {
@@ -165,28 +164,6 @@ func (s *Store) VerifySharePassword(ctx context.Context, token, password string)
 	}
 	derived := pbkdf2SHA256([]byte(password), salt, sharePasswordIterations, len(expected))
 	return subtle.ConstantTimeCompare(derived, expected) == 1, nil
-}
-
-func (s *Store) ReserveShareDownload(ctx context.Context, token string, observedDownloads int64) error {
-	return s.WithState(ctx, true, func(state *State) error {
-		var record shareOptionRecord
-		if raw := state.ShareOptions[token]; len(raw) > 0 {
-			if err := json.Unmarshal(raw, &record); err != nil {
-				return err
-			}
-		}
-		reserved := max(record.ReservedDownloads, observedDownloads)
-		if record.MaxDownloads > 0 && reserved >= int64(record.MaxDownloads) {
-			return fmt.Errorf("Link đã đạt giới hạn lượt tải.")
-		}
-		record.ReservedDownloads = reserved + 1
-		encoded, err := json.Marshal(record)
-		if err != nil {
-			return err
-		}
-		state.ShareOptions[token] = encoded
-		return nil
-	})
 }
 
 func (s *Store) RemoveShareOptions(ctx context.Context, token string) error {

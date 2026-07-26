@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -28,16 +29,19 @@ import (
 const testToken = "11111111-1111-4111-8111-111111111111"
 
 type fakeRepository struct {
-	mu         sync.Mutex
-	shares     map[string]Share
-	unlocks    map[string]map[string]time.Time
-	allowed    map[int64]bool
-	increments int
+	mu                 sync.Mutex
+	shares             map[string]Share
+	unlocks            map[string]map[string]time.Time
+	allowed            map[int64]bool
+	reservations       map[string]string
+	reservationCounter int
+	increments         int
 }
 
 func newFakeRepository() *fakeRepository {
 	return &fakeRepository{
 		shares: map[string]Share{}, unlocks: map[string]map[string]time.Time{}, allowed: map[int64]bool{},
+		reservations: map[string]string{},
 	}
 }
 
@@ -89,18 +93,58 @@ func (f *fakeRepository) Revoke(_ context.Context, token string, actorID int64, 
 	return true, nil
 }
 
-func (f *fakeRepository) IncrementDownload(_ context.Context, token string) error {
+func (f *fakeRepository) ReserveDownload(_ context.Context, token string, maximum int) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	share, ok := f.shares[token]
 	if !ok || share.Status != "active" {
-		return fmt.Errorf("share is no longer active")
+		return "", ErrShareInactive
+	}
+	active := int64(0)
+	for _, reservedToken := range f.reservations {
+		if reservedToken == token {
+			active++
+		}
+	}
+	if maximum > 0 && share.DownloadCount+active >= int64(maximum) {
+		return "", ErrDownloadLimit
+	}
+	f.reservationCounter++
+	id := fmt.Sprintf("00000000-0000-4000-8000-%012d", f.reservationCounter)
+	f.reservations[id] = token
+	return id, nil
+}
+
+func (f *fakeRepository) CommitDownload(_ context.Context, reservationID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	token, ok := f.reservations[reservationID]
+	if !ok {
+		return ErrDownloadReservationMissing
+	}
+	delete(f.reservations, reservationID)
+	share, ok := f.shares[token]
+	if !ok {
+		return ErrShareInactive
 	}
 	share.DownloadCount++
 	share.LastDownloadedAt = time.Now().UTC().Format(time.RFC3339)
 	f.shares[token] = share
 	f.increments++
 	return nil
+}
+
+func (f *fakeRepository) ReleaseDownload(_ context.Context, reservationID string) error {
+	f.mu.Lock()
+	delete(f.reservations, reservationID)
+	f.mu.Unlock()
+	return nil
+}
+
+func (f *fakeRepository) downloadState() (increments, reservations int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.increments, len(f.reservations)
 }
 
 func (f *fakeRepository) CanAccess(_ context.Context, share Share, userID int64, authenticated bool) (bool, error) {
@@ -134,6 +178,8 @@ func (f *fakeRepository) IsUnlocked(_ context.Context, key, token string) (bool,
 	expiry, ok := f.unlocks[key][token]
 	return ok && expiry.After(time.Now()), nil
 }
+
+func (f *fakeRepository) CleanupDownloadReservations(_ context.Context) {}
 
 func (f *fakeRepository) CleanupUnlocks(_ context.Context) {
 	f.mu.Lock()
@@ -351,6 +397,54 @@ func TestSharedDirectoryRejectsTraversalAndSymlink(t *testing.T) {
 	}
 }
 
+func TestDownloadReservationsPreventConcurrentQuotaOverrun(t *testing.T) {
+	repo := newFakeRepository()
+	repo.shares[testToken] = Share{Token: testToken, Status: "active"}
+	first, err := repo.ReserveDownload(t.Context(), testToken, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.ReserveDownload(t.Context(), testToken, 1); !errors.Is(err, ErrDownloadLimit) {
+		t.Fatalf("second reservation error = %v", err)
+	}
+	if err := repo.ReleaseDownload(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+	second, err := repo.ReserveDownload(t.Context(), testToken, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.CommitDownload(t.Context(), second); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.ReserveDownload(t.Context(), testToken, 1); !errors.Is(err, ErrDownloadLimit) {
+		t.Fatalf("reservation after committed download error = %v", err)
+	}
+}
+
+func TestConditionalDownloadReleasesReservation(t *testing.T) {
+	service, repo, drive, root, _, _ := sharingTestService(t, 1<<20)
+	addTestShare(t, repo, root, "conditional.txt", false, "public")
+	if err := drive.SaveShareOptions(t.Context(), testToken, "", privatedrive.ShareOptions{MaxDownloads: 1}); err != nil {
+		t.Fatal(err)
+	}
+	mux := registerTestService(service)
+
+	conditional := httptest.NewRecorder()
+	conditionalRequest := httptest.NewRequest(http.MethodGet, "/share/"+testToken+"/download", nil)
+	conditionalRequest.Header.Set("If-Modified-Since", time.Now().Add(24*time.Hour).UTC().Format(http.TimeFormat))
+	mux.ServeHTTP(conditional, conditionalRequest)
+	if conditional.Code != http.StatusNotModified || repo.increments != 0 || len(repo.reservations) != 0 {
+		t.Fatalf("conditional download status=%d increments=%d reservations=%d", conditional.Code, repo.increments, len(repo.reservations))
+	}
+
+	download := httptest.NewRecorder()
+	mux.ServeHTTP(download, httptest.NewRequest(http.MethodGet, "/share/"+testToken+"/download", nil))
+	if download.Code != http.StatusOK || repo.increments != 1 || len(repo.reservations) != 0 {
+		t.Fatalf("download after 304 status=%d increments=%d reservations=%d", download.Code, repo.increments, len(repo.reservations))
+	}
+}
+
 func TestDownloadLimitAndRangeCounting(t *testing.T) {
 	service, repo, drive, root, _, _ := sharingTestService(t, 1<<20)
 	addTestShare(t, repo, root, "limit.txt", false, "public")
@@ -358,6 +452,12 @@ func TestDownloadLimitAndRangeCounting(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := registerTestService(service)
+
+	head := httptest.NewRecorder()
+	mux.ServeHTTP(head, httptest.NewRequest(http.MethodHead, "/share/"+testToken+"/download", nil))
+	if head.Code != http.StatusOK || head.Body.Len() != 0 || repo.increments != 0 {
+		t.Fatalf("head status/body/increments = %d/%d/%d", head.Code, head.Body.Len(), repo.increments)
+	}
 
 	partial := httptest.NewRecorder()
 	partialRequest := httptest.NewRequest(http.MethodGet, "/share/"+testToken+"/download", nil)
@@ -376,6 +476,100 @@ func TestDownloadLimitAndRangeCounting(t *testing.T) {
 	mux.ServeHTTP(second, httptest.NewRequest(http.MethodGet, "/share/"+testToken+"/download", nil))
 	if second.Code != http.StatusTooManyRequests || !strings.Contains(second.Body.String(), "giới hạn") {
 		t.Fatalf("second download = %d %q", second.Code, second.Body.String())
+	}
+}
+
+type blockingResponseWriter struct {
+	*httptest.ResponseRecorder
+	started chan struct{}
+	release chan struct{}
+	once    sync.Once
+}
+
+func (w *blockingResponseWriter) Write(data []byte) (int, error) {
+	w.once.Do(func() { close(w.started) })
+	<-w.release
+	return w.ResponseRecorder.Write(data)
+}
+
+type partialFailureResponseWriter struct {
+	*httptest.ResponseRecorder
+}
+
+func (w *partialFailureResponseWriter) Write(data []byte) (int, error) {
+	if len(data) == 0 {
+		return 0, fmt.Errorf("simulated stream failure")
+	}
+	written := min(3, len(data))
+	_, _ = w.ResponseRecorder.Write(data[:written])
+	return written, fmt.Errorf("simulated stream failure")
+}
+
+func TestConcurrentDownloadReservationEnforcesLimit(t *testing.T) {
+	service, repo, drive, root, _, _ := sharingTestService(t, 1<<20)
+	addTestShare(t, repo, root, "concurrent.txt", false, "public")
+	if err := drive.SaveShareOptions(t.Context(), testToken, "", privatedrive.ShareOptions{MaxDownloads: 1}); err != nil {
+		t.Fatal(err)
+	}
+	mux := registerTestService(service)
+	first := &blockingResponseWriter{
+		ResponseRecorder: httptest.NewRecorder(),
+		started:          make(chan struct{}),
+		release:          make(chan struct{}),
+	}
+	done := make(chan struct{})
+	go func() {
+		mux.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/share/"+testToken+"/download", nil))
+		close(done)
+	}()
+	select {
+	case <-first.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first download did not begin streaming")
+	}
+	increments, reservations := repo.downloadState()
+	if increments != 0 || reservations != 1 {
+		t.Fatalf("in-flight download state = increments %d reservations %d", increments, reservations)
+	}
+	second := httptest.NewRecorder()
+	mux.ServeHTTP(second, httptest.NewRequest(http.MethodGet, "/share/"+testToken+"/download", nil))
+	if second.Code != http.StatusTooManyRequests {
+		t.Fatalf("concurrent second download status = %d body=%q", second.Code, second.Body.String())
+	}
+	close(first.release)
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first download did not finish")
+	}
+	increments, reservations = repo.downloadState()
+	if first.Code != http.StatusOK || increments != 1 || reservations != 0 {
+		t.Fatalf("completed download state = status %d increments %d reservations %d", first.Code, increments, reservations)
+	}
+}
+
+func TestFailedDownloadStreamReleasesReservation(t *testing.T) {
+	service, repo, drive, root, _, _ := sharingTestService(t, 1<<20)
+	addTestShare(t, repo, root, "failure.txt", false, "public")
+	if err := drive.SaveShareOptions(t.Context(), testToken, "", privatedrive.ShareOptions{MaxDownloads: 1}); err != nil {
+		t.Fatal(err)
+	}
+	mux := registerTestService(service)
+	failed := &partialFailureResponseWriter{ResponseRecorder: httptest.NewRecorder()}
+	mux.ServeHTTP(failed, httptest.NewRequest(http.MethodGet, "/share/"+testToken+"/download", nil))
+	increments, reservations := repo.downloadState()
+	if increments != 0 || reservations != 0 {
+		t.Fatalf("failed stream state = increments %d reservations %d", increments, reservations)
+	}
+
+	retry := httptest.NewRecorder()
+	mux.ServeHTTP(retry, httptest.NewRequest(http.MethodGet, "/share/"+testToken+"/download", nil))
+	if retry.Code != http.StatusOK {
+		t.Fatalf("retry status = %d body=%q", retry.Code, retry.Body.String())
+	}
+	increments, reservations = repo.downloadState()
+	if increments != 1 || reservations != 0 {
+		t.Fatalf("retry state = increments %d reservations %d", increments, reservations)
 	}
 }
 

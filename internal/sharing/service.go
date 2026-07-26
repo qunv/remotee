@@ -63,6 +63,7 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 
 func (s *Service) Start(ctx context.Context) {
 	s.repo.CleanupUnlocks(ctx)
+	s.repo.CleanupDownloadReservations(ctx)
 	go func() {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
@@ -72,6 +73,7 @@ func (s *Service) Start(ctx context.Context) {
 				return
 			case <-ticker.C:
 				s.repo.CleanupUnlocks(ctx)
+				s.repo.CleanupDownloadReservations(ctx)
 				s.unlockAttempts.cleanup(time.Now())
 			}
 		}
