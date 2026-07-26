@@ -63,6 +63,8 @@ func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 	t.Setenv("SERVER_MANAGER_SECURE_COOKIES", "true")
 	t.Setenv("SERVER_MANAGER_METRICS_TOKEN", strings.Repeat("m", 32))
 	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_BINARY", "/runtime/libreoffice")
+	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_URL", "http://office-preview:8081")
+	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_TOKEN", strings.Repeat("o", 32))
 	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES", "1048576")
 	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES", "2097152")
 	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS", "45")
@@ -85,7 +87,8 @@ func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 	if cfg.Bootstrap.AdminUsername != "first-admin" || cfg.Bootstrap.AdminDisplayName != "First Administrator" || cfg.Bootstrap.AdminPassword != "strong-bootstrap-password" {
 		t.Fatalf("bootstrap settings not overridden: %+v", cfg.Bootstrap)
 	}
-	if cfg.Files.OfficePreviewBinary != "/runtime/libreoffice" || cfg.Files.OfficePreviewInputLimit() != 1048576 ||
+	if cfg.Files.OfficePreviewBinary != "/runtime/libreoffice" || cfg.Files.OfficePreviewServiceURL != "http://office-preview:8081" ||
+		cfg.Files.OfficePreviewServiceToken != strings.Repeat("o", 32) || cfg.Files.OfficePreviewInputLimit() != 1048576 ||
 		cfg.Files.OfficePreviewOutputLimit() != 2097152 || cfg.Files.OfficePreviewTimeout() != 45*time.Second ||
 		cfg.Files.OfficePreviewWorkers() != 2 || cfg.Files.OfficePreviewCacheRetention() != 24*time.Hour {
 		t.Fatalf("Office preview overrides not applied: %+v", cfg.Files)
@@ -119,6 +122,28 @@ func TestOfficePreviewDefaults(t *testing.T) {
 		cfg.OfficePreviewTimeout() != 2*time.Minute || cfg.OfficePreviewWorkers() != 1 ||
 		cfg.OfficePreviewCacheRetention() != 7*24*time.Hour {
 		t.Fatalf("unexpected Office preview defaults: %+v", cfg)
+	}
+}
+
+func TestOfficePreviewServiceValidation(t *testing.T) {
+	base := Config{
+		Server:   ServerConfig{ListenPort: 80, SessionLifetimeSeconds: 3600},
+		Database: DatabaseConfig{Host: "postgres", Port: 5432, Name: "db", User: "user", Password: strings.Repeat("d", 16)},
+		Files: FilesConfig{
+			Root: "/tmp/files", MaxUploadBytes: 1024,
+			OfficePreviewServiceURL: "http://office-preview:8081", OfficePreviewServiceToken: strings.Repeat("o", 32),
+		},
+		Docker:   DockerConfig{Socket: "/var/run/docker.sock"},
+		Security: SecurityConfig{ReauthenticationWindowSeconds: 300, SecretKey: "0123456789abcdef"},
+	}
+	if err := base.Validate("/tmp/config/app_config.json"); err != nil {
+		t.Fatalf("valid Office preview service rejected: %v", err)
+	}
+	base.Files.OfficePreviewServiceURL = "http://user:password@office-preview:8081?token=leak"
+	base.Files.OfficePreviewServiceToken = "short"
+	if err := base.Validate("/tmp/config/app_config.json"); err == nil ||
+		!strings.Contains(err.Error(), "officePreviewServiceUrl") || !strings.Contains(err.Error(), "officePreviewServiceToken") {
+		t.Fatalf("unsafe Office preview service error = %v", err)
 	}
 }
 

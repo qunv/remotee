@@ -12,6 +12,7 @@ services:
       DOCKER_PROXY_SOCKET: /var/run/docker.sock
       DOCKER_PROXY_LISTEN: :2375
       DOCKER_PROXY_READ_ONLY: ${DOCKER_READ_ONLY:-false}
+      DOCKER_PROXY_ALLOWED_BIND_ROOTS: /opt/server-manager/stacks
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     tmpfs:
@@ -25,12 +26,43 @@ services:
     networks:
       - docker-api
 
+  office-preview:
+    image: ${SERVER_MANAGER_OFFICE_PREVIEW_IMAGE:?set SERVER_MANAGER_OFFICE_PREVIEW_IMAGE to an immutable digest reference}
+    container_name: ${SERVER_MANAGER_OFFICE_PREVIEW_CONTAINER:-server_manager_office_preview}
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    mem_limit: 768m
+    cpus: 1.5
+    environment:
+      OFFICE_PREVIEW_TOKEN: ${SERVER_MANAGER_OFFICE_PREVIEW_TOKEN:?set SERVER_MANAGER_OFFICE_PREVIEW_TOKEN}
+      OFFICE_PREVIEW_MAX_INPUT_BYTES: ${SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES:-67108864}
+      OFFICE_PREVIEW_MAX_OUTPUT_BYTES: ${SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES:-134217728}
+      OFFICE_PREVIEW_TIMEOUT_SECONDS: ${SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS:-120}
+      OFFICE_PREVIEW_CONCURRENCY: ${SERVER_MANAGER_OFFICE_PREVIEW_CONCURRENCY:-1}
+    tmpfs:
+      - /tmp:size=536870912,mode=1777
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8081/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - office-preview
+
   app:
     image: ${SERVER_MANAGER_APP_IMAGE:?set SERVER_MANAGER_APP_IMAGE to an immutable digest reference}
     container_name: ${SERVER_MANAGER_APP_CONTAINER:-server_manager_app}
     restart: unless-stopped
     depends_on:
       docker-proxy:
+        condition: service_healthy
+      office-preview:
         condition: service_healthy
     environment:
       APP_CONFIG_FILE: /app/config/app_config.json
@@ -53,6 +85,8 @@ services:
       SERVER_MANAGER_METRICS_TOKEN: ${SERVER_MANAGER_METRICS_TOKEN:?set SERVER_MANAGER_METRICS_TOKEN}
       SERVER_MANAGER_SECURE_COOKIES: "true"
       SERVER_MANAGER_REQUIRE_SECURE_SECRETS: "true"
+      SERVER_MANAGER_OFFICE_PREVIEW_URL: http://office-preview:8081
+      SERVER_MANAGER_OFFICE_PREVIEW_TOKEN: ${SERVER_MANAGER_OFFICE_PREVIEW_TOKEN:?set SERVER_MANAGER_OFFICE_PREVIEW_TOKEN}
       SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES: ${SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES:-67108864}
       SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES: ${SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES:-134217728}
       SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS: ${SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS:-120}
@@ -84,6 +118,7 @@ services:
     networks:
       - database
       - docker-api
+      - office-preview
 
 volumes:
   profile_media:
@@ -93,4 +128,6 @@ networks:
     external: true
     name: ${SERVER_MANAGER_DATABASE_NETWORK:-server_manager_shared}
   docker-api:
+    internal: true
+  office-preview:
     internal: true

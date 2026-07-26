@@ -9,7 +9,7 @@ Runtime đã được soak và rollback-drill là:
 - Validation commit: `cc75500f702084b1d31919508cf8599c840df341`
 - Local manifest: `releases/9e818bd/release.json`
 
-Manifest đang theo dõi chính xác local image IDs, OCI metadata và Compose checksums. Vì máy phát triển chưa có registry, trường `deployableToAnotherHost` hiện là `false` và các `registryDigest` là `null`. Không dùng local image ID như một registry digest.
+Manifest `9e818bd` là evidence lịch sử cho topology hai image trước khi tách Office worker. Không deploy source hiện tại bằng manifest đó. Sau mỗi thay đổi runtime, bao gồm Phase 4 này, phải build đủ app/proxy/Office-worker images và freeze một release directory mới. Vì máy phát triển chưa có registry, manifest lịch sử có `deployableToAnotherHost=false`; không dùng local image ID như một registry digest.
 
 ## 1. Publish image bất biến
 
@@ -24,11 +24,11 @@ SERVER_MANAGER_REGISTRY=registry.example.com/team \
 
 Script sẽ:
 
-1. Xác minh OCI revision của app và Docker proxy khớp Git tag.
-2. Tag và push app, Docker proxy và C++ rollback image.
+1. Xác minh OCI revision của app, Docker proxy và Office preview worker khớp Git tag.
+2. Tag và push app, Docker proxy, Office preview worker và C++ rollback image.
 3. Lấy registry references dạng `repository@sha256:...`.
 4. Tạo `release.json`, standalone `docker-compose.release.yml` và checksums.
-5. Chỉ đặt `deployableToAnotherHost=true` sau khi đủ cả ba registry digests.
+5. Chỉ đặt `deployableToAnotherHost=true` sau khi đủ cả bốn registry digests.
 
 Không sửa manifest đã phát hành. Nếu cần publish lại, dùng thư mục release mới và review chênh lệch digest.
 
@@ -57,6 +57,7 @@ SERVER_MANAGER_DATABASE_USER=tuandvm
 SERVER_MANAGER_DATABASE_PASSWORD=<strong value>
 SERVER_MANAGER_SECURITY_SECRET=<independent random value>
 SERVER_MANAGER_METRICS_TOKEN=<independent random value>
+SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=<independent random value>
 # Required only when the database has no active administrator:
 SERVER_MANAGER_BOOTSTRAP_ADMIN_USERNAME=admin
 SERVER_MANAGER_BOOTSTRAP_ADMIN_DISPLAY_NAME=Administrator
@@ -82,6 +83,7 @@ Không lưu smoke password hoặc production secrets trong Git. Sau khi ứng d�
 ```bash
 export SERVER_MANAGER_APP_IMAGE='registry.example.com/team/server-manager-remotee@sha256:...'
 export SERVER_MANAGER_DOCKER_PROXY_IMAGE='registry.example.com/team/server-manager-docker-proxy@sha256:...'
+export SERVER_MANAGER_OFFICE_PREVIEW_IMAGE='registry.example.com/team/server-manager-office-preview@sha256:...'
 export SERVER_MANAGER_LEGACY_IMAGE='registry.example.com/team/server-manager-legacy@sha256:...'
 export RELEASE_MANIFEST=releases/9e818bd-published/release.json
 make production-preflight
@@ -111,8 +113,8 @@ Luồng deploy cố định:
 3. Pull đúng digest references.
 4. Chạy `remotee-migrate` bằng chính app image release.
 5. Khởi động standalone `docker-compose.release.yml` với `--no-build`.
-6. Chờ HTTP readiness và cả hai Docker healthchecks.
-7. Xác minh build commit, Secure production behavior, metrics auth và Docker socket isolation.
+6. Chờ HTTP readiness và cả ba Docker healthchecks.
+7. Xác minh build commit, Secure production behavior, metrics auth, Docker socket isolation và Office worker network/mount isolation.
 8. Chạy authenticated Go smoke.
 9. Ghi deployment evidence cùng SHA-256 checksums.
 
@@ -135,7 +137,7 @@ OBSERVATION_DIR=/secure/release-evidence/server-manager/observation-$(date -u +%
 make production-observe
 ```
 
-Observation gate ghi health latency, runtime commit, app/proxy health, restart counters và error logs. Gate thất bại nếu có sample lỗi, metadata drift, restart tăng hoặc error/panic/migration failure.
+Observation gate ghi health latency, runtime commit, app/proxy/Office-worker health, restart counters và error logs. Gate thất bại nếu có sample lỗi, metadata drift, restart tăng hoặc error/panic/migration failure.
 
 Ngoài gate tự động, theo dõi reverse proxy/TLS, PostgreSQL saturation, Samba latency, disk usage, Office Preview/archive failures, rate-limit spikes và phản hồi người dùng.
 

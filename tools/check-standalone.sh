@@ -5,7 +5,7 @@ project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 temporary="$(mktemp -d)"
 copy_root="$temporary/remotee"
 cleanup() {
-  docker image rm -f remotee-standalone-app:check remotee-standalone-proxy:check >/dev/null 2>&1 || true
+  docker image rm -f remotee-standalone-app:check remotee-standalone-proxy:check remotee-standalone-office:check >/dev/null 2>&1 || true
   if ! rm -rf "$temporary" 2>/dev/null; then
     docker run --rm -v "$temporary:/cleanup" --entrypoint sh postgres:16 \
       -c 'rm -rf /cleanup/* /cleanup/.[!.]* /cleanup/..?*' >/dev/null 2>&1 || true
@@ -88,7 +88,7 @@ after="$(sha256sum internal/files/text_contract_generated.go | awk '{print $1}')
 gofmt -w .
 go test ./...
 go vet ./...
-CGO_ENABLED=0 go build ./cmd/server ./cmd/migrate ./cmd/docker-proxy
+CGO_ENABLED=0 go build ./cmd/server ./cmd/migrate ./cmd/docker-proxy ./cmd/office-preview
 
 generated_value="$(python3 - <<'PY'
 import secrets
@@ -100,25 +100,33 @@ database_name="SERVER_MANAGER_DATABASE_"'PASSWORD'
 security_name="SERVER_MANAGER_SECURITY_"'SECRET'
 metrics_name="SERVER_MANAGER_METRICS_"'TOKEN'
 bootstrap_name="SERVER_MANAGER_BOOTSTRAP_ADMIN_"'PASSWORD'
+office_name="SERVER_MANAGER_OFFICE_PREVIEW_"'TOKEN'
+printf -v "$office_name" '%s' "${generated_value}${generated_value}"
+export "$office_name"
 env "$database_name=${generated_value:0:24}" \
   "$security_name=$generated_value" \
   "$metrics_name=${generated_value}${generated_value}" \
+  "$office_name=${generated_value}${generated_value}" \
   docker compose config >/dev/null
 env "$database_name=${generated_value:0:24}" \
   "$security_name=$generated_value" \
   "$bootstrap_name=${generated_value:0:24}" \
   "$metrics_name=${generated_value}${generated_value}" \
+  "$office_name=${generated_value}${generated_value}" \
   docker compose -f docker-compose.local.yml config >/dev/null
 env "$database_name=${generated_value:0:24}" \
   "$security_name=$generated_value" \
   "$metrics_name=${generated_value}${generated_value}" \
+  "$office_name=${generated_value}${generated_value}" \
   SERVER_MANAGER_APP_IMAGE=remotee-standalone-app:test \
   SERVER_MANAGER_DOCKER_PROXY_IMAGE=remotee-standalone-proxy:test \
+  SERVER_MANAGER_OFFICE_PREVIEW_IMAGE=remotee-standalone-office:test \
   docker compose -f docker-compose.release.yml config >/dev/null
 
 if [[ "${STANDALONE_DOCKER_BUILD:-false}" == true ]]; then
   docker build --target app -t remotee-standalone-app:check .
   docker build --target docker-proxy -t remotee-standalone-proxy:check .
+  docker build --target office-preview -t remotee-standalone-office:check .
 fi
 
 if [[ "${STANDALONE_RUNTIME:-false}" == true ]]; then
@@ -127,25 +135,30 @@ if [[ "${STANDALONE_RUNTIME:-false}" == true ]]; then
   project="remotee-standalone-$suffix"
   app_container="remotee_standalone_app_$suffix"
   proxy_container="remotee_standalone_proxy_$suffix"
+  office_container="remotee_standalone_office_$suffix"
   postgres_container="remotee_standalone_postgres_$suffix"
   local_network="remotee_standalone_local_$suffix"
   docker_network="remotee_standalone_docker_$suffix"
+  office_network="remotee_standalone_office_network_$suffix"
   app_image="remotee-standalone-app:$suffix"
   proxy_image="remotee-standalone-proxy:$suffix"
+  office_image="remotee-standalone-office:$suffix"
 
   runtime_cleanup() {
     COMPOSE_PROJECT_NAME="$project" \
     SERVER_MANAGER_LOCAL_APP_CONTAINER="$app_container" \
     SERVER_MANAGER_LOCAL_DOCKER_PROXY_CONTAINER="$proxy_container" \
+    SERVER_MANAGER_LOCAL_OFFICE_PREVIEW_CONTAINER="$office_container" \
     SERVER_MANAGER_LOCAL_POSTGRES_CONTAINER="$postgres_container" \
     SERVER_MANAGER_LOCAL_NETWORK="$local_network" \
     SERVER_MANAGER_LOCAL_DOCKER_NETWORK="$docker_network" \
+    SERVER_MANAGER_LOCAL_OFFICE_NETWORK="$office_network" \
     SERVER_MANAGER_DATABASE_PASSWORD="${generated_value:0:24}" \
     SERVER_MANAGER_SECURITY_SECRET="$generated_value" \
     SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD="${generated_value:0:24}" \
     SERVER_MANAGER_METRICS_TOKEN="${generated_value}${generated_value}" \
       docker compose -f docker-compose.local.yml down -v --remove-orphans >/dev/null 2>&1 || true
-    docker image rm -f "$app_image" "$proxy_image" >/dev/null 2>&1 || true
+    docker image rm -f "$app_image" "$proxy_image" "$office_image" >/dev/null 2>&1 || true
   }
   trap 'runtime_cleanup; cleanup' EXIT
 
@@ -153,11 +166,14 @@ if [[ "${STANDALONE_RUNTIME:-false}" == true ]]; then
   COMPOSE_PROJECT_NAME="$project" APP_PORT="$port" \
   SERVER_MANAGER_LOCAL_APP_CONTAINER="$app_container" \
   SERVER_MANAGER_LOCAL_DOCKER_PROXY_CONTAINER="$proxy_container" \
+  SERVER_MANAGER_LOCAL_OFFICE_PREVIEW_CONTAINER="$office_container" \
   SERVER_MANAGER_LOCAL_POSTGRES_CONTAINER="$postgres_container" \
   SERVER_MANAGER_LOCAL_NETWORK="$local_network" \
   SERVER_MANAGER_LOCAL_DOCKER_NETWORK="$docker_network" \
+  SERVER_MANAGER_LOCAL_OFFICE_NETWORK="$office_network" \
   SERVER_MANAGER_LOCAL_APP_IMAGE="$app_image" \
   SERVER_MANAGER_LOCAL_DOCKER_PROXY_IMAGE="$proxy_image" \
+  SERVER_MANAGER_LOCAL_OFFICE_PREVIEW_IMAGE="$office_image" \
   SERVER_MANAGER_DATABASE_PASSWORD="${generated_value:0:24}" \
   SERVER_MANAGER_SECURITY_SECRET="$generated_value" \
   SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD="${generated_value:0:24}" \
@@ -166,9 +182,9 @@ if [[ "${STANDALONE_RUNTIME:-false}" == true ]]; then
 
   APP_BASE_URL="http://127.0.0.1:$port" APP_CONTAINER="$app_container" \
     SMOKE_PASSWORD="${generated_value:0:24}" \
-    DOCKER_PROXY_CONTAINER="$proxy_container" POSTGRES_CONTAINER="$postgres_container" \
+    DOCKER_PROXY_CONTAINER="$proxy_container" OFFICE_PREVIEW_CONTAINER="$office_container" POSTGRES_CONTAINER="$postgres_container" \
     test/smoke/cutover.sh
-  APP_CONTAINER="$app_container" DOCKER_PROXY_CONTAINER="$proxy_container" \
+  APP_CONTAINER="$app_container" DOCKER_PROXY_CONTAINER="$proxy_container" OFFICE_PREVIEW_CONTAINER="$office_container" \
     test/smoke/docker_proxy.sh
 
   runtime_cleanup

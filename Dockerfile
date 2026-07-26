@@ -21,7 +21,8 @@ RUN LDFLAGS="-s -w \
       -X github.com/qunv/server-manager/remotee/internal/platform/buildinfo.Dirty=${REMOTEE_DIRTY}" \
     && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee ./cmd/server \
     && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-migrate ./cmd/migrate \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-docker-proxy ./cmd/docker-proxy
+    && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-docker-proxy ./cmd/docker-proxy \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-office-preview ./cmd/office-preview
 
 FROM docker:29.2.1-cli AS dockercli
 
@@ -42,14 +43,34 @@ LABEL org.opencontainers.image.title="Server Manager Docker API Proxy" \
       org.opencontainers.image.created="${REMOTEE_BUILD_TIME}"
 CMD ["./remotee-docker-proxy"]
 
-FROM debian:bookworm-slim AS app
+FROM debian:bookworm-slim AS office-preview
 
 ARG REMOTEE_VERSION
 ARG REMOTEE_COMMIT
 ARG REMOTEE_BUILD_TIME
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
-        ca-certificates curl tzdata libreoffice-nogui fonts-dejavu-core fonts-liberation2 \
+        ca-certificates curl libreoffice-nogui fonts-dejavu-core fonts-liberation2 \
+    && groupadd --gid 10001 office \
+    && useradd --uid 10001 --gid office --create-home --home-dir /home/office --shell /usr/sbin/nologin office \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /out/remotee-office-preview ./remotee-office-preview
+USER 10001:10001
+EXPOSE 8081
+LABEL org.opencontainers.image.title="Server Manager Office Preview Worker" \
+      org.opencontainers.image.version="${REMOTEE_VERSION}" \
+      org.opencontainers.image.revision="${REMOTEE_COMMIT}" \
+      org.opencontainers.image.created="${REMOTEE_BUILD_TIME}"
+CMD ["./remotee-office-preview"]
+
+FROM debian:bookworm-slim AS app
+
+ARG REMOTEE_VERSION
+ARG REMOTEE_COMMIT
+ARG REMOTEE_BUILD_TIME
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates curl tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

@@ -5,6 +5,7 @@ base_url="${APP_BASE_URL:-http://127.0.0.1:8080}"
 compose_file="${COMPOSE_FILE:-docker-compose.local.yml}"
 app_container="${APP_CONTAINER:-server_manager_local_app}"
 proxy_container="${DOCKER_PROXY_CONTAINER:-server_manager_local_docker_proxy}"
+office_container="${OFFICE_PREVIEW_CONTAINER:-server_manager_local_office_preview}"
 duration="${SOAK_SECONDS:-90}"
 workers="${SOAK_WORKERS:-8}"
 tmp="$(mktemp -d)"
@@ -119,6 +120,13 @@ for _ in $(seq 1 60); do
 done
 test "$(docker inspect -f '{{.State.Health.Status}}' "$proxy_container")" = healthy
 
+docker compose -f "$compose_file" restart office-preview >/dev/null
+for _ in $(seq 1 90); do
+  [[ "$(docker inspect -f '{{.State.Health.Status}}' "$office_container" 2>/dev/null || true)" == healthy ]] && break
+  sleep 1
+done
+test "$(docker inspect -f '{{.State.Health.Status}}' "$office_container")" = healthy
+
 docker compose -f "$compose_file" restart app >/dev/null
 for _ in $(seq 1 60); do
   [[ "$(docker inspect -f '{{.State.Health.Status}}' "$app_container" 2>/dev/null || true)" == healthy ]] && break
@@ -127,7 +135,7 @@ done
 test "$(docker inspect -f '{{.State.Health.Status}}' "$app_container")" = healthy
 
 APP_BASE_URL="$base_url" test/smoke/cutover.sh >/dev/null
-test/smoke/docker_proxy.sh >/dev/null
+APP_CONTAINER="$app_container" DOCKER_PROXY_CONTAINER="$proxy_container" OFFICE_PREVIEW_CONTAINER="$office_container" test/smoke/docker_proxy.sh >/dev/null
 curl --fail --silent --show-error "$base_url/healthz" -o "$tmp/health-after.json"
 python3 - "$tmp/health-before.json" "$tmp/health-after.json" "$tmp/result.json" <<'PY'
 import json,sys

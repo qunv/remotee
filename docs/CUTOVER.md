@@ -63,6 +63,7 @@ SERVER_MANAGER_DOCKER_HOST=tcp://docker-proxy:2375
 Office Preview có các giới hạn tùy chọn:
 
 ```bash
+SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=<independent random value>
 SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES=67108864
 SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES=134217728
 SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS=120
@@ -72,7 +73,7 @@ SERVER_MANAGER_MAX_HEADER_BYTES=65536
 SERVER_MANAGER_MAX_REQUEST_BODY_BYTES=301989888
 ```
 
-Production Compose ép `SERVER_MANAGER_SECURE_COOKIES=true` và `SERVER_MANAGER_REQUIRE_SECURE_SECRETS=true`; local Compose dùng `false` để hỗ trợ HTTP localhost. Production yêu cầu database password tối thiểu 12 ký tự, security secret và metrics token tối thiểu 32 ký tự, đồng thời từ chối các giá trị mẫu đã biết. Khi tăng `files.maxUploadBytes`, phải tăng `SERVER_MANAGER_MAX_REQUEST_BODY_BYTES` tương ứng để chừa multipart overhead.
+Production Compose ép `SERVER_MANAGER_SECURE_COOKIES=true` và `SERVER_MANAGER_REQUIRE_SECURE_SECRETS=true`; local Compose dùng `false` để hỗ trợ HTTP localhost. Production yêu cầu database password tối thiểu 12 ký tự, security secret, metrics token và Office-preview token tối thiểu 32 ký tự, đồng thời từ chối các giá trị mẫu đã biết. Khi tăng `files.maxUploadBytes`, phải tăng `SERVER_MANAGER_MAX_REQUEST_BODY_BYTES` tương ứng để chừa multipart overhead.
 
 `/metrics` chỉ hoạt động khi có metrics token và chấp nhận `Authorization: Bearer <token>` hoặc `X-Metrics-Token`. Endpoint không gắn label theo URL/path để tránh cardinality không giới hạn. `/api/system/operations` yêu cầu admin session và trả build metadata, process counters cùng pgx pool statistics.
 
@@ -95,7 +96,7 @@ Local:
 
 ```bash
 cp .env.example .env
-# Điền database/security/metrics/bootstrap secrets trong .env.
+# Điền database/security/metrics/Office-preview/bootstrap secrets trong .env.
 docker compose -f docker-compose.local.yml up -d --build --remove-orphans
 ```
 
@@ -131,9 +132,10 @@ make deployment-rehearsal
 
 Kiểm tra thêm:
 
-- `docker compose ... ps` có Go app, PostgreSQL local và Docker proxy sidecar;
-- app không mount `/var/run/docker.sock`, proxy không publish port 2375;
-- Docker allowlist cho phép container/image/stack lifecycle nhưng trả `403 docker_proxy_denied` cho `exec` và API ngoài policy;
+- `docker compose ... ps` có Go app, PostgreSQL local, Docker proxy và Office preview worker;
+- app không mount `/var/run/docker.sock` và không chứa LibreOffice; proxy không publish port 2375;
+- Office worker chạy non-root/read-only, không có mount và không nối database/Docker networks;
+- Docker proxy cho phép lifecycle an toàn nhưng trả `403 docker_proxy_denied` cho `exec`, privileged/host namespace, Docker socket và bind mount ngoài stack root;
 - log startup ghi `mode=go-only`;
 - không có `migration_pending`, lỗi proxy hoặc request tới backend C++;
 - unknown `/api/*` được Go trả 404, không rơi về static UI;
@@ -153,7 +155,7 @@ Kiểm tra thêm:
 
 ## Build và release metadata
 
-Build development mặc định dùng `version=dev`, `commit=unknown`, `dirty=true`. Release build inject metadata bằng linker flags và gắn OCI labels cho cả app lẫn Docker proxy:
+Build development mặc định dùng `version=dev`, `commit=unknown`, `dirty=true`. Release build inject metadata bằng linker flags và gắn OCI labels cho app, Docker proxy và Office preview worker:
 
 ```bash
 make release-build

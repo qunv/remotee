@@ -10,6 +10,7 @@ manifest="$1"
 base_url="${SERVER_MANAGER_PRODUCTION_URL:?set SERVER_MANAGER_PRODUCTION_URL}"
 app_container="${SERVER_MANAGER_APP_CONTAINER:-server_manager_app}"
 proxy_container="${SERVER_MANAGER_DOCKER_PROXY_CONTAINER:-server_manager_docker_proxy}"
+office_container="${SERVER_MANAGER_OFFICE_PREVIEW_CONTAINER:-server_manager_office_preview}"
 production_smoke_user_name=SERVER_MANAGER_PRODUCTION_SMOKE_USERNAME
 production_smoke_secret_name="SERVER_MANAGER_PRODUCTION_SMOKE_"'PASSWORD'
 skip_authenticated="${SERVER_MANAGER_SKIP_AUTHENTICATED_SMOKE:-false}"
@@ -26,8 +27,9 @@ PY
 for _ in $(seq 1 120); do
   app_health="$(docker inspect -f '{{.State.Health.Status}}' "$app_container" 2>/dev/null || true)"
   proxy_health="$(docker inspect -f '{{.State.Health.Status}}' "$proxy_container" 2>/dev/null || true)"
+  office_health="$(docker inspect -f '{{.State.Health.Status}}' "$office_container" 2>/dev/null || true)"
   if curl --fail --silent --show-error "$base_url/readyz" >/dev/null 2>&1 \
-    && [[ "$app_health" == healthy && "$proxy_health" == healthy ]]; then
+    && [[ "$app_health" == healthy && "$proxy_health" == healthy && "$office_health" == healthy ]]; then
     break
   fi
   sleep 1
@@ -47,7 +49,7 @@ sys.stdout.write(str(actual))
 PY
 )"
 
-for container in "$app_container" "$proxy_container"; do
+for container in "$app_container" "$proxy_container" "$office_container"; do
   [[ "$(docker inspect -f '{{.State.Running}}' "$container")" == true ]]
   [[ "$(docker inspect -f '{{.State.Health.Status}}' "$container")" == healthy ]]
  done
@@ -58,6 +60,16 @@ if docker inspect "$app_container" --format '{{range .Mounts}}{{println .Destina
 fi
 [[ -z "$(docker port "$proxy_container" 2375/tcp 2>/dev/null || true)" ]]
 docker exec "$app_container" curl --fail --silent --show-error http://docker-proxy:2375/healthz >/dev/null
+docker exec "$app_container" curl --fail --silent --show-error http://office-preview:8081/healthz >/dev/null
+worker_networks="$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$office_container")"
+if grep -Eq 'database|docker.api|docker-api' <<<"$worker_networks"; then
+  echo "Office preview worker is connected to a privileged network" >&2
+  exit 1
+fi
+if [[ -n "$(docker inspect "$office_container" --format '{{range .Mounts}}{{println .Destination}}{{end}}')" ]]; then
+  echo "Office preview worker unexpectedly has persistent or host mounts" >&2
+  exit 1
+fi
 
 metrics_status="$(curl -sS -o "$tmp/metrics-denied" -w '%{http_code}' "$base_url/metrics")"
 [[ "$metrics_status" == 401 ]]

@@ -5,6 +5,7 @@ compose_file="${COMPOSE_FILE:-docker-compose.local.yml}"
 base_url="${APP_BASE_URL:-http://127.0.0.1:8080}"
 app_container="${APP_CONTAINER:-server_manager_local_app}"
 proxy_container="${DOCKER_PROXY_CONTAINER:-server_manager_local_docker_proxy}"
+office_container="${OFFICE_PREVIEW_CONTAINER:-server_manager_local_office_preview}"
 postgres_container="${POSTGRES_CONTAINER:-server_manager_local_postgres}"
 postgres_user="${POSTGRES_USER:-tuandvm}"
 postgres_database="${POSTGRES_DATABASE:-benzen-database}"
@@ -32,7 +33,8 @@ restore_go() {
   fi
   set +e
   docker rm -f "$legacy_container" >/dev/null 2>&1
-  docker compose -f "$compose_file" start docker-proxy app >/dev/null 2>&1
+  docker compose -f "$compose_file" start office-preview docker-proxy app >/dev/null 2>&1
+  wait_health "$office_container" 90 >/dev/null 2>&1
   wait_health "$proxy_container" 60 >/dev/null 2>&1
   wait_health "$app_container" 90 >/dev/null 2>&1
   set -e
@@ -98,7 +100,8 @@ SMOKE_LEGACY=true APP_BASE_URL="$base_url" test/smoke/cutover.sh
 
 docker rm -f "$legacy_container" >/dev/null
 recovery_started="$(date +%s)"
-docker compose -f "$compose_file" start docker-proxy app >/dev/null
+docker compose -f "$compose_file" start office-preview docker-proxy app >/dev/null
+wait_health "$office_container" 90
 wait_health "$proxy_container" 60
 wait_health "$app_container" 90
 go_restored=true
@@ -106,7 +109,7 @@ recovery_ready="$(date +%s)"
 
 APP_BASE_URL="$base_url" test/smoke/cutover.sh >/dev/null
 APP_BASE_URL="$base_url" test/smoke/observability.sh >/dev/null
-test/smoke/docker_proxy.sh >/dev/null
+APP_CONTAINER="$app_container" DOCKER_PROXY_CONTAINER="$proxy_container" OFFICE_PREVIEW_CONTAINER="$office_container" test/smoke/docker_proxy.sh >/dev/null
 curl --fail --silent --show-error "$base_url/healthz" -o "$tmp/go-after.json"
 
 database_after="$(stable_database_digest)"

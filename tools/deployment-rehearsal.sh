@@ -15,6 +15,7 @@ release_compose="$(dirname "$manifest")/$release_file"
 
 export SERVER_MANAGER_APP_IMAGE="${SERVER_MANAGER_APP_IMAGE:-server-manager-remotee:release-9e818bd}"
 export SERVER_MANAGER_DOCKER_PROXY_IMAGE="${SERVER_MANAGER_DOCKER_PROXY_IMAGE:-server-manager-docker-proxy:release-9e818bd}"
+export SERVER_MANAGER_OFFICE_PREVIEW_IMAGE="${SERVER_MANAGER_OFFICE_PREVIEW_IMAGE:-server-manager-office-preview:release-9e818bd}"
 export SERVER_MANAGER_LEGACY_IMAGE="${SERVER_MANAGER_LEGACY_IMAGE:-server-manager-legacy:rollback-9e818bd}"
 export SERVER_MANAGER_ALLOW_LOCAL_RELEASE_IMAGES=true
 export SERVER_MANAGER_ALLOW_HTTP_PRODUCTION=true
@@ -41,10 +42,12 @@ PY
 database_secret_name="SERVER_MANAGER_DATABASE_"'PASSWORD'
 security_secret_name="SERVER_MANAGER_SECURITY_"'SECRET'
 metrics_secret_name="SERVER_MANAGER_METRICS_"'TOKEN'
+office_secret_name="SERVER_MANAGER_OFFICE_PREVIEW_"'TOKEN'
 bootstrap_secret_name="SERVER_MANAGER_BOOTSTRAP_ADMIN_"'PASSWORD'
 set_random_secret "$database_secret_name" 20
 set_random_secret "$security_secret_name" 32
 set_random_secret "$metrics_secret_name" 32
+set_random_secret "$office_secret_name" 32
 set_random_secret "$bootstrap_secret_name" 20
 export SERVER_MANAGER_PRODUCTION_URL="${SERVER_MANAGER_REHEARSAL_URL:-http://127.0.0.1:18080}"
 export SERVER_MANAGER_HTTP_PORT="${SERVER_MANAGER_REHEARSAL_PORT:-18080}"

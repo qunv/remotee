@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,7 +22,10 @@ func main() {
 		logger.Error("invalid Docker proxy read-only setting", "error", err)
 		os.Exit(1)
 	}
-	proxy, err := dockerproxy.New(valueOr("DOCKER_PROXY_SOCKET", "/var/run/docker.sock"), readOnly, logger)
+	proxy, err := dockerproxy.New(
+		valueOr("DOCKER_PROXY_SOCKET", "/var/run/docker.sock"), readOnly, logger,
+		splitValues(os.Getenv("DOCKER_PROXY_ALLOWED_BIND_ROOTS"))...,
+	)
 	if err != nil {
 		logger.Error("initialize Docker proxy", "error", err)
 		os.Exit(1)
@@ -52,6 +56,16 @@ func main() {
 			os.Exit(1)
 		}
 	}
+}
+
+func splitValues(value string) []string {
+	items := make([]string, 0)
+	for _, item := range strings.Split(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
 }
 
 func valueOr(name, fallback string) string {

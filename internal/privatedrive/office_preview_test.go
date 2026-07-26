@@ -5,10 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -116,6 +118,46 @@ func TestOfficePreviewConcurrentRequestsConvertOnce(t *testing.T) {
 	}
 	if countLines(t, counter) != 1 {
 		t.Fatalf("concurrent converter invocation count = %d", countLines(t, counter))
+	}
+}
+
+func TestOfficePreviewUsesRemoteWorker(t *testing.T) {
+	root := t.TempDir()
+	store, err := New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(root, "remote.docx")
+	if err := os.WriteFile(source, []byte("remote office input"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Repeat("o", 32)
+	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/convert" || r.URL.Query().Get("extension") != "docx" {
+			t.Fatalf("worker request = %s %s", r.Method, r.URL.String())
+		}
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			t.Fatalf("worker authorization = %q", r.Header.Get("Authorization"))
+		}
+		data, err := io.ReadAll(r.Body)
+		if err != nil || string(data) != "remote office input" {
+			t.Fatalf("worker input = %q, %v", data, err)
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		_, _ = w.Write([]byte("%PDF-1.4\nremote\n%%EOF\n"))
+	}))
+	defer worker.Close()
+	previewer := NewOfficePreviewer(store, OfficePreviewOptions{
+		Binary: filepath.Join(root, "missing-local-converter"), ServiceURL: worker.URL, ServiceToken: token,
+		HTTPClient: worker.Client(), MaxInputBytes: 1 << 20, MaxOutputBytes: 1 << 20, Timeout: time.Second,
+	})
+	result, err := previewer.Preview(context.Background(), Target{Absolute: source, Relative: "remote.docx"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(result.Path)
+	if err != nil || !strings.HasPrefix(string(data), "%PDF-") {
+		t.Fatalf("remote preview = %q, %v", data, err)
 	}
 }
 
@@ -250,8 +292,10 @@ func fakeOfficeConverter(t *testing.T, delay bool) string {
 	if delay {
 		sleep = "sleep 0.1\n"
 	}
+	counter := os.Getenv("OFFICE_TEST_COUNTER")
 	script := `#!/bin/sh
 set -eu
+counter=` + strconv.Quote(counter) + `
 out=""
 input=""
 while [ "$#" -gt 0 ]; do
@@ -263,7 +307,7 @@ while [ "$#" -gt 0 ]; do
   fi
   shift
 done
-if [ -n "${OFFICE_TEST_COUNTER:-}" ]; then printf 'run\n' >> "$OFFICE_TEST_COUNTER"; fi
+if [ -n "$counter" ]; then printf 'run\n' >> "$counter"; fi
 ` + sleep + `base=$(basename "$input")
 base=${base%.*}
 printf '%%PDF-1.4\nfake office preview\n%%%%EOF\n' > "$out/$base.pdf"

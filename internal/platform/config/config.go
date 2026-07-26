@@ -120,6 +120,8 @@ type FilesConfig struct {
 	IndexBatchSize                   int      `json:"indexBatchSize"`
 	IndexIgnoredNames                []string `json:"indexIgnoredNames"`
 	OfficePreviewBinary              string   `json:"officePreviewBinary,omitempty"`
+	OfficePreviewServiceURL          string   `json:"officePreviewServiceUrl,omitempty"`
+	OfficePreviewServiceToken        string   `json:"officePreviewServiceToken,omitempty"`
 	OfficePreviewMaxBytes            int64    `json:"officePreviewMaxBytes,omitempty"`
 	OfficePreviewMaxOutputBytes      int64    `json:"officePreviewMaxOutputBytes,omitempty"`
 	OfficePreviewTimeoutSeconds      int      `json:"officePreviewTimeoutSeconds,omitempty"`
@@ -318,6 +320,8 @@ func applyEnvironment(cfg *Config) error {
 	setBool("SERVER_MANAGER_REQUIRE_SECURE_SECRETS", &cfg.Security.RequireSecureSecrets)
 	setString("SERVER_MANAGER_METRICS_TOKEN", &cfg.Observability.MetricsToken)
 	setString("SERVER_MANAGER_OFFICE_PREVIEW_BINARY", &cfg.Files.OfficePreviewBinary)
+	setString("SERVER_MANAGER_OFFICE_PREVIEW_URL", &cfg.Files.OfficePreviewServiceURL)
+	setString("SERVER_MANAGER_OFFICE_PREVIEW_TOKEN", &cfg.Files.OfficePreviewServiceToken)
 	setInt64("SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES", &cfg.Files.OfficePreviewMaxBytes)
 	setInt64("SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES", &cfg.Files.OfficePreviewMaxOutputBytes)
 	setInt("SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS", &cfg.Files.OfficePreviewTimeoutSeconds)
@@ -405,6 +409,15 @@ func (c *Config) Validate(configPath string) error {
 		c.Files.OfficePreviewTimeoutSeconds < 0 || c.Files.OfficePreviewConcurrency < 0 ||
 		c.Files.OfficePreviewCacheRetentionHours < 0 {
 		problems = append(problems, fmt.Errorf("files Office preview limits must not be negative"))
+	}
+	if serviceURL := strings.TrimSpace(c.Files.OfficePreviewServiceURL); serviceURL != "" {
+		parsed, err := url.Parse(serviceURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+			problems = append(problems, fmt.Errorf("files.officePreviewServiceUrl must be an absolute HTTP(S) URL without credentials, query, or fragment"))
+		}
+		if len(c.Files.OfficePreviewServiceToken) < 32 {
+			problems = append(problems, fmt.Errorf("files.officePreviewServiceToken must contain at least 32 characters when the service URL is configured"))
+		}
 	}
 	if strings.TrimSpace(c.Docker.Socket) == "" && strings.TrimSpace(c.Docker.Host) == "" {
 		problems = append(problems, fmt.Errorf("docker.socket or docker.host is required"))

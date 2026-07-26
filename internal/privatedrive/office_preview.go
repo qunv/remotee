@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -47,6 +48,9 @@ var officePreviewExtensions = map[string]struct{}{
 
 type OfficePreviewOptions struct {
 	Binary         string
+	ServiceURL     string
+	ServiceToken   string
+	HTTPClient     *http.Client
 	MaxInputBytes  int64
 	MaxOutputBytes int64
 	Timeout        time.Duration
@@ -55,6 +59,8 @@ type OfficePreviewOptions struct {
 }
 
 func (o OfficePreviewOptions) normalized() OfficePreviewOptions {
+	o.ServiceURL = strings.TrimRight(strings.TrimSpace(o.ServiceURL), "/")
+	o.ServiceToken = strings.TrimSpace(o.ServiceToken)
 	if strings.TrimSpace(o.Binary) == "" {
 		o.Binary = "libreoffice"
 	}
@@ -85,6 +91,7 @@ type officePreviewResult struct {
 type OfficePreviewer struct {
 	store     *Store
 	options   OfficePreviewOptions
+	client    *http.Client
 	semaphore chan struct{}
 	cleanupMu sync.Mutex
 	lastClean time.Time
@@ -93,8 +100,21 @@ type OfficePreviewer struct {
 
 func NewOfficePreviewer(store *Store, options OfficePreviewOptions) *OfficePreviewer {
 	options = options.normalized()
+	client := options.HTTPClient
+	if client == nil {
+		client = &http.Client{
+			Transport: &http.Transport{
+				Proxy:        nil,
+				DialContext:  (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+				MaxIdleConns: 4, MaxIdleConnsPerHost: 4, IdleConnTimeout: 30 * time.Second,
+			},
+			CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+				return errors.New("Office preview service redirects are not allowed")
+			},
+		}
+	}
 	return &OfficePreviewer{
-		store: store, options: options, semaphore: make(chan struct{}, options.Concurrency),
+		store: store, options: options, client: client, semaphore: make(chan struct{}, options.Concurrency),
 		now: time.Now,
 	}
 }
@@ -179,7 +199,12 @@ func (p *OfficePreviewer) Preview(ctx context.Context, target Target) (officePre
 	profileURL := (&url.URL{Scheme: "file", Path: profileDirectory}).String()
 	convertCtx, cancel := context.WithTimeout(ctx, p.options.Timeout)
 	defer cancel()
-	converterOutput, err := runOfficeConverter(convertCtx, p.options.Binary, profileURL, outputDirectory, inputPath, workDirectory)
+	var converterOutput string
+	if p.options.ServiceURL != "" {
+		converterOutput, err = runRemoteOfficeConverter(convertCtx, p.client, p.options.ServiceURL, p.options.ServiceToken, extension, inputPath, outputDirectory, info.Size(), p.options.MaxOutputBytes)
+	} else {
+		converterOutput, err = runOfficeConverter(convertCtx, p.options.Binary, profileURL, outputDirectory, inputPath, workDirectory)
+	}
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(convertCtx.Err(), context.DeadlineExceeded) {
 			return officePreviewResult{}, fmt.Errorf("%w: %s", ErrOfficePreviewTimeout, converterOutput)
@@ -265,6 +290,68 @@ func copyOfficeSource(source *os.File, expectedSize int64, destination string, m
 	return nil
 }
 
+func runRemoteOfficeConverter(ctx context.Context, client *http.Client, serviceURL, token, extension, inputPath, outputDirectory string, inputSize, maximum int64) (string, error) {
+	input, err := os.Open(inputPath)
+	if err != nil {
+		return "", err
+	}
+	defer input.Close()
+	endpoint := strings.TrimRight(serviceURL, "/") + "/convert?extension=" + url.QueryEscape(extension)
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, input)
+	if err != nil {
+		return "", err
+	}
+	request.ContentLength = inputSize
+	request.Header.Set("Content-Type", "application/octet-stream")
+	request.Header.Set("Authorization", "Bearer "+token)
+	response, err := client.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("%w: %v", ErrOfficePreviewUnavailable, err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		message, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
+		detail := strings.TrimSpace(string(message))
+		switch response.StatusCode {
+		case http.StatusRequestEntityTooLarge:
+			return detail, ErrOfficePreviewTooLarge
+		case http.StatusGatewayTimeout:
+			return detail, ErrOfficePreviewTimeout
+		case http.StatusUnauthorized, http.StatusForbidden, http.StatusServiceUnavailable, http.StatusBadGateway:
+			return detail, ErrOfficePreviewUnavailable
+		default:
+			return detail, ErrOfficePreviewFailed
+		}
+	}
+	outputPath := filepath.Join(outputDirectory, "preview.pdf")
+	output, err := os.OpenFile(outputPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return "", err
+	}
+	ok := false
+	defer func() {
+		_ = output.Close()
+		if !ok {
+			_ = os.Remove(outputPath)
+		}
+	}()
+	written, err := io.Copy(output, io.LimitReader(response.Body, maximum+1))
+	if err != nil {
+		return "", err
+	}
+	if written <= 0 || written > maximum {
+		return "", ErrOfficePreviewTooLarge
+	}
+	if err := output.Sync(); err != nil {
+		return "", err
+	}
+	if err := output.Close(); err != nil {
+		return "", err
+	}
+	ok = true
+	return "", nil
+}
+
 func runOfficeConverter(ctx context.Context, binary, profileURL, outputDirectory, inputPath, workDirectory string) (string, error) {
 	command := exec.Command(binary,
 		"--headless", "--nologo", "--nodefault", "--nofirststartwizard", "--nolockcheck",
@@ -272,12 +359,13 @@ func runOfficeConverter(ctx context.Context, binary, profileURL, outputDirectory
 		"--convert-to", "pdf", "--outdir", outputDirectory, inputPath,
 	)
 	command.Dir = workDirectory
-	command.Env = append(os.Environ(),
-		"HOME="+filepath.Join(workDirectory, "home"),
-		"TMPDIR="+workDirectory,
+	command.Env = []string{
+		"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+		"HOME=" + filepath.Join(workDirectory, "home"),
+		"TMPDIR=" + workDirectory,
 		"SAL_USE_VCLPLUGIN=svp",
 		"LC_ALL=C.UTF-8",
-	)
+	}
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	output := &boundedWriter{maximum: maxOfficeConverterOutputBytes}
 	command.Stdout = output

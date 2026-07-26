@@ -17,8 +17,8 @@ Native Go hiện gồm:
 - public/private file sharing, password unlock, reverse upload, QR và download limits;
 - File Requests với password, sender metadata, extension/size quotas và submission history;
 - managed ZIP archive jobs, cancellation, TTL cleanup và drag-download;
-- Office Preview qua LibreOffice với process isolation, cache revision và resource limits;
-- Docker stacks và Compose lifecycle qua Docker API allowlist proxy;
+- Office Preview qua isolated LibreOffice worker, cache revision và resource limits;
+- Docker stacks và Compose lifecycle qua Docker API proxy kiểm tra endpoint lẫn mutation body;
 - build/release metadata, authenticated Prometheus metrics và admin operations snapshot;
 - static UI, health và readiness.
 
@@ -94,9 +94,9 @@ make backup-restore-smoke
 make deployment-rehearsal
 ```
 
-Docker daemon và Docker socket phải hoạt động để build/run topology Go-only, nhưng chỉ container `docker-proxy` được mount socket; app kết nối qua internal TCP network. Proxy dùng allowlist và không publish cổng ra host. Compose được ép dùng Docker Engine `/build` thay vì Docker-container BuildKit driver để không phải mở `exec`, archive, `/session` hoặc `/grpc`.
+Docker daemon và Docker socket phải hoạt động để build/run topology Go-only, nhưng chỉ container `docker-proxy` được mount socket; app kết nối qua internal TCP network. Proxy không publish cổng ra host, allowlist endpoint và từ chối privileged mode, host namespaces, devices, added capabilities, Docker socket, `VolumesFrom`, custom runtime và bind mount ngoài stack root. Compose được ép dùng Docker Engine `/build` thay vì Docker-container BuildKit driver để không phải mở `exec`, archive, `/session` hoặc `/grpc`.
 
-Office Preview cần LibreOffice, đã được cài trong `Dockerfile`. Production bật Secure cookies, yêu cầu database/security/metrics secrets mạnh, không seed tài khoản quản trị bằng credential cố định, giới hạn header/body và rate limit cho login/public password surfaces. `/metrics` yêu cầu `SERVER_MANAGER_METRICS_TOKEN`; admin đọc process/build/pgx snapshot tại `/api/system/operations`. `make release-build` inject version, commit, build time và dirty state vào binary cùng OCI labels. `make production-soak-smoke` chạy sustained read load và controlled restart; `make rollback-drill-smoke` chuyển port thật sang C++ rồi trở lại Go; `make deployment-rehearsal` kiểm tra preflight → backup → migration → immutable Compose → authenticated verify trên namespace cô lập. Production publish/deploy dùng [PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md). Kết quả gần nhất nằm trong [RELEASE_VALIDATION.md](docs/RELEASE_VALIDATION.md).
+LibreOffice chỉ tồn tại trong image `office-preview`; worker chạy non-root/read-only, không có host mount và chỉ nối với app qua một internal network riêng bằng `SERVER_MANAGER_OFFICE_PREVIEW_TOKEN`. Production bật Secure cookies, yêu cầu database/security/metrics/Office-preview secrets mạnh, không seed tài khoản quản trị bằng credential cố định, giới hạn header/body và rate limit cho login/public password surfaces. `/metrics` yêu cầu `SERVER_MANAGER_METRICS_TOKEN`; admin đọc process/build/pgx snapshot tại `/api/system/operations`. `make release-build` inject version, commit, build time và dirty state vào binary cùng OCI labels. `make production-soak-smoke` chạy sustained read load và controlled restart; `make rollback-drill-smoke` chuyển port thật sang C++ rồi trở lại Go; `make deployment-rehearsal` kiểm tra preflight → backup → migration → immutable Compose → authenticated verify trên namespace cô lập. Production publish/deploy dùng [PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md). Kết quả gần nhất nằm trong [RELEASE_VALIDATION.md](docs/RELEASE_VALIDATION.md).
 
 ## Cấu trúc chính
 

@@ -101,7 +101,8 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	privateDriveService := privatedrive.NewService(
 		driveStore, db.Pool(), auditService, logger, cfg.Files.MaxUploadBytes,
 		privatedrive.OfficePreviewOptions{
-			Binary: cfg.Files.OfficePreviewBinary, MaxInputBytes: cfg.Files.OfficePreviewInputLimit(),
+			Binary: cfg.Files.OfficePreviewBinary, ServiceURL: cfg.Files.OfficePreviewServiceURL,
+			ServiceToken: cfg.Files.OfficePreviewServiceToken, MaxInputBytes: cfg.Files.OfficePreviewInputLimit(),
 			MaxOutputBytes: cfg.Files.OfficePreviewOutputLimit(), Timeout: cfg.Files.OfficePreviewTimeout(),
 			CacheRetention: cfg.Files.OfficePreviewCacheRetention(), Concurrency: cfg.Files.OfficePreviewWorkers(),
 		}, cfg.Security.TrustProxyHeaders,

@@ -54,23 +54,29 @@ compose-check:
 	SERVER_MANAGER_DATABASE_PASSWORD=strong-test-password \
 	SERVER_MANAGER_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
 	SERVER_MANAGER_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
+	SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
 	docker compose config >/dev/null
 	SERVER_MANAGER_DATABASE_PASSWORD=strong-test-password \
 	SERVER_MANAGER_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
 	SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD=bootstrap-test-password \
 	SERVER_MANAGER_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
+	SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
 	docker compose -f docker-compose.local.yml config >/dev/null
 	SERVER_MANAGER_DATABASE_PASSWORD=strong-test-password \
 	SERVER_MANAGER_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
 	SERVER_MANAGER_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
+	SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
 	SERVER_MANAGER_APP_IMAGE=server-manager-remotee:release-check \
 	SERVER_MANAGER_DOCKER_PROXY_IMAGE=server-manager-docker-proxy:release-check \
+	SERVER_MANAGER_OFFICE_PREVIEW_IMAGE=server-manager-office-preview:release-check \
 	docker compose -f docker-compose.release.yml config >/dev/null
 	@! SERVER_MANAGER_DATABASE_PASSWORD=strong-test-password \
 	SERVER_MANAGER_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
 	SERVER_MANAGER_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
+	SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
 	SERVER_MANAGER_APP_IMAGE=server-manager-remotee:release-check \
 	SERVER_MANAGER_DOCKER_PROXY_IMAGE=server-manager-docker-proxy:release-check \
+	SERVER_MANAGER_OFFICE_PREVIEW_IMAGE=server-manager-office-preview:release-check \
 	docker compose -f docker-compose.release.yml config | grep -q '^[[:space:]]*build:'
 
 smoke:

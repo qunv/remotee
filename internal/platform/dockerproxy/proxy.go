@@ -3,6 +3,7 @@ package dockerproxy
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -25,7 +26,7 @@ type Proxy struct {
 	errors  atomic.Uint64
 }
 
-func New(socket string, readOnly bool, logger *slog.Logger) (*Proxy, error) {
+func New(socket string, readOnly bool, logger *slog.Logger, allowedBindRoots ...string) (*Proxy, error) {
 	socket = strings.TrimSpace(socket)
 	if socket == "" {
 		return nil, fmt.Errorf("Docker proxy socket is empty")
@@ -50,7 +51,12 @@ func New(socket string, readOnly bool, logger *slog.Logger) (*Proxy, error) {
 	reverse := httputil.NewSingleHostReverseProxy(target)
 	reverse.Transport = transport
 	reverse.FlushInterval = -1
-	instance := &Proxy{socket: socket, policy: Policy{ReadOnly: readOnly}, logger: logger, proxy: reverse}
+	instance := &Proxy{
+		socket: socket,
+		policy: Policy{ReadOnly: readOnly, AllowedBindRoots: allowedBindRoots},
+		logger: logger,
+		proxy:  reverse,
+	}
 	reverse.ErrorHandler = func(w http.ResponseWriter, request *http.Request, cause error) {
 		instance.errors.Add(1)
 		logger.Error("Docker proxy upstream error", "method", request.Method, "path", request.URL.Path, "error", cause)
@@ -80,13 +86,22 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	if request.URL.RawPath != "" {
 		decoded, err := url.PathUnescape(request.URL.RawPath)
 		if err != nil || decoded != request.URL.Path {
-			p.reject(w, request, "invalid escaped path")
+			p.reject(w, request, http.StatusForbidden, "invalid escaped path")
 			return
 		}
 	}
 	normalized, ok := normalizePath(request.URL.Path)
 	if !ok || (isUpgrade(request) && normalized != "/session") || !p.policy.Allowed(request.Method, request.URL.Path) {
-		p.reject(w, request, "endpoint is not allowlisted")
+		p.reject(w, request, http.StatusForbidden, "endpoint is not allowlisted")
+		return
+	}
+	if err := p.policy.ValidateRequest(request); err != nil {
+		status := http.StatusForbidden
+		var policyError *requestPolicyError
+		if errors.As(err, &policyError) && policyError.Status != 0 {
+			status = policyError.Status
+		}
+		p.reject(w, request, status, err.Error())
 		return
 	}
 	p.allowed.Add(1)
@@ -94,10 +109,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	p.proxy.ServeHTTP(w, request)
 }
 
-func (p *Proxy) reject(w http.ResponseWriter, request *http.Request, reason string) {
+func (p *Proxy) reject(w http.ResponseWriter, request *http.Request, status int, reason string) {
 	p.denied.Add(1)
-	p.logger.Warn("Docker proxy request denied", "method", request.Method, "path", request.URL.Path, "reason", reason, "remote", request.RemoteAddr)
-	writeJSON(w, http.StatusForbidden, map[string]any{"message": "Docker API endpoint is not allowed", "code": "docker_proxy_denied"})
+	p.logger.Warn("Docker proxy request denied", "method", request.Method, "path", request.URL.Path, "status", status, "reason", reason, "remote", request.RemoteAddr)
+	writeJSON(w, status, map[string]any{"message": "Docker API request is not allowed", "code": "docker_proxy_denied"})
 }
 
 func (p *Proxy) health(w http.ResponseWriter, request *http.Request) {

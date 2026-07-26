@@ -1,8 +1,13 @@
 package dockerproxy
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -10,7 +15,10 @@ import (
 var apiVersionPrefix = regexp.MustCompile(`^/v[0-9]+\.[0-9]+`)
 
 type Policy struct {
-	ReadOnly bool
+	ReadOnly          bool
+	AllowedBindRoots  []string
+	MaxJSONBodyBytes  int64
+	MaxBuildBodyBytes int64
 }
 
 func (p Policy) Allowed(method, requestPath string) bool {
@@ -39,6 +47,213 @@ func (p Policy) Allowed(method, requestPath string) bool {
 		return true
 	}
 	return false
+}
+
+type requestPolicyError struct {
+	Status int
+	Reason string
+}
+
+func (e *requestPolicyError) Error() string { return e.Reason }
+
+func (p Policy) ValidateRequest(request *http.Request) error {
+	normalized, ok := normalizePath(request.URL.Path)
+	if !ok {
+		return &requestPolicyError{Status: http.StatusForbidden, Reason: "invalid Docker API path"}
+	}
+	if normalized == "/containers/create" && request.Method == http.MethodPost {
+		return p.validateContainerCreate(request)
+	}
+	if normalized == "/build" && request.Method == http.MethodPost {
+		return p.validateBuild(request)
+	}
+	return nil
+}
+
+func (p Policy) validateContainerCreate(request *http.Request) error {
+	maximum := p.MaxJSONBodyBytes
+	if maximum <= 0 {
+		maximum = 2 << 20
+	}
+	if request.ContentLength > maximum {
+		return &requestPolicyError{Status: http.StatusRequestEntityTooLarge, Reason: "container create body exceeds limit"}
+	}
+	data, err := io.ReadAll(io.LimitReader(request.Body, maximum+1))
+	if err != nil {
+		return &requestPolicyError{Status: http.StatusBadRequest, Reason: "cannot read container create body"}
+	}
+	if int64(len(data)) > maximum {
+		return &requestPolicyError{Status: http.StatusRequestEntityTooLarge, Reason: "container create body exceeds limit"}
+	}
+	request.Body = io.NopCloser(bytes.NewReader(data))
+	request.ContentLength = int64(len(data))
+	var value struct {
+		HostConfig struct {
+			Privileged     bool              `json:"Privileged"`
+			NetworkMode    string            `json:"NetworkMode"`
+			PidMode        string            `json:"PidMode"`
+			IpcMode        string            `json:"IpcMode"`
+			UTSMode        string            `json:"UTSMode"`
+			CgroupnsMode   string            `json:"CgroupnsMode"`
+			UsernsMode     string            `json:"UsernsMode"`
+			Runtime        string            `json:"Runtime"`
+			ProcMount      string            `json:"ProcMount"`
+			Binds          []string          `json:"Binds"`
+			VolumesFrom    []string          `json:"VolumesFrom"`
+			Mounts         []containerMount  `json:"Mounts"`
+			Devices        []json.RawMessage `json:"Devices"`
+			DeviceRequests []json.RawMessage `json:"DeviceRequests"`
+			CapAdd         []string          `json:"CapAdd"`
+			SecurityOpt    []string          `json:"SecurityOpt"`
+		} `json:"HostConfig"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if err := decoder.Decode(&value); err != nil {
+		return &requestPolicyError{Status: http.StatusBadRequest, Reason: "container create body is not valid JSON"}
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return &requestPolicyError{Status: http.StatusBadRequest, Reason: "container create body contains trailing data"}
+	}
+	host := value.HostConfig
+	if host.Privileged {
+		return denyBody("privileged containers are not allowed")
+	}
+	for name, mode := range map[string]string{
+		"network": host.NetworkMode, "pid": host.PidMode, "ipc": host.IpcMode,
+		"uts": host.UTSMode, "cgroup": host.CgroupnsMode,
+	} {
+		if strings.EqualFold(strings.TrimSpace(mode), "host") {
+			return denyBody(name + " host namespace is not allowed")
+		}
+	}
+	if strings.EqualFold(strings.TrimSpace(host.UsernsMode), "host") {
+		return denyBody("host user namespace is not allowed")
+	}
+	if runtime := strings.TrimSpace(host.Runtime); runtime != "" && !strings.EqualFold(runtime, "runc") {
+		return denyBody("custom container runtimes are not allowed")
+	}
+	if strings.EqualFold(strings.TrimSpace(host.ProcMount), "unmasked") {
+		return denyBody("unmasked proc filesystem is not allowed")
+	}
+	if len(host.VolumesFrom) > 0 {
+		return denyBody("inheriting volumes from another container is not allowed")
+	}
+	if len(host.Devices) > 0 || len(host.DeviceRequests) > 0 {
+		return denyBody("host devices are not allowed")
+	}
+	if len(host.CapAdd) > 0 {
+		return denyBody("additional Linux capabilities are not allowed")
+	}
+	for _, option := range host.SecurityOpt {
+		normalized := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(option), ":", "="))
+		if normalized == "seccomp=unconfined" || normalized == "apparmor=unconfined" || normalized == "label=disable" {
+			return denyBody("unconfined security options are not allowed")
+		}
+	}
+	for _, bind := range host.Binds {
+		parts := strings.Split(bind, ":")
+		if len(parts) < 2 || !p.allowedBind(parts[0]) || dockerSocketPath(parts[0]) || dockerSocketPath(parts[1]) {
+			return denyBody("bind mount is outside the configured safe roots")
+		}
+	}
+	for _, mount := range host.Mounts {
+		if dockerSocketPath(mount.Source) || dockerSocketPath(mount.Target) {
+			return denyBody("mounting the Docker socket is not allowed")
+		}
+		if strings.EqualFold(mount.Type, "bind") && !p.allowedBind(mount.Source) {
+			return denyBody("bind mount is outside the configured safe roots")
+		}
+	}
+	return nil
+}
+
+type containerMount struct {
+	Type   string `json:"Type"`
+	Source string `json:"Source"`
+	Target string `json:"Target"`
+}
+
+func (p Policy) validateBuild(request *http.Request) error {
+	maximum := p.MaxBuildBodyBytes
+	if maximum <= 0 {
+		maximum = 256 << 20
+	}
+	if request.ContentLength > maximum {
+		return &requestPolicyError{Status: http.StatusRequestEntityTooLarge, Reason: "Docker build context exceeds limit"}
+	}
+	query := request.URL.Query()
+	if strings.TrimSpace(query.Get("remote")) != "" {
+		return denyBody("remote Docker build contexts are not allowed")
+	}
+	if strings.EqualFold(strings.TrimSpace(query.Get("networkmode")), "host") {
+		return denyBody("host networking is not allowed during Docker builds")
+	}
+	for _, option := range query["securityopt"] {
+		if strings.Contains(strings.ToLower(option), "unconfined") {
+			return denyBody("unconfined Docker build security options are not allowed")
+		}
+	}
+	dockerfile := strings.TrimSpace(query.Get("dockerfile"))
+	if dockerfile != "" {
+		cleaned := path.Clean("/" + strings.TrimPrefix(dockerfile, "/"))
+		if strings.Contains(dockerfile, "..") || cleaned == "/" {
+			return denyBody("invalid Dockerfile path")
+		}
+	}
+	if request.Body != nil {
+		request.Body = &maximumReadCloser{reader: request.Body, closer: request.Body, remaining: maximum}
+	}
+	return nil
+}
+
+type maximumReadCloser struct {
+	reader    io.Reader
+	closer    io.Closer
+	remaining int64
+}
+
+func (r *maximumReadCloser) Read(data []byte) (int, error) {
+	if r.remaining == 0 {
+		var probe [1]byte
+		n, err := r.reader.Read(probe[:])
+		if n > 0 {
+			return 0, fmt.Errorf("Docker request body exceeds configured limit")
+		}
+		return 0, err
+	}
+	if int64(len(data)) > r.remaining {
+		data = data[:r.remaining]
+	}
+	n, err := r.reader.Read(data)
+	r.remaining -= int64(n)
+	return n, err
+}
+
+func (r *maximumReadCloser) Close() error { return r.closer.Close() }
+
+func denyBody(reason string) error {
+	return &requestPolicyError{Status: http.StatusForbidden, Reason: reason}
+}
+
+func (p Policy) allowedBind(source string) bool {
+	source = filepath.Clean(strings.TrimSpace(source))
+	if !filepath.IsAbs(source) {
+		return false
+	}
+	for _, root := range p.AllowedBindRoots {
+		root = filepath.Clean(strings.TrimSpace(root))
+		relative, err := filepath.Rel(root, source)
+		if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}
+
+func dockerSocketPath(value string) bool {
+	value = filepath.ToSlash(filepath.Clean(strings.TrimSpace(value)))
+	return value == "/var/run/docker.sock" || strings.HasSuffix(value, "/docker.sock")
 }
 
 func normalizePath(value string) (string, bool) {

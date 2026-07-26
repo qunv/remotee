@@ -71,6 +71,88 @@ func TestProxyForwardsAllowedAndBlocksDangerousEndpoints(t *testing.T) {
 	}
 }
 
+func TestProxyValidatesContainerCreateBody(t *testing.T) {
+	var calls atomic.Int64
+	socket := unixBackend(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		data, err := io.ReadAll(r.Body)
+		if err != nil || !strings.Contains(string(data), `"Image":"busybox"`) {
+			t.Fatalf("upstream body = %q, %v", data, err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"Id":"safe"}`))
+	}))
+	proxy, err := New(socket, false, slog.New(slog.NewTextHandler(io.Discard, nil)), "/safe/stacks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(proxy)
+	defer server.Close()
+
+	safeBody := `{"Image":"busybox","HostConfig":{"Mounts":[{"Type":"bind","Source":"/safe/stacks/demo/data","Target":"/data"}]}}`
+	safe, err := http.Post(server.URL+"/v1.45/containers/create", "application/json", strings.NewReader(safeBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = safe.Body.Close()
+	if safe.StatusCode != http.StatusOK || calls.Load() != 1 {
+		t.Fatalf("safe create status=%d calls=%d", safe.StatusCode, calls.Load())
+	}
+
+	dangerousBodies := []string{
+		`{"Image":"busybox","HostConfig":{"Privileged":true}}`,
+		`{"Image":"busybox","HostConfig":{"NetworkMode":"host"}}`,
+		`{"Image":"busybox","HostConfig":{"CapAdd":["SYS_ADMIN"]}}`,
+		`{"Image":"busybox","HostConfig":{"VolumesFrom":["sensitive-container:ro"]}}`,
+		`{"Image":"busybox","HostConfig":{"Runtime":"dangerous-runtime"}}`,
+		`{"Image":"busybox","HostConfig":{"UsernsMode":"host"}}`,
+		`{"Image":"busybox","HostConfig":{"ProcMount":"unmasked"}}`,
+		`{"Image":"busybox","HostConfig":{"Binds":["/:/host"]}}`,
+		`{"Image":"busybox","HostConfig":{"Mounts":[{"Type":"bind","Source":"/var/run/docker.sock","Target":"/var/run/docker.sock"}]}}`,
+	}
+	for _, body := range dangerousBodies {
+		response, err := http.Post(server.URL+"/v1.45/containers/create", "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != http.StatusForbidden {
+			t.Fatalf("dangerous create status=%d body=%s", response.StatusCode, body)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("dangerous requests reached upstream: calls=%d", calls.Load())
+	}
+}
+
+func TestProxyRejectsUnsafeBuildOptions(t *testing.T) {
+	var calls atomic.Int64
+	socket := unixBackend(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	proxy, err := New(socket, false, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{
+		"/v1.45/build?remote=https://example.invalid/context.tar",
+		"/v1.45/build?networkmode=host",
+		"/v1.45/build?securityopt=seccomp%3Dunconfined",
+		"/v1.45/build?dockerfile=../Dockerfile",
+	} {
+		request := httptest.NewRequest(http.MethodPost, target, strings.NewReader("context"))
+		response := httptest.NewRecorder()
+		proxy.ServeHTTP(response, request)
+		if response.Code != http.StatusForbidden {
+			t.Fatalf("unsafe build %s status=%d", target, response.Code)
+		}
+	}
+	if calls.Load() != 0 {
+		t.Fatalf("unsafe build reached upstream: %d", calls.Load())
+	}
+}
+
 func TestProxyHealthAndMetrics(t *testing.T) {
 	socket := unixBackend(t, http.NotFoundHandler())
 	proxy, err := New(socket, true, slog.New(slog.NewTextHandler(io.Discard, nil)))

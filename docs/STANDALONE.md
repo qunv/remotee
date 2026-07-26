@@ -36,6 +36,7 @@ Go migrations `020` and `021` are embedded in `internal/platform/migrate`. A new
 - Deployment rehearsal creates a minimal Private Drive state fixture itself; `SERVER_MANAGER_SOURCE_LOCAL_APP_CONTAINER` is an optional override, not a dependency.
 - No symlink may escape the project directory.
 - C++ rollback is optional and supplied only as an already-built `LEGACY_IMAGE`.
+- LibreOffice is owned by the isolated `office-preview` image; the app image must not contain the converter.
 
 ## Verification
 
@@ -49,7 +50,7 @@ It copies the project into a temporary directory and runs:
 
 - deterministic `go generate`;
 - `go test ./...` and `go vet ./...`;
-- builds all three Go commands;
+- builds all four Go commands (`server`, `migrate`, `docker-proxy`, `office-preview`);
 - renders development, local and immutable release Compose files.
 
 To additionally build images and start a completely isolated local stack from the temporary copy:
@@ -60,7 +61,7 @@ STANDALONE_RUNTIME=true \
 make standalone-check
 ```
 
-The runtime mode uses unique container, image and network names plus port `18081`, runs authenticated Go smoke and Docker proxy isolation smoke, then removes all temporary resources.
+The runtime mode uses unique container, image and network names plus port `18081`, runs authenticated Go smoke, Docker proxy body-policy smoke and Office worker isolation smoke, then removes all temporary resources.
 
 For release generation from an exported source directory without Git metadata:
 

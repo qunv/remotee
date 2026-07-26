@@ -36,9 +36,11 @@ release_file="$(read_manifest compose.releaseFile)"
 release_compose="$manifest_dir/$release_file"
 app_image="${SERVER_MANAGER_APP_IMAGE:-$(read_manifest images.app.registryDigest 2>/dev/null || true)}"
 proxy_image="${SERVER_MANAGER_DOCKER_PROXY_IMAGE:-$(read_manifest images.dockerProxy.registryDigest 2>/dev/null || true)}"
+office_image="${SERVER_MANAGER_OFFICE_PREVIEW_IMAGE:-$(read_manifest images.officePreview.registryDigest 2>/dev/null || true)}"
 legacy_image="${SERVER_MANAGER_LEGACY_IMAGE:-$(read_manifest images.legacyRollback.registryDigest 2>/dev/null || true)}"
 export SERVER_MANAGER_APP_IMAGE="$app_image"
 export SERVER_MANAGER_DOCKER_PROXY_IMAGE="$proxy_image"
+export SERVER_MANAGER_OFFICE_PREVIEW_IMAGE="$office_image"
 export SERVER_MANAGER_LEGACY_IMAGE="$legacy_image"
 
 ./tools/production-preflight.sh "$manifest"
@@ -69,6 +71,7 @@ cp "$backup_dir/checksums.sha256" "$evidence_dir/backup-checksums.sha256"
 curl --fail --silent --show-error "$SERVER_MANAGER_PRODUCTION_URL/healthz" >"$evidence_dir/health.json"
 docker image inspect "$app_image" >"$evidence_dir/app-image-inspect.json"
 docker image inspect "$proxy_image" >"$evidence_dir/docker-proxy-image-inspect.json"
+docker image inspect "$office_image" >"$evidence_dir/office-preview-image-inspect.json"
 python3 - "$evidence_dir/deployment.json" "$timestamp" "$runtime_commit" "$backup_dir" "$SERVER_MANAGER_PRODUCTION_URL" <<'PY'
 import json,os,sys
 path,timestamp,commit,backup,url=sys.argv[1:]
@@ -89,7 +92,7 @@ PY
   cd "$evidence_dir"
   sha256sum release.json docker-compose.release.yml release-checksums.sha256 \
     backup-checksums.sha256 health.json app-image-inspect.json \
-    docker-proxy-image-inspect.json deployment.json >checksums.sha256
+    docker-proxy-image-inspect.json office-preview-image-inspect.json deployment.json >checksums.sha256
   chmod 600 checksums.sha256
 )
 printf 'production deployment passed: runtime=%s backup=%s evidence=%s\n' \

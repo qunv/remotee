@@ -37,10 +37,11 @@ release_compose="$manifest_dir/$release_file"
 [[ -f "$release_compose" ]] || { echo "Release Compose file is missing: $release_compose" >&2; exit 1; }
 app_image="${SERVER_MANAGER_APP_IMAGE:-$(read_manifest images.app.registryDigest 2>/dev/null || true)}"
 proxy_image="${SERVER_MANAGER_DOCKER_PROXY_IMAGE:-$(read_manifest images.dockerProxy.registryDigest 2>/dev/null || true)}"
+office_image="${SERVER_MANAGER_OFFICE_PREVIEW_IMAGE:-$(read_manifest images.officePreview.registryDigest 2>/dev/null || true)}"
 legacy_image="${SERVER_MANAGER_LEGACY_IMAGE:-$(read_manifest images.legacyRollback.registryDigest 2>/dev/null || true)}"
 allow_local="${SERVER_MANAGER_ALLOW_LOCAL_RELEASE_IMAGES:-false}"
 
-for pair in "app:$app_image" "docker-proxy:$proxy_image" "legacy:$legacy_image"; do
+for pair in "app:$app_image" "docker-proxy:$proxy_image" "office-preview:$office_image" "legacy:$legacy_image"; do
   name="${pair%%:*}"
   reference="${pair#*:}"
   [[ -n "$reference" ]] || { echo "Missing immutable image reference for $name" >&2; exit 1; }
@@ -54,6 +55,7 @@ required_env=(
   SERVER_MANAGER_DATABASE_PASSWORD
   SERVER_MANAGER_SECURITY_SECRET
   SERVER_MANAGER_METRICS_TOKEN
+  SERVER_MANAGER_OFFICE_PREVIEW_TOKEN
   SERVER_MANAGER_PRODUCTION_URL
   SERVER_MANAGER_BACKUP_ROOT
   SERVER_MANAGER_POSTGRES_CONTAINER
@@ -65,6 +67,7 @@ for name in "${required_env[@]}"; do
 [[ ${#SERVER_MANAGER_DATABASE_PASSWORD} -ge 12 ]] || { echo "Database password is shorter than 12 characters" >&2; exit 1; }
 [[ ${#SERVER_MANAGER_SECURITY_SECRET} -ge 32 ]] || { echo "Security secret is shorter than 32 characters" >&2; exit 1; }
 [[ ${#SERVER_MANAGER_METRICS_TOKEN} -ge 32 ]] || { echo "Metrics token is shorter than 32 characters" >&2; exit 1; }
+[[ ${#SERVER_MANAGER_OFFICE_PREVIEW_TOKEN} -ge 32 ]] || { echo "Office preview token is shorter than 32 characters" >&2; exit 1; }
 
 if [[ "$SERVER_MANAGER_PRODUCTION_URL" != https://* && "${SERVER_MANAGER_ALLOW_HTTP_PRODUCTION:-false}" != true ]]; then
   echo "Production URL must use HTTPS unless SERVER_MANAGER_ALLOW_HTTP_PRODUCTION=true" >&2
@@ -119,6 +122,7 @@ ensure_image() {
 }
 ensure_image "$app_image"
 ensure_image "$proxy_image"
+ensure_image "$office_image"
 ensure_image "$legacy_image"
 
 verify_revision() {
@@ -133,12 +137,14 @@ verify_revision() {
 }
 verify_revision app "$app_image"
 verify_revision docker-proxy "$proxy_image"
+verify_revision office-preview "$office_image"
 
 export SERVER_MANAGER_APP_IMAGE="$app_image"
 export SERVER_MANAGER_DOCKER_PROXY_IMAGE="$proxy_image"
+export SERVER_MANAGER_OFFICE_PREVIEW_IMAGE="$office_image"
 docker compose --project-directory "$project_root" -f "$release_compose" config >/dev/null
 mkdir -p "$SERVER_MANAGER_BACKUP_ROOT"
 [[ -w "$SERVER_MANAGER_BACKUP_ROOT" ]] || { echo "Backup root is not writable" >&2; exit 1; }
 
-printf 'production preflight passed: runtime=%s app=%s proxy=%s legacy=%s\n' \
-  "$runtime_commit" "$app_image" "$proxy_image" "$legacy_image"
+printf 'production preflight passed: runtime=%s app=%s proxy=%s office=%s legacy=%s\n' \
+  "$runtime_commit" "$app_image" "$proxy_image" "$office_image" "$legacy_image"
