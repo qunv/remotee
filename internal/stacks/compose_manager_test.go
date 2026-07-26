@@ -1,13 +1,80 @@
 package stacks
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	composeplatform "github.com/qunv/server-manager/remotee/internal/platform/compose"
 )
+
+func newCoordinationTestManager(processLimit int) *ComposeManager {
+	return &ComposeManager{
+		runner: composeplatform.New(), processes: make(chan struct{}, processLimit),
+		locks: map[string]*composeKeyLock{},
+	}
+}
+
+func TestComposeManagerSerializesSameStackButNotDifferentStacks(t *testing.T) {
+	manager := newCoordinationTestManager(4)
+	releaseA, err := manager.acquireKey(t.Context(), "stack-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer releaseA()
+
+	differentAcquired := make(chan func(), 1)
+	go func() {
+		release, acquireErr := manager.acquireKey(t.Context(), "stack-b")
+		if acquireErr == nil {
+			differentAcquired <- release
+		}
+	}()
+	select {
+	case release := <-differentAcquired:
+		release()
+	case <-time.After(200 * time.Millisecond):
+		t.Fatal("different stack was blocked by another stack lock")
+	}
+
+	sameCtx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := manager.acquireKey(sameCtx, "stack-a"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("same stack acquisition error = %v", err)
+	}
+}
+
+func TestComposeManagerBoundsProcessesAndHonorsCancellation(t *testing.T) {
+	manager := newCoordinationTestManager(1)
+	manager.processes <- struct{}{}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	_, err := manager.runCompose(ctx, "", time.Second, 1024, "version")
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("process slot wait error = %v", err)
+	}
+	<-manager.processes
+}
+
+func TestComposeManagerCleansUnusedKeyLocks(t *testing.T) {
+	manager := newCoordinationTestManager(1)
+	release, err := manager.acquireKey(t.Context(), "stack-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+	manager.locksMu.Lock()
+	defer manager.locksMu.Unlock()
+	if len(manager.locks) != 0 {
+		t.Fatalf("unused key locks retained: %d", len(manager.locks))
+	}
+}
 
 func TestWriteProjectFilesAndSecretCleanup(t *testing.T) {
 	directory := t.TempDir()

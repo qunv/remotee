@@ -36,11 +36,20 @@ type DiscoveredProject struct {
 	ConfigFiles      []string
 }
 
+const composeProcessLimit = 4
+
+type composeKeyLock struct {
+	gate chan struct{}
+	refs int
+}
+
 type ComposeManager struct {
 	root        string
 	importRoots []string
 	runner      *composeplatform.Runner
-	mu          sync.Mutex
+	processes   chan struct{}
+	locksMu     sync.Mutex
+	locks       map[string]*composeKeyLock
 }
 
 func NewComposeManager(root string, importRoots []string, dockerHost string) (*ComposeManager, error) {
@@ -73,13 +82,14 @@ func NewComposeManager(root string, importRoots []string, dockerHost string) (*C
 		}
 		runner.DockerHost = dockerHost
 	}
-	return &ComposeManager{root: filepath.Clean(absolute), importRoots: canonicalRoots, runner: runner}, nil
+	return &ComposeManager{
+		root: filepath.Clean(absolute), importRoots: canonicalRoots, runner: runner,
+		processes: make(chan struct{}, composeProcessLimit), locks: map[string]*composeKeyLock{},
+	}, nil
 }
 
 func (m *ComposeManager) Available(ctx context.Context) (bool, string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	result, err := m.runner.RunWithTimeout(ctx, "", 10*time.Second, "version", "--short")
+	result, err := m.runCompose(ctx, "", 10*time.Second, m.runner.MaxOutput, "version", "--short")
 	if err != nil {
 		return false, resultMessage(result, err)
 	}
@@ -94,8 +104,11 @@ func (m *ComposeManager) ProjectDirectory(key string) (string, error) {
 }
 
 func (m *ComposeManager) Validate(ctx context.Context, key, composeYAML string, environment, secrets map[string]string, allowPrivileged bool) (Validation, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	release, err := m.acquireKey(ctx, key)
+	if err != nil {
+		return Validation{}, err
+	}
+	defer release()
 	if !validStackKey(key) {
 		return Validation{}, fmt.Errorf("Mã stack không hợp lệ.")
 	}
@@ -136,8 +149,11 @@ func (m *ComposeManager) Validate(ctx context.Context, key, composeYAML string, 
 }
 
 func (m *ComposeManager) Materialize(ctx context.Context, key, composeYAML string, environment, secrets map[string]string) (string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	release, err := m.acquireKey(ctx, key)
+	if err != nil {
+		return "", err
+	}
+	defer release()
 	directory, err := m.ProjectDirectory(key)
 	if err != nil {
 		return "", err
@@ -149,8 +165,11 @@ func (m *ComposeManager) Materialize(ctx context.Context, key, composeYAML strin
 }
 
 func (m *ComposeManager) Action(ctx context.Context, key, action string) (string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	release, err := m.acquireKey(ctx, key)
+	if err != nil {
+		return "", err
+	}
+	defer release()
 	directory, err := m.ProjectDirectory(key)
 	if err != nil {
 		return "", err
@@ -193,8 +212,11 @@ func (m *ComposeManager) Action(ctx context.Context, key, action string) (string
 }
 
 func (m *ComposeManager) Logs(ctx context.Context, key string, tail int) (string, int, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	release, err := m.acquireKey(ctx, key)
+	if err != nil {
+		return "", tail, err
+	}
+	defer release()
 	tail = min(max(tail, 20), 2000)
 	directory, err := m.ProjectDirectory(key)
 	if err != nil {
@@ -209,8 +231,11 @@ func (m *ComposeManager) Logs(ctx context.Context, key string, tail int) (string
 }
 
 func (m *ComposeManager) Inspect(ctx context.Context, key string) ([]map[string]any, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	release, err := m.acquireKey(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	directory, err := m.ProjectDirectory(key)
 	if err != nil {
 		return nil, err
@@ -224,8 +249,11 @@ func (m *ComposeManager) Inspect(ctx context.Context, key string) ([]map[string]
 }
 
 func (m *ComposeManager) RemoveProjectFiles(key string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	release, err := m.acquireKey(context.Background(), key)
+	if err != nil {
+		return err
+	}
+	defer release()
 	directory, err := m.ProjectDirectory(key)
 	if err != nil {
 		return err
@@ -252,8 +280,11 @@ func (m *ComposeManager) RemoveProjectFiles(key string) error {
 }
 
 func (m *ComposeManager) LoadDiscovered(ctx context.Context, key, workingDirectory string, configFiles []string) (DiscoveredProject, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	release, err := m.acquireKey(ctx, key)
+	if err != nil {
+		return DiscoveredProject{}, err
+	}
+	defer release()
 	if !validStackKey(key) {
 		return DiscoveredProject{}, fmt.Errorf("Mã project Compose không hợp lệ.")
 	}
@@ -286,7 +317,7 @@ func (m *ComposeManager) LoadDiscovered(ctx context.Context, key, workingDirecto
 		arguments = append(arguments, "-f", path)
 	}
 	arguments = append(arguments, "config", "--no-interpolate", "--no-env-resolution")
-	result, err := m.runner.RunWithTimeout(ctx, working, 45*time.Second, arguments...)
+	result, err := m.runCompose(ctx, working, 45*time.Second, 4<<20, arguments...)
 	if err != nil {
 		return DiscoveredProject{}, errors.New(resultMessage(result, err))
 	}
@@ -306,13 +337,54 @@ func (m *ComposeManager) runProject(ctx context.Context, key, directory string, 
 	if _, err := os.Stat(filepath.Join(directory, "compose.yaml")); err != nil {
 		return composeplatform.Result{}, fmt.Errorf("Chưa có compose.yaml được materialize cho stack.")
 	}
-	previous := m.runner.MaxOutput
-	m.runner.MaxOutput = maxOutput
-	defer func() { m.runner.MaxOutput = previous }()
 	prefix := []string{"--ansi", "never", "-p", key,
 		"--project-directory", directory, "-f", filepath.Join(directory, "compose.yaml"),
 		"--env-file", filepath.Join(directory, ".env")}
-	return m.runner.RunWithTimeout(ctx, directory, timeout, append(prefix, arguments...)...)
+	return m.runCompose(ctx, directory, timeout, maxOutput, append(prefix, arguments...)...)
+}
+
+func (m *ComposeManager) acquireKey(ctx context.Context, key string) (func(), error) {
+	m.locksMu.Lock()
+	entry := m.locks[key]
+	if entry == nil {
+		entry = &composeKeyLock{gate: make(chan struct{}, 1)}
+		entry.gate <- struct{}{}
+		m.locks[key] = entry
+	}
+	entry.refs++
+	m.locksMu.Unlock()
+
+	select {
+	case <-entry.gate:
+		return func() {
+			entry.gate <- struct{}{}
+			m.releaseKeyReference(key, entry)
+		}, nil
+	case <-ctx.Done():
+		m.releaseKeyReference(key, entry)
+		return nil, ctx.Err()
+	}
+}
+
+func (m *ComposeManager) releaseKeyReference(key string, entry *composeKeyLock) {
+	m.locksMu.Lock()
+	defer m.locksMu.Unlock()
+	entry.refs--
+	if entry.refs == 0 && m.locks[key] == entry {
+		delete(m.locks, key)
+	}
+}
+
+func (m *ComposeManager) runCompose(ctx context.Context, directory string, timeout time.Duration, maxOutput int, arguments ...string) (composeplatform.Result, error) {
+	select {
+	case m.processes <- struct{}{}:
+		defer func() { <-m.processes }()
+	case <-ctx.Done():
+		return composeplatform.Result{}, ctx.Err()
+	}
+	runner := *m.runner
+	runner.MaxOutput = maxOutput
+	return runner.RunWithTimeout(ctx, directory, timeout, arguments...)
 }
 
 func writeProjectFiles(directory, composeYAML string, environment, secrets map[string]string) error {
