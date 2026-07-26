@@ -60,10 +60,10 @@ func TestSambaAttachmentsAreConfinedAndTyped(t *testing.T) {
 func TestSambaAttachmentsRejectInternalStorageTraversalAndSymlink(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, ".server-manager-chat"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, ".remotee-chat"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".server-manager-chat", "secret.txt"), []byte("secret"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".remotee-chat", "secret.txt"), []byte("secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(outside, "outside.txt"), []byte("outside"), 0o600); err != nil {
@@ -76,7 +76,7 @@ func TestSambaAttachmentsRejectInternalStorageTraversalAndSymlink(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{".server-manager-chat/secret.txt", "../outside.txt", "/etc/passwd", "link.txt"} {
+	for _, path := range []string{".remotee-chat/secret.txt", "../outside.txt", "/etc/passwd", "link.txt"} {
 		if _, err := service.sambaAttachments([]string{path}); err == nil {
 			t.Fatalf("sambaAttachments(%q) unexpectedly succeeded", path)
 		}
@@ -142,15 +142,26 @@ func TestResolveAttachmentPathEnforcesSourcePolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := service.resolveAttachmentPath("upload", ".server-manager-chat/1/stored"); err != nil || got != ".server-manager-chat/1/stored" {
+	if got, err := service.resolveAttachmentPath("upload", ".remotee-chat/1/stored"); err != nil || got != ".remotee-chat/1/stored" {
 		t.Fatalf("upload path = %q, %v (absolute fixture %q)", got, err, internal)
+	}
+	legacyDirectory := filepath.Join(root, legacyChatStorageDirectory, "1")
+	if err := os.MkdirAll(legacyDirectory, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacyPath := filepath.Join(legacyDirectory, "stored")
+	if err := os.WriteFile(legacyPath, []byte("legacy upload"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := service.resolveAttachmentPath("upload", ".server-manager-chat/1/stored"); err != nil || got != ".server-manager-chat/1/stored" {
+		t.Fatalf("legacy upload path = %q, %v", got, err)
 	}
 	if got, err := service.resolveAttachmentPath("samba", "docs/report.pdf"); err != nil || got != "docs/report.pdf" {
 		t.Fatalf("samba path = %q, %v (absolute fixture %q)", got, err, samba)
 	}
 	for _, item := range []struct{ source, path string }{
 		{"upload", "docs/report.pdf"},
-		{"samba", ".server-manager-chat/1/stored"},
+		{"samba", ".remotee-chat/1/stored"},
 		{"unknown", "docs/report.pdf"},
 		{"upload", "../stored"},
 	} {

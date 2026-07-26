@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
-	"github.com/qunv/server-manager/remotee/internal/platform/ratelimit"
+	"github.com/qunv/remotee/internal/access"
+	"github.com/qunv/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/platform/ratelimit"
 )
 
 type Auditor interface {

@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
+	"github.com/qunv/remotee/internal/platform/filesystem"
 )
 
 var (

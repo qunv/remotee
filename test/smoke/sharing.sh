@@ -3,12 +3,12 @@ set -euo pipefail
 
 base_url="${APP_BASE_URL:-http://127.0.0.1:8080}"
 username="${SMOKE_USERNAME:-admin}"
-password="${SMOKE_PASSWORD:-${SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD:?set SMOKE_PASSWORD or SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD}}"
-container="${SMOKE_APP_CONTAINER:-server_manager_local_app}"
+password="${SMOKE_PASSWORD:-${REMOTEE_BOOTSTRAP_ADMIN_PASSWORD:?set SMOKE_PASSWORD or REMOTEE_BOOTSTRAP_ADMIN_PASSWORD}}"
+container="${SMOKE_APP_CONTAINER:-remotee_local_app}"
 fixture="${SMOKE_SHARE_FILE:-share-e2e.txt}"
 fixture_content="native sharing e2e"
 cookie_jar="$(mktemp)"
-temporary_prefix="/tmp/server-manager-sharing-smoke.$$"
+temporary_prefix="/tmp/remotee-sharing-smoke.$$"
 cleanup() {
   rm -f "$cookie_jar" "${temporary_prefix}"-*
 }
@@ -33,7 +33,7 @@ post_json '/api/file-shares?volume=samba' "$(python3 -c 'import json,sys; print(
   >"${temporary_prefix}-create.json"
 
 token="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "${temporary_prefix}-create.json")"
-options="$(python3 -c 'import json,sys; print(json.dumps({"token":sys.argv[1],"maxDownloads":1,"allowUpload":False,"uploadOnly":False,"passwordProtected":True,"password":"open-sesame","title":"E2E Share","message":"Native Go sharing","accent":"#3d6df2","companyName":"Server Manager","logoUrl":""}))' "$token")"
+options="$(python3 -c 'import json,sys; print(json.dumps({"token":sys.argv[1],"maxDownloads":1,"allowUpload":False,"uploadOnly":False,"passwordProtected":True,"password":"open-sesame","title":"E2E Share","message":"Native Go sharing","accent":"#3d6df2","companyName":"Remotee","logoUrl":""}))' "$token")"
 curl --fail --silent --show-error \
   --cookie "$cookie_jar" --cookie-jar "$cookie_jar" \
   -X PUT -H 'Accept: application/json' -H 'Content-Type: application/json' \

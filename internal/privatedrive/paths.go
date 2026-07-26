@@ -8,13 +8,13 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/platform/filesystem"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 const (
 	maxPathLength   = 1024
-	chatStorageName = ".server-manager-chat"
+	chatStorageName = ".remotee-chat"
 )
 
 type Target struct {

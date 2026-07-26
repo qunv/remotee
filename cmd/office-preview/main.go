@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/officeworker"
-	"github.com/qunv/server-manager/remotee/internal/platform/buildinfo"
+	"github.com/qunv/remotee/internal/officeworker"
+	"github.com/qunv/remotee/internal/platform/buildinfo"
 )
 
 func main() {

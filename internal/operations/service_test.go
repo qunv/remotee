@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/qunv/server-manager/remotee/internal/platform/observability"
+	"github.com/qunv/remotee/internal/platform/observability"
 )
 
 func TestSnapshotIncludesBuildProcessAndDatabase(t *testing.T) {

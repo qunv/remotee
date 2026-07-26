@@ -6,9 +6,9 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/qunv/server-manager/remotee/internal/platform/config"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
-	"github.com/qunv/server-manager/remotee/internal/privatedrive"
+	"github.com/qunv/remotee/internal/platform/config"
+	"github.com/qunv/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/privatedrive"
 )
 
 //go:generate python3 ../../tools/generate_text_contract.py

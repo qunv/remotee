@@ -51,32 +51,32 @@ go-race:
 	go test -race ./...
 
 compose-check:
-	SERVER_MANAGER_DATABASE_PASSWORD=strong-test-password \
-	SERVER_MANAGER_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
-	SERVER_MANAGER_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
-	SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
+	REMOTEE_DATABASE_PASSWORD=strong-test-password \
+	REMOTEE_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
+	REMOTEE_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
+	REMOTEE_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
 	docker compose config >/dev/null
-	SERVER_MANAGER_DATABASE_PASSWORD=strong-test-password \
-	SERVER_MANAGER_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
-	SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD=bootstrap-test-password \
-	SERVER_MANAGER_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
-	SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
+	REMOTEE_DATABASE_PASSWORD=strong-test-password \
+	REMOTEE_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
+	REMOTEE_BOOTSTRAP_ADMIN_PASSWORD=bootstrap-test-password \
+	REMOTEE_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
+	REMOTEE_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
 	docker compose -f docker-compose.local.yml config >/dev/null
-	SERVER_MANAGER_DATABASE_PASSWORD=strong-test-password \
-	SERVER_MANAGER_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
-	SERVER_MANAGER_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
-	SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
-	SERVER_MANAGER_APP_IMAGE=server-manager-remotee:release-check \
-	SERVER_MANAGER_DOCKER_PROXY_IMAGE=server-manager-docker-proxy:release-check \
-	SERVER_MANAGER_OFFICE_PREVIEW_IMAGE=server-manager-office-preview:release-check \
+	REMOTEE_DATABASE_PASSWORD=strong-test-password \
+	REMOTEE_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
+	REMOTEE_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
+	REMOTEE_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
+	REMOTEE_APP_IMAGE=remotee:release-check \
+	REMOTEE_DOCKER_PROXY_IMAGE=remotee-docker-proxy:release-check \
+	REMOTEE_OFFICE_PREVIEW_IMAGE=remotee-office-preview:release-check \
 	docker compose -f docker-compose.release.yml config >/dev/null
-	@! SERVER_MANAGER_DATABASE_PASSWORD=strong-test-password \
-	SERVER_MANAGER_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
-	SERVER_MANAGER_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
-	SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
-	SERVER_MANAGER_APP_IMAGE=server-manager-remotee:release-check \
-	SERVER_MANAGER_DOCKER_PROXY_IMAGE=server-manager-docker-proxy:release-check \
-	SERVER_MANAGER_OFFICE_PREVIEW_IMAGE=server-manager-office-preview:release-check \
+	@! REMOTEE_DATABASE_PASSWORD=strong-test-password \
+	REMOTEE_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
+	REMOTEE_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
+	REMOTEE_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
+	REMOTEE_APP_IMAGE=remotee:release-check \
+	REMOTEE_DOCKER_PROXY_IMAGE=remotee-docker-proxy:release-check \
+	REMOTEE_OFFICE_PREVIEW_IMAGE=remotee-office-preview:release-check \
 	docker compose -f docker-compose.release.yml config | grep -q '^[[:space:]]*build:'
 
 smoke:
@@ -129,19 +129,19 @@ release-freeze:
 	./tools/freeze-release.sh $${RUNTIME_REVISION:?set RUNTIME_REVISION} $${RELEASE_DIR:?set RELEASE_DIR}
 
 production-preflight:
-	./tools/production-preflight.sh $${RELEASE_MANIFEST:-releases/9e818bd/release.json}
+	./tools/production-preflight.sh $${RELEASE_MANIFEST:?set RELEASE_MANIFEST to a Remotee release manifest}
 
 production-deploy:
-	./tools/deploy-production.sh $${RELEASE_MANIFEST:-releases/9e818bd/release.json}
+	./tools/deploy-production.sh $${RELEASE_MANIFEST:?set RELEASE_MANIFEST to a Remotee release manifest}
 
 production-verify:
-	./tools/verify-production.sh $${RELEASE_MANIFEST:-releases/9e818bd/release.json}
+	./tools/verify-production.sh $${RELEASE_MANIFEST:?set RELEASE_MANIFEST to a Remotee release manifest}
 
 production-observe:
-	./tools/observe-production.sh $${RELEASE_MANIFEST:-releases/9e818bd/release.json} $${OBSERVATION_DIR:-release-observation/$$(date -u +%Y%m%dT%H%M%SZ)}
+	./tools/observe-production.sh $${RELEASE_MANIFEST:?set RELEASE_MANIFEST to a Remotee release manifest} $${OBSERVATION_DIR:-release-observation/$$(date -u +%Y%m%dT%H%M%SZ)}
 
 deployment-rehearsal:
-	./tools/deployment-rehearsal.sh $${RELEASE_MANIFEST:-releases/9e818bd/release.json}
+	./tools/deployment-rehearsal.sh $${RELEASE_MANIFEST:?set RELEASE_MANIFEST to a Remotee release manifest}
 
 standalone-check:
 	./tools/check-standalone.sh

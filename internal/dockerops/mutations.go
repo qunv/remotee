@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	platformdocker "github.com/qunv/server-manager/remotee/internal/platform/docker"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
-	"github.com/qunv/server-manager/remotee/internal/validation"
+	"github.com/qunv/remotee/internal/access"
+	platformdocker "github.com/qunv/remotee/internal/platform/docker"
+	"github.com/qunv/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/validation"
 )
 
 type createContainerInput struct {

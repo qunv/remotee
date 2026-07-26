@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	composeplatform "github.com/qunv/server-manager/remotee/internal/platform/compose"
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
+	composeplatform "github.com/qunv/remotee/internal/platform/compose"
+	"github.com/qunv/remotee/internal/platform/filesystem"
 )
 
 var (
@@ -290,11 +290,11 @@ func (m *ComposeManager) LoadDiscovered(ctx context.Context, key, workingDirecto
 	}
 	working, err := filepath.EvalSymlinks(workingDirectory)
 	if err != nil {
-		return DiscoveredProject{}, fmt.Errorf("Thư mục Compose không nằm trong vùng được phép nhập hoặc chưa được mount vào Server Manager.")
+		return DiscoveredProject{}, fmt.Errorf("Thư mục Compose không nằm trong vùng được phép nhập hoặc chưa được mount vào Remotee.")
 	}
 	working, _ = filepath.Abs(working)
 	if !m.importAllowed(working) {
-		return DiscoveredProject{}, fmt.Errorf("Thư mục Compose không nằm trong vùng được phép nhập hoặc chưa được mount vào Server Manager.")
+		return DiscoveredProject{}, fmt.Errorf("Thư mục Compose không nằm trong vùng được phép nhập hoặc chưa được mount vào Remotee.")
 	}
 	canonicalFiles := make([]string, 0, len(configFiles))
 	for _, configured := range configFiles {

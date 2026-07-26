@@ -2,7 +2,10 @@ package stacks
 
 import "encoding/json"
 
-const keepSecretMarker = "__SERVER_MANAGER_KEEP_SECRET__"
+const (
+	keepSecretMarker       = "__REMOTEE_KEEP_SECRET__"
+	legacyKeepSecretMarker = "__SERVER_MANAGER_KEEP_SECRET__"
+)
 
 type Stack struct {
 	ID                int64

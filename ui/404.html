@@ -4,16 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#101827" />
-    <title>404 · Server Manager</title>
+    <title>404 · Remotee</title>
     <link rel="icon" href="/assets/symbol/favicon.svg?v=20260714-01" type="image/svg+xml" />
     <script>
       (() => {
         let theme = 'system';
         try {
-          const settings = JSON.parse(localStorage.getItem('server-manager-ui-settings') || '{}');
-          theme = settings.themeMode || localStorage.getItem('server-manager-theme') || 'system';
+          const settings = JSON.parse(localStorage.getItem('remotee-ui-settings') || '{}');
+          theme = settings.themeMode || localStorage.getItem('remotee-theme') || 'system';
         } catch (_) {
-          theme = localStorage.getItem('server-manager-theme') || 'system';
+          theme = localStorage.getItem('remotee-theme') || 'system';
         }
         const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -290,9 +290,9 @@
       </section>
 
       <section class="error-copy">
-        <a class="brand" href="/" aria-label="Về Server Manager">
+        <a class="brand" href="/" aria-label="Về Remotee">
           <img src="/assets/symbol/favicon.svg?v=20260714-01" alt="" />
-          <span>Server Manager</span>
+          <span>Remotee</span>
         </a>
 
         <p class="eyebrow">ERROR 404</p>

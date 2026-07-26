@@ -3,8 +3,8 @@ set -euo pipefail
 
 base_url="${APP_BASE_URL:-http://127.0.0.1:8080}"
 username="${SMOKE_USERNAME:-admin}"
-password="${SMOKE_PASSWORD:-${SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD:?set SMOKE_PASSWORD or SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD}}"
-container="${SMOKE_APP_CONTAINER:-server_manager_local_app}"
+password="${SMOKE_PASSWORD:-${REMOTEE_BOOTSTRAP_ADMIN_PASSWORD:?set SMOKE_PASSWORD or REMOTEE_BOOTSTRAP_ADMIN_PASSWORD}}"
+container="${SMOKE_APP_CONTAINER:-remotee_local_app}"
 fixture="${SMOKE_ARCHIVE_PATH:-archive-e2e}"
 cookie_jar="$(mktemp)"
 temporary="$(mktemp -d)"
@@ -12,11 +12,11 @@ trap 'rm -rf "$cookie_jar" "$temporary"' EXIT
 
 docker exec "$container" sh -lc "
 rm -rf '/home/ubuntu/Workspace/$fixture'
-mkdir -p '/home/ubuntu/Workspace/$fixture/nested' '/home/ubuntu/Workspace/$fixture/.private-drive' '/home/ubuntu/Workspace/$fixture/.server-manager-chat'
+mkdir -p '/home/ubuntu/Workspace/$fixture/nested' '/home/ubuntu/Workspace/$fixture/.private-drive' '/home/ubuntu/Workspace/$fixture/.remotee-chat'
 printf 'alpha archive\\n' > '/home/ubuntu/Workspace/$fixture/a.txt'
 printf 'beta archive\\n' > '/home/ubuntu/Workspace/$fixture/nested/b.txt'
 printf 'private secret\\n' > '/home/ubuntu/Workspace/$fixture/.private-drive/secret.txt'
-printf 'chat secret\\n' > '/home/ubuntu/Workspace/$fixture/.server-manager-chat/secret.txt'
+printf 'chat secret\\n' > '/home/ubuntu/Workspace/$fixture/.remotee-chat/secret.txt'
 ln -sf /etc/passwd '/home/ubuntu/Workspace/$fixture/passwd-link'
 "
 
@@ -58,7 +58,7 @@ with zipfile.ZipFile(archive) as value:
     names=set(value.namelist())
     assert f'{root}/a.txt' in names, names
     assert f'{root}/nested/b.txt' in names, names
-    assert all('.private-drive' not in name and '.server-manager-chat' not in name and 'passwd-link' not in name for name in names), names
+    assert all('.private-drive' not in name and '.remotee-chat' not in name and 'passwd-link' not in name for name in names), names
     assert value.read(f'{root}/a.txt') == b'alpha archive\n'
 PY
 grep -qi '^content-type: application/zip' "$temporary/download.headers"

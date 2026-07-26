@@ -3,8 +3,8 @@ set -euo pipefail
 
 base_url="${APP_BASE_URL:-http://127.0.0.1:8080}"
 username="${SMOKE_USERNAME:-admin}"
-password="${SMOKE_PASSWORD:-${SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD:?set SMOKE_PASSWORD or SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD}}"
-postgres_container="${POSTGRES_CONTAINER:-server_manager_local_postgres}"
+password="${SMOKE_PASSWORD:-${REMOTEE_BOOTSTRAP_ADMIN_PASSWORD:?set SMOKE_PASSWORD or REMOTEE_BOOTSTRAP_ADMIN_PASSWORD}}"
+postgres_container="${POSTGRES_CONTAINER:-remotee_local_postgres}"
 postgres_user="${POSTGRES_USER:-tuandvm}"
 postgres_database="${POSTGRES_DATABASE:-benzen-database}"
 cookie_jar="$(mktemp)"
@@ -64,7 +64,7 @@ key=sys.argv[1]; listing=json.loads(sys.argv[2]); detail=json.loads(sys.argv[3])
 item=next(item for item in listing["items"] if item["key"]==key)
 assert item["managed"] and item["deployedVersionId"]==item["currentVersionId"]
 assert item["state"] in ("running","partial")
-assert detail["secrets"]=={"token":"__SERVER_MANAGER_KEEP_SECRET__"}
+assert detail["secrets"]=={"token":"__REMOTEE_KEEP_SECRET__"}
 assert detail["secretNames"]==["token"]
 assert detail["environment"]=={"GREETING":"hello-v1"}
 assert detail["version"]==1 and len(detail["versions"])==1
@@ -91,7 +91,7 @@ import json,sys
 print(json.dumps({
     "name":"Remotee E2E v2", "description":"native stack test v2",
     "composeYaml":sys.argv[1], "environment":{"GREETING":"hello-v2"},
-    "secrets":{"token":"__SERVER_MANAGER_KEEP_SECRET__"}, "note":"version two", "deploy":False,
+    "secrets":{"token":"__REMOTEE_KEEP_SECRET__"}, "note":"version two", "deploy":False,
 }))
 PY
 )"

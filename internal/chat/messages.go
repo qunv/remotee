@@ -11,9 +11,9 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/access"
+	"github.com/qunv/remotee/internal/platform/filesystem"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 type attachment struct {
@@ -197,7 +197,7 @@ func (s *Service) sambaAttachments(paths []string) ([]attachmentInput, error) {
 			return nil, errors.New("Danh sách tệp Samba không hợp lệ.")
 		}
 		clean, err := filesystem.CleanRelative(relativePath)
-		if err != nil || clean == "" || strings.HasPrefix(filepath.ToSlash(clean), ".server-manager-chat/") || filepath.ToSlash(clean) == ".server-manager-chat" {
+		if err != nil || clean == "" || strings.HasPrefix(filepath.ToSlash(clean), ".remotee-chat/") || filepath.ToSlash(clean) == ".remotee-chat" {
 			return nil, errors.New("Đường dẫn tệp không hợp lệ.")
 		}
 		resolved, err := s.files.ResolveNoSymlinks(clean)

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/config"
+	"github.com/qunv/remotee/internal/platform/config"
 )
 
 type fakeAdminStore struct {
@@ -35,7 +35,7 @@ func TestEnsureAdminUsesNormalizedIdentity(t *testing.T) {
 func TestEnsureAdminExplainsMissingFirstBootPassword(t *testing.T) {
 	store := &fakeAdminStore{err: ErrAdminPasswordRequired}
 	err := ensureAdmin(context.Background(), store, config.BootstrapConfig{}, nil)
-	if err == nil || !errors.Is(err, ErrAdminPasswordRequired) || !strings.Contains(err.Error(), "SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD") {
+	if err == nil || !errors.Is(err, ErrAdminPasswordRequired) || !strings.Contains(err.Error(), "REMOTEE_BOOTSTRAP_ADMIN_PASSWORD") {
 		t.Fatalf("missing password error = %v", err)
 	}
 }

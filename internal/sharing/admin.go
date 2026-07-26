@@ -6,10 +6,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	cryptox "github.com/qunv/server-manager/remotee/internal/platform/crypto"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
-	"github.com/qunv/server-manager/remotee/internal/privatedrive"
+	"github.com/qunv/remotee/internal/access"
+	cryptox "github.com/qunv/remotee/internal/platform/crypto"
+	"github.com/qunv/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/privatedrive"
 )
 
 func (s *Service) listShares(w http.ResponseWriter, r *http.Request) error {

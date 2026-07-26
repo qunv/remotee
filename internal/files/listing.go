@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/access"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 func (s *Service) list(w http.ResponseWriter, r *http.Request) error {

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/config"
-	cryptox "github.com/qunv/server-manager/remotee/internal/platform/crypto"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/platform/config"
+	cryptox "github.com/qunv/remotee/internal/platform/crypto"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 func TestSessionCookieSecurityFlags(t *testing.T) {

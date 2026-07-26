@@ -115,7 +115,7 @@ func stackSummary(stack Stack, runtime *runtimeSummary) map[string]any {
 func discoveredSummary(key string, runtime *runtimeSummary) map[string]any {
 	return map[string]any{
 		"id": int64(0), "managed": false, "key": key, "name": key,
-		"description": "Stack được Docker Compose phát hiện nhưng chưa được nhập vào Server Manager.",
+		"description": "Stack được Docker Compose phát hiện nhưng chưa được nhập vào Remotee.",
 		"version":     0, "serviceCount": len(runtime.Services), "containerCount": runtime.Containers,
 		"runningCount": runtime.RunningContainers, "state": runtimeState(runtime, len(runtime.Services)),
 		"importable":      runtime.WorkingDirectory != "" && len(runtime.ConfigFiles) > 0,

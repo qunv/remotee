@@ -122,7 +122,7 @@ func New(procRoot, sysRoot string) *Sampler {
 }
 
 func NewFromEnvironment() *Sampler {
-	return New(os.Getenv("SYSTEM_PROC_ROOT"), os.Getenv("SYSTEM_SYS_ROOT"))
+	return New(os.Getenv("REMOTEE_SYSTEM_PROC_ROOT"), os.Getenv("REMOTEE_SYSTEM_SYS_ROOT"))
 }
 
 func (s *Sampler) Collect() Snapshot {

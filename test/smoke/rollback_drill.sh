@@ -3,15 +3,15 @@ set -euo pipefail
 
 compose_file="${COMPOSE_FILE:-docker-compose.local.yml}"
 base_url="${APP_BASE_URL:-http://127.0.0.1:8080}"
-app_container="${APP_CONTAINER:-server_manager_local_app}"
-proxy_container="${DOCKER_PROXY_CONTAINER:-server_manager_local_docker_proxy}"
-office_container="${OFFICE_PREVIEW_CONTAINER:-server_manager_local_office_preview}"
-postgres_container="${POSTGRES_CONTAINER:-server_manager_local_postgres}"
+app_container="${APP_CONTAINER:-remotee_local_app}"
+proxy_container="${DOCKER_PROXY_CONTAINER:-remotee_local_docker_proxy}"
+office_container="${OFFICE_PREVIEW_CONTAINER:-remotee_local_office_preview}"
+postgres_container="${POSTGRES_CONTAINER:-remotee_local_postgres}"
 postgres_user="${POSTGRES_USER:-tuandvm}"
 postgres_database="${POSTGRES_DATABASE:-benzen-database}"
-legacy_container="${LEGACY_CONTAINER:-server_manager_local_rollback}"
-legacy_image="${LEGACY_IMAGE:-server-manager-legacy:rollback-$(git rev-parse --short HEAD)}"
-network_name="${ROLLBACK_NETWORK:-server_manager_local}"
+legacy_container="${LEGACY_CONTAINER:-remotee_local_rollback}"
+legacy_image="${LEGACY_IMAGE:-remotee-legacy:rollback-$(git rev-parse --short HEAD)}"
+network_name="${ROLLBACK_NETWORK:-remotee_local}"
 workspace_state="${PRIVATE_DRIVE_STATE:-local-data/workspace/.private-drive/state.json}"
 tmp="$(mktemp -d)"
 go_restored=false
@@ -67,13 +67,13 @@ state_before="$(state_digest)"
 # Reuse the exact runtime configuration and mounts from the release container,
 # but remove Go-only Docker transport and force the rollback artifact read-only.
 docker inspect "$app_container" --format '{{range .Config.Env}}{{println .}}{{end}}' \
-  | grep -Ev '^(SERVER_MANAGER_DOCKER_HOST|SERVER_MANAGER_DOCKER_READ_ONLY|SERVER_MANAGER_FILE_INDEX_ENABLED|SERVER_MANAGER_LISTEN_PORT|SERVER_MANAGER_SESSION_COOKIE_NAME)=' \
+  | grep -Ev '^(REMOTEE_DOCKER_HOST|REMOTEE_DOCKER_READ_ONLY|REMOTEE_FILE_INDEX_ENABLED|REMOTEE_LISTEN_PORT|REMOTEE_SESSION_COOKIE_NAME)=' \
   > "$tmp/legacy.env"
 cat >> "$tmp/legacy.env" <<'ENV'
-SERVER_MANAGER_DOCKER_READ_ONLY=true
-SERVER_MANAGER_FILE_INDEX_ENABLED=false
-SERVER_MANAGER_LISTEN_PORT=8081
-SERVER_MANAGER_SESSION_COOKIE_NAME=JSESSIONID
+REMOTEE_DOCKER_READ_ONLY=true
+REMOTEE_FILE_INDEX_ENABLED=false
+REMOTEE_LISTEN_PORT=8081
+REMOTEE_SESSION_COOKIE_NAME=JSESSIONID
 ENV
 chmod 600 "$tmp/legacy.env"
 

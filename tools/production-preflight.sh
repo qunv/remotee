@@ -10,7 +10,7 @@ project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 manifest="$(realpath "$1")"
 [[ -f "$manifest" ]] || { echo "Release manifest not found: $manifest" >&2; exit 1; }
 manifest_dir="$(dirname "$manifest")"
-[[ -f "$project_root/config/app_config.json" ]] || { echo "Project config is missing: $project_root/config/app_config.json" >&2; exit 1; }
+[[ -f "$project_root/config/remotee.json" ]] || { echo "Project config is missing: $project_root/config/remotee.json" >&2; exit 1; }
 [[ -f "$manifest_dir/checksums.sha256" ]] || { echo "Release checksums are missing" >&2; exit 1; }
 (
   cd "$manifest_dir"
@@ -31,15 +31,20 @@ sys.stdout.write(str(current))
 PY
 }
 
+format_version="$(read_manifest formatVersion)"
+[[ "$format_version" =~ ^[0-9]+$ && "$format_version" -ge 2 ]] || {
+  echo "A formatVersion 2 Remotee manifest is required" >&2
+  exit 1
+}
 runtime_commit="$(read_manifest runtimeCommit)"
 release_file="$(read_manifest compose.releaseFile)"
 release_compose="$manifest_dir/$release_file"
 [[ -f "$release_compose" ]] || { echo "Release Compose file is missing: $release_compose" >&2; exit 1; }
-app_image="${SERVER_MANAGER_APP_IMAGE:-$(read_manifest images.app.registryDigest 2>/dev/null || true)}"
-proxy_image="${SERVER_MANAGER_DOCKER_PROXY_IMAGE:-$(read_manifest images.dockerProxy.registryDigest 2>/dev/null || true)}"
-office_image="${SERVER_MANAGER_OFFICE_PREVIEW_IMAGE:-$(read_manifest images.officePreview.registryDigest 2>/dev/null || true)}"
-legacy_image="${SERVER_MANAGER_LEGACY_IMAGE:-$(read_manifest images.legacyRollback.registryDigest 2>/dev/null || true)}"
-allow_local="${SERVER_MANAGER_ALLOW_LOCAL_RELEASE_IMAGES:-false}"
+app_image="${REMOTEE_APP_IMAGE:-$(read_manifest images.app.registryDigest 2>/dev/null || true)}"
+proxy_image="${REMOTEE_DOCKER_PROXY_IMAGE:-$(read_manifest images.dockerProxy.registryDigest 2>/dev/null || true)}"
+office_image="${REMOTEE_OFFICE_PREVIEW_IMAGE:-$(read_manifest images.officePreview.registryDigest 2>/dev/null || true)}"
+legacy_image="${REMOTEE_LEGACY_IMAGE:-$(read_manifest images.legacyRollback.registryDigest 2>/dev/null || true)}"
+allow_local="${REMOTEE_ALLOW_LOCAL_RELEASE_IMAGES:-false}"
 
 for pair in "app:$app_image" "docker-proxy:$proxy_image" "office-preview:$office_image" "legacy:$legacy_image"; do
   name="${pair%%:*}"
@@ -52,31 +57,31 @@ for pair in "app:$app_image" "docker-proxy:$proxy_image" "office-preview:$office
  done
 
 required_env=(
-  SERVER_MANAGER_DATABASE_PASSWORD
-  SERVER_MANAGER_SECURITY_SECRET
-  SERVER_MANAGER_METRICS_TOKEN
-  SERVER_MANAGER_OFFICE_PREVIEW_TOKEN
-  SERVER_MANAGER_PRODUCTION_URL
-  SERVER_MANAGER_BACKUP_ROOT
-  SERVER_MANAGER_POSTGRES_CONTAINER
+  REMOTEE_DATABASE_PASSWORD
+  REMOTEE_SECURITY_SECRET
+  REMOTEE_METRICS_TOKEN
+  REMOTEE_OFFICE_PREVIEW_TOKEN
+  REMOTEE_PRODUCTION_URL
+  REMOTEE_BACKUP_ROOT
+  REMOTEE_POSTGRES_CONTAINER
 )
 for name in "${required_env[@]}"; do
   [[ -n "${!name:-}" ]] || { echo "Missing required environment variable: $name" >&2; exit 1; }
  done
 
-[[ ${#SERVER_MANAGER_DATABASE_PASSWORD} -ge 12 ]] || { echo "Database password is shorter than 12 characters" >&2; exit 1; }
-[[ ${#SERVER_MANAGER_SECURITY_SECRET} -ge 32 ]] || { echo "Security secret is shorter than 32 characters" >&2; exit 1; }
-[[ ${#SERVER_MANAGER_METRICS_TOKEN} -ge 32 ]] || { echo "Metrics token is shorter than 32 characters" >&2; exit 1; }
-[[ ${#SERVER_MANAGER_OFFICE_PREVIEW_TOKEN} -ge 32 ]] || { echo "Office preview token is shorter than 32 characters" >&2; exit 1; }
+[[ ${#REMOTEE_DATABASE_PASSWORD} -ge 12 ]] || { echo "Database password is shorter than 12 characters" >&2; exit 1; }
+[[ ${#REMOTEE_SECURITY_SECRET} -ge 32 ]] || { echo "Security secret is shorter than 32 characters" >&2; exit 1; }
+[[ ${#REMOTEE_METRICS_TOKEN} -ge 32 ]] || { echo "Metrics token is shorter than 32 characters" >&2; exit 1; }
+[[ ${#REMOTEE_OFFICE_PREVIEW_TOKEN} -ge 32 ]] || { echo "Office preview token is shorter than 32 characters" >&2; exit 1; }
 
-if [[ "$SERVER_MANAGER_PRODUCTION_URL" != https://* && "${SERVER_MANAGER_ALLOW_HTTP_PRODUCTION:-false}" != true ]]; then
-  echo "Production URL must use HTTPS unless SERVER_MANAGER_ALLOW_HTTP_PRODUCTION=true" >&2
+if [[ "$REMOTEE_PRODUCTION_URL" != https://* && "${REMOTEE_ALLOW_HTTP_PRODUCTION:-false}" != true ]]; then
+  echo "Production URL must use HTTPS unless REMOTEE_ALLOW_HTTP_PRODUCTION=true" >&2
   exit 1
 fi
 
-workspace_root="${SERVER_MANAGER_WORKSPACE_ROOT:-/home/ubuntu/Workspace}"
-server_root="${SERVER_MANAGER_SERVER_ROOT:-/home/ubuntu/Server}"
-stack_root="${SERVER_MANAGER_STACK_ROOT:-/opt/server-manager/stacks}"
+workspace_root="${REMOTEE_WORKSPACE_ROOT:-/home/ubuntu/Workspace}"
+server_root="${REMOTEE_SERVER_ROOT:-/home/ubuntu/Server}"
+stack_root="${REMOTEE_STACK_ROOT:-/opt/remotee/stacks}"
 for path in "$workspace_root" "$server_root" "$stack_root"; do
   [[ -d "$path" ]] || { echo "Required production directory is missing: $path" >&2; exit 1; }
  done
@@ -86,16 +91,16 @@ for path in "$workspace_root" "$server_root" "$stack_root"; do
 }
 
 docker info >/dev/null
-database_network="${SERVER_MANAGER_DATABASE_NETWORK:-server_manager_shared}"
+database_network="${REMOTEE_DATABASE_NETWORK:-remotee_shared}"
 docker network inspect "$database_network" >/dev/null
-postgres_container="$SERVER_MANAGER_POSTGRES_CONTAINER"
+postgres_container="$REMOTEE_POSTGRES_CONTAINER"
 docker inspect "$postgres_container" >/dev/null
 [[ "$(docker inspect -f '{{.State.Running}}' "$postgres_container")" == true ]] || {
   echo "PostgreSQL container is not running: $postgres_container" >&2
   exit 1
 }
-database_user="${SERVER_MANAGER_DATABASE_USER:-tuandvm}"
-database_name="${SERVER_MANAGER_DATABASE_NAME:-benzen-database}"
+database_user="${REMOTEE_DATABASE_USER:-tuandvm}"
+database_name="${REMOTEE_DATABASE_NAME:-benzen-database}"
 docker exec "$postgres_container" pg_isready -U "$database_user" -d "$database_name" >/dev/null
 schema_present="$(docker exec "$postgres_container" psql -At -v ON_ERROR_STOP=1 -U "$database_user" -d "$database_name" -c "SELECT to_regclass('public.app_users') IS NOT NULL")"
 if [[ "$schema_present" != t ]]; then
@@ -104,11 +109,11 @@ if [[ "$schema_present" != t ]]; then
 fi
 admin_present="$(docker exec "$postgres_container" psql -At -v ON_ERROR_STOP=1 -U "$database_user" -d "$database_name" -c "SELECT EXISTS(SELECT 1 FROM app_users WHERE role='admin' AND active=TRUE)")"
 if [[ "$admin_present" != t ]]; then
-  [[ -n "${SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD:-}" ]] || {
-    echo "Database has no active administrator; set SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD for first startup" >&2
+  [[ -n "${REMOTEE_BOOTSTRAP_ADMIN_PASSWORD:-}" ]] || {
+    echo "Database has no active administrator; set REMOTEE_BOOTSTRAP_ADMIN_PASSWORD for first startup" >&2
     exit 1
   }
-  [[ ${#SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD} -ge 12 ]] || {
+  [[ ${#REMOTEE_BOOTSTRAP_ADMIN_PASSWORD} -ge 12 ]] || {
     echo "Bootstrap administrator password is shorter than 12 characters" >&2
     exit 1
   }
@@ -139,12 +144,12 @@ verify_revision app "$app_image"
 verify_revision docker-proxy "$proxy_image"
 verify_revision office-preview "$office_image"
 
-export SERVER_MANAGER_APP_IMAGE="$app_image"
-export SERVER_MANAGER_DOCKER_PROXY_IMAGE="$proxy_image"
-export SERVER_MANAGER_OFFICE_PREVIEW_IMAGE="$office_image"
+export REMOTEE_APP_IMAGE="$app_image"
+export REMOTEE_DOCKER_PROXY_IMAGE="$proxy_image"
+export REMOTEE_OFFICE_PREVIEW_IMAGE="$office_image"
 docker compose --project-directory "$project_root" -f "$release_compose" config >/dev/null
-mkdir -p "$SERVER_MANAGER_BACKUP_ROOT"
-[[ -w "$SERVER_MANAGER_BACKUP_ROOT" ]] || { echo "Backup root is not writable" >&2; exit 1; }
+mkdir -p "$REMOTEE_BACKUP_ROOT"
+[[ -w "$REMOTEE_BACKUP_ROOT" ]] || { echo "Backup root is not writable" >&2; exit 1; }
 
 printf 'production preflight passed: runtime=%s app=%s proxy=%s office=%s legacy=%s\n' \
   "$runtime_commit" "$app_image" "$proxy_image" "$office_image" "$legacy_image"

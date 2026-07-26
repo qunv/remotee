@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/qunv/server-manager/remotee/internal/app"
+	"github.com/qunv/remotee/internal/app"
 )
 
 func main() {

@@ -10,9 +10,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	cryptox "github.com/qunv/server-manager/remotee/internal/platform/crypto"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/access"
+	cryptox "github.com/qunv/remotee/internal/platform/crypto"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 type apiToken struct {

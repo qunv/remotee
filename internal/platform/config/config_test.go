@@ -14,7 +14,7 @@ func TestDatabaseURLUsesStandardEscaping(t *testing.T) {
 	cfg := DatabaseConfig{
 		Host:     "2001:db8::1",
 		Port:     5432,
-		Name:     "server manager",
+		Name:     "remotee",
 		User:     "user@example.com",
 		Password: "p@ss:/?#word",
 		SSLMode:  "require",
@@ -26,7 +26,7 @@ func TestDatabaseURLUsesStandardEscaping(t *testing.T) {
 	if parsed.Host != "[2001:db8::1]:5432" {
 		t.Fatalf("unexpected host: %q", parsed.Host)
 	}
-	if parsed.Path != "/server manager" {
+	if parsed.Path != "/remotee" {
 		t.Fatalf("unexpected path: %q", parsed.Path)
 	}
 	if parsed.Query().Get("sslmode") != "require" {
@@ -40,7 +40,7 @@ func TestDatabaseURLUsesStandardEscaping(t *testing.T) {
 
 func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 	directory := t.TempDir()
-	configPath := filepath.Join(directory, "app_config.json")
+	configPath := filepath.Join(directory, "remotee.json")
 	data := `{
   "server":{"listenPort":80,"sessionLifetimeSeconds":3600},
   "database":{"host":"postgres","port":5432,"name":"db","user":"user","password":"file-password"},
@@ -51,28 +51,28 @@ func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 	if err := os.WriteFile(configPath, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("APP_CONFIG_FILE", configPath)
-	t.Setenv("SERVER_MANAGER_LISTEN_PORT", "9090")
-	t.Setenv("SERVER_MANAGER_MAX_HEADER_BYTES", "32768")
-	t.Setenv("SERVER_MANAGER_MAX_REQUEST_BODY_BYTES", "8388608")
-	t.Setenv("SERVER_MANAGER_DATABASE_PASSWORD", "environment-password")
-	t.Setenv("SERVER_MANAGER_SECURITY_SECRET", "environment-secret-value")
-	t.Setenv("SERVER_MANAGER_BOOTSTRAP_ADMIN_USERNAME", "first-admin")
-	t.Setenv("SERVER_MANAGER_BOOTSTRAP_ADMIN_DISPLAY_NAME", "First Administrator")
-	t.Setenv("SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD", "strong-bootstrap-password")
-	t.Setenv("SERVER_MANAGER_SECURE_COOKIES", "true")
-	t.Setenv("SERVER_MANAGER_METRICS_TOKEN", strings.Repeat("m", 32))
-	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_BINARY", "/runtime/libreoffice")
-	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_URL", "http://office-preview:8081")
-	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_TOKEN", strings.Repeat("o", 32))
-	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES", "1048576")
-	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES", "2097152")
-	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS", "45")
-	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_CONCURRENCY", "2")
-	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_CACHE_RETENTION_HOURS", "24")
-	t.Setenv("SERVER_MANAGER_DOCKER_STACK_ROOT", "/runtime/stacks")
-	t.Setenv("SERVER_MANAGER_DOCKER_STACK_SECRET_KEY", "stack-secret-value")
-	t.Setenv("SERVER_MANAGER_DOCKER_COMPOSE_IMPORT_ROOTS", "/runtime/apps,/runtime/workspace")
+	t.Setenv("REMOTEE_CONFIG_FILE", configPath)
+	t.Setenv("REMOTEE_LISTEN_PORT", "9090")
+	t.Setenv("REMOTEE_MAX_HEADER_BYTES", "32768")
+	t.Setenv("REMOTEE_MAX_REQUEST_BODY_BYTES", "8388608")
+	t.Setenv("REMOTEE_DATABASE_PASSWORD", "environment-password")
+	t.Setenv("REMOTEE_SECURITY_SECRET", "environment-secret-value")
+	t.Setenv("REMOTEE_BOOTSTRAP_ADMIN_USERNAME", "first-admin")
+	t.Setenv("REMOTEE_BOOTSTRAP_ADMIN_DISPLAY_NAME", "First Administrator")
+	t.Setenv("REMOTEE_BOOTSTRAP_ADMIN_PASSWORD", "strong-bootstrap-password")
+	t.Setenv("REMOTEE_SECURE_COOKIES", "true")
+	t.Setenv("REMOTEE_METRICS_TOKEN", strings.Repeat("m", 32))
+	t.Setenv("REMOTEE_OFFICE_PREVIEW_BINARY", "/runtime/libreoffice")
+	t.Setenv("REMOTEE_OFFICE_PREVIEW_URL", "http://office-preview:8081")
+	t.Setenv("REMOTEE_OFFICE_PREVIEW_TOKEN", strings.Repeat("o", 32))
+	t.Setenv("REMOTEE_OFFICE_PREVIEW_MAX_BYTES", "1048576")
+	t.Setenv("REMOTEE_OFFICE_PREVIEW_MAX_OUTPUT_BYTES", "2097152")
+	t.Setenv("REMOTEE_OFFICE_PREVIEW_TIMEOUT_SECONDS", "45")
+	t.Setenv("REMOTEE_OFFICE_PREVIEW_CONCURRENCY", "2")
+	t.Setenv("REMOTEE_OFFICE_PREVIEW_CACHE_RETENTION_HOURS", "24")
+	t.Setenv("REMOTEE_DOCKER_STACK_ROOT", "/runtime/stacks")
+	t.Setenv("REMOTEE_DOCKER_STACK_SECRET_KEY", "stack-secret-value")
+	t.Setenv("REMOTEE_DOCKER_COMPOSE_IMPORT_ROOTS", "/runtime/apps,/runtime/workspace")
 
 	cfg, err := Load()
 	if err != nil {
@@ -104,13 +104,13 @@ func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 
 func TestLoadRejectsInvalidEnvironmentValue(t *testing.T) {
 	directory := t.TempDir()
-	configPath := filepath.Join(directory, "app_config.json")
+	configPath := filepath.Join(directory, "remotee.json")
 	data := `{"server":{"listenPort":80,"sessionLifetimeSeconds":1},"database":{"host":"h","port":5432,"name":"n","user":"u","password":"p"},"files":{"root":"/tmp","maxUploadBytes":1},"docker":{"socket":"/tmp/docker.sock","readOnly":true},"security":{"reauthenticationWindowSeconds":1,"secretKey":"0123456789abcdef"}}`
 	if err := os.WriteFile(configPath, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("APP_CONFIG_FILE", configPath)
-	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_CONCURRENCY", "not-an-integer")
+	t.Setenv("REMOTEE_CONFIG_FILE", configPath)
+	t.Setenv("REMOTEE_OFFICE_PREVIEW_CONCURRENCY", "not-an-integer")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected invalid integer override to fail")
 	}
@@ -136,12 +136,12 @@ func TestOfficePreviewServiceValidation(t *testing.T) {
 		Docker:   DockerConfig{Socket: "/var/run/docker.sock"},
 		Security: SecurityConfig{ReauthenticationWindowSeconds: 300, SecretKey: "0123456789abcdef"},
 	}
-	if err := base.Validate("/tmp/config/app_config.json"); err != nil {
+	if err := base.Validate("/tmp/config/remotee.json"); err != nil {
 		t.Fatalf("valid Office preview service rejected: %v", err)
 	}
 	base.Files.OfficePreviewServiceURL = "http://user:password@office-preview:8081?token=leak"
 	base.Files.OfficePreviewServiceToken = "short"
-	if err := base.Validate("/tmp/config/app_config.json"); err == nil ||
+	if err := base.Validate("/tmp/config/remotee.json"); err == nil ||
 		!strings.Contains(err.Error(), "officePreviewServiceUrl") || !strings.Contains(err.Error(), "officePreviewServiceToken") {
 		t.Fatalf("unsafe Office preview service error = %v", err)
 	}
@@ -162,12 +162,12 @@ func TestProductionSecurityValidationRejectsWeakDefaults(t *testing.T) {
 		Files:    FilesConfig{Root: "/tmp/files", MaxUploadBytes: 1024},
 		Docker:   DockerConfig{Socket: "/var/run/docker.sock"},
 		Security: SecurityConfig{
-			ReauthenticationWindowSeconds: 300, SecretKey: "server-manager-security-change-me",
+			ReauthenticationWindowSeconds: 300, SecretKey: "remotee-security-change-me",
 			RequireSecureSecrets: true, SecureCookies: false,
 		},
 		Observability: ObservabilityConfig{MetricsToken: strings.Join([]string{"change", "this", "to", "an", "independent", "random", "metrics", "token"}, "-")},
 	}
-	if err := cfg.Validate("/tmp/config/app_config.json"); err == nil ||
+	if err := cfg.Validate("/tmp/config/remotee.json"); err == nil ||
 		!strings.Contains(err.Error(), "database.password is too weak") ||
 		!strings.Contains(err.Error(), "security.secretKey is too weak") ||
 		!strings.Contains(err.Error(), "secureCookies must be enabled") ||
@@ -188,7 +188,7 @@ func TestProductionSecurityValidationAcceptsStrongSecrets(t *testing.T) {
 		},
 		Observability: ObservabilityConfig{MetricsToken: strings.Repeat("m1", 16)},
 	}
-	if err := cfg.Validate("/tmp/config/app_config.json"); err != nil {
+	if err := cfg.Validate("/tmp/config/remotee.json"); err != nil {
 		t.Fatalf("strong production config rejected: %v", err)
 	}
 }
@@ -201,14 +201,14 @@ func TestBootstrapDefaultsAndValidation(t *testing.T) {
 		Docker:   DockerConfig{Socket: "/var/run/docker.sock"},
 		Security: SecurityConfig{ReauthenticationWindowSeconds: 300, SecretKey: "0123456789abcdef"},
 	}
-	if err := cfg.Validate("/tmp/config/app_config.json"); err != nil {
+	if err := cfg.Validate("/tmp/config/remotee.json"); err != nil {
 		t.Fatalf("empty optional bootstrap config rejected: %v", err)
 	}
 	if cfg.Bootstrap.AdminUsername != "admin" || cfg.Bootstrap.AdminDisplayName != "Administrator" {
 		t.Fatalf("bootstrap defaults = %+v", cfg.Bootstrap)
 	}
 	cfg.Bootstrap.AdminPassword = "1201"
-	if err := cfg.Validate("/tmp/config/app_config.json"); err == nil || !strings.Contains(err.Error(), "bootstrap.adminPassword") {
+	if err := cfg.Validate("/tmp/config/remotee.json"); err == nil || !strings.Contains(err.Error(), "bootstrap.adminPassword") {
 		t.Fatalf("weak bootstrap password error = %v", err)
 	}
 }
@@ -221,7 +221,7 @@ func TestConfigRequiresDatabasePassword(t *testing.T) {
 		Docker:   DockerConfig{Socket: "/var/run/docker.sock"},
 		Security: SecurityConfig{ReauthenticationWindowSeconds: 300, SecretKey: "0123456789abcdef"},
 	}
-	if err := cfg.Validate("/tmp/config/app_config.json"); err == nil || !strings.Contains(err.Error(), "database.password is required") {
+	if err := cfg.Validate("/tmp/config/remotee.json"); err == nil || !strings.Contains(err.Error(), "database.password is required") {
 		t.Fatalf("missing database password error = %v", err)
 	}
 }

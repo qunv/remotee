@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-postgres_container="${SMOKE_POSTGRES_CONTAINER:-server_manager_local_postgres}"
-network="${SMOKE_DOCKER_NETWORK:-server_manager_local}"
-image="${SMOKE_APP_IMAGE:-server-manager-remotee:local}"
-user="${SERVER_MANAGER_DATABASE_USER:-tuandvm}"
-password="${SERVER_MANAGER_DATABASE_PASSWORD:?set SERVER_MANAGER_DATABASE_PASSWORD}"
+postgres_container="${SMOKE_POSTGRES_CONTAINER:-remotee_local_postgres}"
+network="${SMOKE_DOCKER_NETWORK:-remotee_local}"
+image="${SMOKE_APP_IMAGE:-remotee:local}"
+user="${REMOTEE_DATABASE_USER:-tuandvm}"
+password="${REMOTEE_DATABASE_PASSWORD:?set REMOTEE_DATABASE_PASSWORD}"
 database="remotee_migration_smoke_${RANDOM}_$$"
 
 cleanup() {
@@ -24,13 +24,13 @@ test "$seeded_users" = 0
 
 run_migrator() {
   docker run --rm --network "$network" \
-    -e APP_CONFIG_FILE=/app/config/app_config.json \
-    -e SERVER_MANAGER_DATABASE_HOST=postgres \
-    -e SERVER_MANAGER_DATABASE_PORT=5432 \
-    -e SERVER_MANAGER_DATABASE_NAME="$database" \
-    -e SERVER_MANAGER_DATABASE_USER="$user" \
-    -e SERVER_MANAGER_DATABASE_PASSWORD="$password" \
-    -e SERVER_MANAGER_SECURITY_SECRET=migration-smoke-secure-secret \
+    -e REMOTEE_CONFIG_FILE=/app/config/remotee.json \
+    -e REMOTEE_DATABASE_HOST=postgres \
+    -e REMOTEE_DATABASE_PORT=5432 \
+    -e REMOTEE_DATABASE_NAME="$database" \
+    -e REMOTEE_DATABASE_USER="$user" \
+    -e REMOTEE_DATABASE_PASSWORD="$password" \
+    -e REMOTEE_SECURITY_SECRET=migration-smoke-secure-secret \
     "$image" ./remotee-migrate >/dev/null
 }
 

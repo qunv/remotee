@@ -3,8 +3,8 @@ package stacks
 import (
 	"net/http"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/access"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 func (s *Service) create(w http.ResponseWriter, r *http.Request) error {
@@ -285,10 +285,10 @@ func (s *Service) importStack(w http.ResponseWriter, r *http.Request) error {
 	}
 	stack, created, err := s.repository.Create(r.Context(), payload, validation.Config, principal.ID)
 	if err != nil {
-		return databaseError("Không thể nhập project Compose vào Server Manager.", err)
+		return databaseError("Không thể nhập project Compose vào Remotee.", err)
 	}
 	if !created {
-		return httpx.Conflict("Project này đã được quản lý trong Server Manager.")
+		return httpx.Conflict("Project này đã được quản lý trong Remotee.")
 	}
 	if err := s.repository.MarkDeployed(r.Context(), stack.ID, stack.CurrentVersionID); err != nil {
 		return databaseError("Đã lưu stack nhưng không thể đánh dấu phiên bản đang deploy.", err)
@@ -300,6 +300,6 @@ func (s *Service) importStack(w http.ResponseWriter, r *http.Request) error {
 	s.writeAudit(r.Context(), principal.ID, "docker.stack.import", stack.Key, details)
 	return httpx.JSON(w, http.StatusCreated, map[string]any{
 		"ok": true, "id": stack.ID, "key": stack.Key, "deployed": true,
-		"message": "Đã nhập ứng dụng đang chạy vào Server Manager mà không restart.",
+		"message": "Đã nhập ứng dụng đang chạy vào Remotee mà không restart.",
 	})
 }

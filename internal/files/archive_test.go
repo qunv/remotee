@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
+	"github.com/qunv/remotee/internal/access"
 )
 
 func waitArchive(t *testing.T, job *archiveJob) archiveSnapshot {

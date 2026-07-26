@@ -15,13 +15,16 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/qunv/server-manager/remotee/internal/access"
-	cryptox "github.com/qunv/server-manager/remotee/internal/platform/crypto"
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/access"
+	cryptox "github.com/qunv/remotee/internal/platform/crypto"
+	"github.com/qunv/remotee/internal/platform/filesystem"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
-const chatStorageDirectory = ".server-manager-chat"
+const (
+	chatStorageDirectory       = ".remotee-chat"
+	legacyChatStorageDirectory = ".server-manager-chat"
+)
 
 func (s *Service) uploadMessage(w http.ResponseWriter, r *http.Request) error {
 	conversationID, err := positivePathID(r)
@@ -228,7 +231,7 @@ func (s *Service) resolveAttachmentPath(source, storagePath string) (string, err
 		return "", errors.New("Đường dẫn tệp không hợp lệ.")
 	}
 	generic := filepath.ToSlash(clean)
-	internal := generic == chatStorageDirectory || strings.HasPrefix(generic, chatStorageDirectory+"/")
+	internal := isChatStoragePath(generic)
 	if source == "upload" && !internal {
 		return "", errors.New("Vùng lưu tệp trò chuyện không hợp lệ.")
 	}
@@ -242,6 +245,15 @@ func (s *Service) resolveAttachmentPath(source, storagePath string) (string, err
 		return "", errors.New("Không thể truy cập tệp đính kèm.")
 	}
 	return filepath.ToSlash(clean), nil
+}
+
+func isChatStoragePath(path string) bool {
+	for _, directory := range []string{chatStorageDirectory, legacyChatStorageDirectory} {
+		if path == directory || strings.HasPrefix(path, directory+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func multipartFileName(part *multipart.Part) string {

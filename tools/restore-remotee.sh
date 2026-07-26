@@ -3,25 +3,25 @@ set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-Usage: SERVER_MANAGER_RESTORE_CONFIRM=RESTORE ./tools/restore-server-manager.sh <backup-directory>
+Usage: REMOTEE_RESTORE_CONFIRM=RESTORE ./tools/restore-remotee.sh <backup-directory>
 
-The application container must be stopped unless SERVER_MANAGER_ALLOW_RUNNING_APP=true.
+The application container must be stopped unless REMOTEE_ALLOW_RUNNING_APP=true.
 EOF
   exit 2
 }
 
 [[ $# -eq 1 ]] || usage
-[[ "${SERVER_MANAGER_RESTORE_CONFIRM:-}" == "RESTORE" ]] || {
-  echo "Refusing restore: set SERVER_MANAGER_RESTORE_CONFIRM=RESTORE" >&2
+[[ "${REMOTEE_RESTORE_CONFIRM:-}" == "RESTORE" ]] || {
+  echo "Refusing restore: set REMOTEE_RESTORE_CONFIRM=RESTORE" >&2
   exit 1
 }
 
 backup_dir="$1"
-postgres_container="${SERVER_MANAGER_POSTGRES_CONTAINER:-server_manager_postgres}"
-app_container="${SERVER_MANAGER_APP_CONTAINER-server_manager_app}"
-database_user="${SERVER_MANAGER_DATABASE_USER:-tuandvm}"
-database_name="${SERVER_MANAGER_DATABASE_NAME:-benzen-database}"
-workspace_root="${SERVER_MANAGER_WORKSPACE_ROOT:-/home/ubuntu/Workspace}"
+postgres_container="${REMOTEE_POSTGRES_CONTAINER:-remotee_postgres}"
+app_container="${REMOTEE_APP_CONTAINER-remotee_app}"
+database_user="${REMOTEE_DATABASE_USER:-tuandvm}"
+database_name="${REMOTEE_DATABASE_NAME:-benzen-database}"
+workspace_root="${REMOTEE_WORKSPACE_ROOT:-/home/ubuntu/Workspace}"
 state_dir="$workspace_root/.private-drive"
 state_file="$state_dir/state.json"
 lock_file="$state_dir/state.lock"
@@ -41,9 +41,9 @@ python3 -m json.tool "$backup_dir/metadata.json" >/dev/null
 
 if [[ -n "$app_container" ]] && docker inspect "$app_container" >/dev/null 2>&1; then
   running="$(docker inspect -f '{{.State.Running}}' "$app_container")"
-  if [[ "$running" == true && "${SERVER_MANAGER_ALLOW_RUNNING_APP:-false}" != true ]]; then
+  if [[ "$running" == true && "${REMOTEE_ALLOW_RUNNING_APP:-false}" != true ]]; then
     echo "Refusing restore while application container is running: $app_container" >&2
-    echo "Stop the application first or set SERVER_MANAGER_ALLOW_RUNNING_APP=true only for an isolated drill." >&2
+    echo "Stop the application first or set REMOTEE_ALLOW_RUNNING_APP=true only for an isolated drill." >&2
     exit 1
   fi
 fi

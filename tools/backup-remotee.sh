@@ -8,10 +8,10 @@ usage() {
 
 [[ $# -eq 1 ]] || usage
 backup_dir="$1"
-postgres_container="${SERVER_MANAGER_POSTGRES_CONTAINER:-server_manager_postgres}"
-database_user="${SERVER_MANAGER_DATABASE_USER:-tuandvm}"
-database_name="${SERVER_MANAGER_DATABASE_NAME:-benzen-database}"
-workspace_root="${SERVER_MANAGER_WORKSPACE_ROOT:-/home/ubuntu/Workspace}"
+postgres_container="${REMOTEE_POSTGRES_CONTAINER:-remotee_postgres}"
+database_user="${REMOTEE_DATABASE_USER:-tuandvm}"
+database_name="${REMOTEE_DATABASE_NAME:-benzen-database}"
+workspace_root="${REMOTEE_WORKSPACE_ROOT:-/home/ubuntu/Workspace}"
 state_dir="$workspace_root/.private-drive"
 state_file="$state_dir/state.json"
 lock_file="$state_dir/state.lock"

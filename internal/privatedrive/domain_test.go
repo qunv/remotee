@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
+	"github.com/qunv/remotee/internal/platform/filesystem"
 )
 
 func domainStore(t *testing.T) (*Store, string) {
@@ -35,7 +35,7 @@ func TestResolvePathMatchesPrivateDrivePolicy(t *testing.T) {
 	if err != nil || target.Relative != "docs/note.txt" {
 		t.Fatalf("resolve = %+v, %v", target, err)
 	}
-	for _, value := range []string{"", "/etc/passwd", `C:\secret`, "../secret", ".private-drive/state.json", ".server-manager-chat/file", "docs/../note.txt"} {
+	for _, value := range []string{"", "/etc/passwd", `C:\secret`, "../secret", ".private-drive/state.json", ".remotee-chat/file", "docs/../note.txt"} {
 		if _, err := store.resolvePath(value, false); err == nil {
 			t.Fatalf("resolvePath(%q) unexpectedly succeeded", value)
 		}

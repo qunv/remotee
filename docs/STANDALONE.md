@@ -22,18 +22,18 @@ remotee/
 └── go.mod / go.sum
 ```
 
-Go migrations `020` and `021` are embedded in `internal/platform/migrate`. A new PostgreSQL database is bootstrapped with `db/migrations/001–019`, then the application or `remotee-migrate` applies the embedded migrations. Schema migrations never seed a known administrator password; on the first application startup, `SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD` must be supplied when no active admin exists.
+Go migrations `020` and `021` are embedded in `internal/platform/migrate`. A new PostgreSQL database is bootstrapped with `db/migrations/001–019`, then the application or `remotee-migrate` applies the embedded migrations. Schema migrations never seed a known administrator password; on the first application startup, `REMOTEE_BOOTSTRAP_ADMIN_PASSWORD` must be supplied when no active admin exists.
 
 ## Independence rules
 
 - Docker build context is `remotee/` itself.
 - No Dockerfile `COPY` reads from `..`.
-- Default config is `config/app_config.json`.
+- Default config is `config/remotee.json`.
 - Default UI is resolved as the sibling `ui/` directory.
 - `go generate ./internal/files` reads `internal/files/text_contract.json`, not C++ source.
 - Operational scripts resolve their project root from their own location.
 - Release freeze accepts `REMOTEE_RUNTIME_COMMIT` and `REMOTEE_VALIDATION_COMMIT`, so a source archive without `.git` does not fall back to metadata from a parent repository.
-- Deployment rehearsal creates a minimal Private Drive state fixture itself; `SERVER_MANAGER_SOURCE_LOCAL_APP_CONTAINER` is an optional override, not a dependency.
+- Deployment rehearsal creates a minimal Private Drive state fixture itself; `REMOTEE_SOURCE_LOCAL_APP_CONTAINER` is an optional override, not a dependency.
 - No symlink may escape the project directory.
 - C++ rollback is optional and supplied only as an already-built `LEGACY_IMAGE`.
 - LibreOffice is owned by the isolated `office-preview` image; the app image must not contain the converter.

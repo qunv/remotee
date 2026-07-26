@@ -15,9 +15,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	cryptox "github.com/qunv/server-manager/remotee/internal/platform/crypto"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/access"
+	cryptox "github.com/qunv/remotee/internal/platform/crypto"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 const (
@@ -137,7 +137,7 @@ type archiveManager struct {
 func newArchiveManager() *archiveManager {
 	return &archiveManager{
 		jobs: map[string]*archiveJob{},
-		root: filepath.Join(os.TempDir(), "server-manager-remotee-archives"),
+		root: filepath.Join(os.TempDir(), "remotee-archives"),
 		sem:  make(chan struct{}, archiveWorkerLimit), retention: archiveRetention,
 	}
 }

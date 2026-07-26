@@ -2,10 +2,10 @@
 set -euo pipefail
 
 base_url="${APP_BASE_URL:-http://127.0.0.1:8080}"
-container="${SMOKE_APP_CONTAINER:-server_manager_local_app}"
+container="${SMOKE_APP_CONTAINER:-remotee_local_app}"
 username="${SMOKE_USERNAME:-admin}"
-password="${SMOKE_PASSWORD:-${SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD:?set SMOKE_PASSWORD or SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD}}"
-archive_orphan="/tmp/server-manager-remotee-archives/restart-smoke-orphan.zip"
+password="${SMOKE_PASSWORD:-${REMOTEE_BOOTSTRAP_ADMIN_PASSWORD:?set SMOKE_PASSWORD or REMOTEE_BOOTSTRAP_ADMIN_PASSWORD}}"
+archive_orphan="/tmp/remotee-archives/restart-smoke-orphan.zip"
 office_orphan="/home/ubuntu/Workspace/.private-drive/staging/office-preview-restart-smoke"
 
 # Both lifecycle managers should remove old work left by a previous process.

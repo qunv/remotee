@@ -12,10 +12,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
-	"github.com/qunv/server-manager/remotee/internal/profilemedia"
-	"github.com/qunv/server-manager/remotee/internal/validation"
+	"github.com/qunv/remotee/internal/access"
+	"github.com/qunv/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/profilemedia"
+	"github.com/qunv/remotee/internal/validation"
 )
 
 type Auditor interface {

@@ -15,10 +15,10 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 RUN LDFLAGS="-s -w \
-      -X github.com/qunv/server-manager/remotee/internal/platform/buildinfo.Version=${REMOTEE_VERSION} \
-      -X github.com/qunv/server-manager/remotee/internal/platform/buildinfo.Commit=${REMOTEE_COMMIT} \
-      -X github.com/qunv/server-manager/remotee/internal/platform/buildinfo.BuildTime=${REMOTEE_BUILD_TIME} \
-      -X github.com/qunv/server-manager/remotee/internal/platform/buildinfo.Dirty=${REMOTEE_DIRTY}" \
+      -X github.com/qunv/remotee/internal/platform/buildinfo.Version=${REMOTEE_VERSION} \
+      -X github.com/qunv/remotee/internal/platform/buildinfo.Commit=${REMOTEE_COMMIT} \
+      -X github.com/qunv/remotee/internal/platform/buildinfo.BuildTime=${REMOTEE_BUILD_TIME} \
+      -X github.com/qunv/remotee/internal/platform/buildinfo.Dirty=${REMOTEE_DIRTY}" \
     && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee ./cmd/server \
     && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-migrate ./cmd/migrate \
     && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-docker-proxy ./cmd/docker-proxy \
@@ -37,7 +37,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build /out/remotee-docker-proxy ./remotee-docker-proxy
 EXPOSE 2375
-LABEL org.opencontainers.image.title="Server Manager Docker API Proxy" \
+LABEL org.opencontainers.image.title="Remotee Docker API Proxy" \
       org.opencontainers.image.version="${REMOTEE_VERSION}" \
       org.opencontainers.image.revision="${REMOTEE_COMMIT}" \
       org.opencontainers.image.created="${REMOTEE_BUILD_TIME}"
@@ -58,7 +58,7 @@ WORKDIR /app
 COPY --from=build /out/remotee-office-preview ./remotee-office-preview
 USER 10001:10001
 EXPOSE 8081
-LABEL org.opencontainers.image.title="Server Manager Office Preview Worker" \
+LABEL org.opencontainers.image.title="Remotee Office Preview Worker" \
       org.opencontainers.image.version="${REMOTEE_VERSION}" \
       org.opencontainers.image.revision="${REMOTEE_COMMIT}" \
       org.opencontainers.image.created="${REMOTEE_BUILD_TIME}"
@@ -82,12 +82,12 @@ COPY ui ./ui
 COPY config ./config
 RUN mkdir -p /app/profile-media
 
-ENV APP_CONFIG_FILE=/app/config/app_config.json \
+ENV REMOTEE_CONFIG_FILE=/app/config/remotee.json \
     REMOTEE_UI_ROOT=/app/ui \
-    PROFILE_MEDIA_ROOT=/app/profile-media
+    REMOTEE_PROFILE_MEDIA_ROOT=/app/profile-media
 
 EXPOSE 80
-LABEL org.opencontainers.image.title="Server Manager Remotee" \
+LABEL org.opencontainers.image.title="Remotee" \
       org.opencontainers.image.version="${REMOTEE_VERSION}" \
       org.opencontainers.image.revision="${REMOTEE_COMMIT}" \
       org.opencontainers.image.created="${REMOTEE_BUILD_TIME}"

@@ -187,7 +187,7 @@
       </div>
       <div class="private-drive-brand-grid">
         <label>Tiêu đề link<input id="drive-share-title" maxlength="120" placeholder="Ví dụ: Tài liệu dự án"></label>
-        <label>Tên thương hiệu<input id="drive-share-company" maxlength="100" placeholder="Server Manager"></label>
+        <label>Tên thương hiệu<input id="drive-share-company" maxlength="100" placeholder="Remotee"></label>
         <label>Màu thương hiệu<input id="drive-share-accent" type="color" value="#3d6df2"></label>
         <label>URL logo<input id="drive-share-logo" type="url" maxlength="500" placeholder="https://..."></label>
         <label class="private-drive-brand-message">Lời nhắn<textarea id="drive-share-message" maxlength="1000" rows="3" placeholder="Nội dung hướng dẫn cho người nhận"></textarea></label>
@@ -339,7 +339,7 @@
       </section>
 
       <details class="private-drive-request-advanced">
-        <summary><span class="private-drive-request-section-number">3</span><div><strong>Nhận diện thương hiệu</strong><small>Tùy chọn · Mặc định dùng logo lục giác của Server Manager.</small></div><b aria-hidden="true">⌄</b></summary>
+        <summary><span class="private-drive-request-section-number">3</span><div><strong>Nhận diện thương hiệu</strong><small>Tùy chọn · Mặc định dùng logo lục giác của Remotee.</small></div><b aria-hidden="true">⌄</b></summary>
         <div class="private-drive-request-advanced-body">
           <label class="private-drive-color-field">Màu thương hiệu<input name="accent" type="color" value="#3d6df2"></label>
           <label>Tên thương hiệu <span class="private-drive-optional">Tùy chọn</span><input name="companyName" maxlength="100" placeholder="Private Drive"></label>

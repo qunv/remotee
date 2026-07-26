@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	cryptox "github.com/qunv/server-manager/remotee/internal/platform/crypto"
+	cryptox "github.com/qunv/remotee/internal/platform/crypto"
 )
 
 type TagSummary struct {

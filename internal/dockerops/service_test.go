@@ -10,7 +10,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
+	"github.com/qunv/remotee/internal/access"
 )
 
 type fakeEngine struct {

@@ -51,7 +51,7 @@
   }
 
   function bridge() {
-    return window.ServerManagerCommandBridge;
+    return window.RemoteeCommandBridge;
   }
 
   function normalize(value) {
@@ -464,7 +464,7 @@
     }
   });
 
-  document.addEventListener('server-manager-language-change', () => {
+  document.addEventListener('remotee-language-change', () => {
     if (!open) return;
     const input = $('#command-palette-input');
     if (input) input.placeholder = text().placeholder;
@@ -472,5 +472,5 @@
     renderResults();
   });
 
-  window.ServerManagerCommandPalette = { open: openPalette, close: closePalette, clearCache: () => cache.clear() };
+  window.RemoteeCommandPalette = { open: openPalette, close: closePalette, clearCache: () => cache.clear() };
 })();

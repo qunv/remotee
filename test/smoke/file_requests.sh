@@ -3,8 +3,8 @@ set -euo pipefail
 
 base_url="${APP_BASE_URL:-http://127.0.0.1:8080}"
 username="${SMOKE_USERNAME:-admin}"
-password="${SMOKE_PASSWORD:-${SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD:?set SMOKE_PASSWORD or SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD}}"
-container="${SMOKE_APP_CONTAINER:-server_manager_local_app}"
+password="${SMOKE_PASSWORD:-${REMOTEE_BOOTSTRAP_ADMIN_PASSWORD:?set SMOKE_PASSWORD or REMOTEE_BOOTSTRAP_ADMIN_PASSWORD}}"
+container="${SMOKE_APP_CONTAINER:-remotee_local_app}"
 cookie_jar="$(mktemp)"
 temporary="$(mktemp -d)"
 trap 'rm -rf "$cookie_jar" "$temporary"' EXIT
@@ -26,7 +26,7 @@ import json,sys
 print(json.dumps({
  "destinationPath":"incoming","title":"Request E2E","description":"Upload one text file",
  "allowedExtensions":"txt","maxFileSize":1048576,"maxTotalSize":2097152,"maxFiles":2,
- "requireSender":True,"expiresAt":sys.argv[1],"accent":"#3d6df2","companyName":"Server Manager",
+ "requireSender":True,"expiresAt":sys.argv[1],"accent":"#3d6df2","companyName":"Remotee",
  "logoUrl":"","password":"request-secret"
 }))
 PY

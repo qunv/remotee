@@ -9,14 +9,14 @@ Environment overrides:
   REMOTEE_RUNTIME_COMMIT
   REMOTEE_VALIDATION_COMMIT
   REMOTEE_RELEASE_ID
-  SERVER_MANAGER_APP_SOURCE_IMAGE
-  SERVER_MANAGER_DOCKER_PROXY_SOURCE_IMAGE
-  SERVER_MANAGER_OFFICE_PREVIEW_SOURCE_IMAGE
-  SERVER_MANAGER_LEGACY_SOURCE_IMAGE
-  SERVER_MANAGER_REGISTRY
+  REMOTEE_APP_SOURCE_IMAGE
+  REMOTEE_DOCKER_PROXY_SOURCE_IMAGE
+  REMOTEE_OFFICE_PREVIEW_SOURCE_IMAGE
+  REMOTEE_LEGACY_SOURCE_IMAGE
+  REMOTEE_REGISTRY
 
 Outside a Git checkout, set REMOTEE_RUNTIME_COMMIT to the full 40-character SHA.
-When SERVER_MANAGER_REGISTRY is set, images are pushed and registry digest
+When REMOTEE_REGISTRY is set, images are pushed and registry digest
 references are written to the release manifest. Otherwise the manifest records
 local image IDs and is marked not deployable to another host.
 EOF
@@ -62,11 +62,11 @@ if [[ ! "$validation_commit" =~ ^[0-9a-fA-F]{40}$ ]]; then
 fi
 validation_commit="${validation_commit,,}"
 output_dir="${2:-releases/$short_commit}"
-app_source="${SERVER_MANAGER_APP_SOURCE_IMAGE:-server-manager-remotee:local}"
-proxy_source="${SERVER_MANAGER_DOCKER_PROXY_SOURCE_IMAGE:-server-manager-docker-proxy:local}"
-office_source="${SERVER_MANAGER_OFFICE_PREVIEW_SOURCE_IMAGE:-server-manager-office-preview:local}"
-legacy_source="${SERVER_MANAGER_LEGACY_SOURCE_IMAGE:-server-manager-legacy:rollback-$short_commit}"
-registry="${SERVER_MANAGER_REGISTRY:-}"
+app_source="${REMOTEE_APP_SOURCE_IMAGE:-remotee:local}"
+proxy_source="${REMOTEE_DOCKER_PROXY_SOURCE_IMAGE:-remotee-docker-proxy:local}"
+office_source="${REMOTEE_OFFICE_PREVIEW_SOURCE_IMAGE:-remotee-office-preview:local}"
+legacy_source="${REMOTEE_LEGACY_SOURCE_IMAGE:-remotee-legacy:rollback-$short_commit}"
+registry="${REMOTEE_REGISTRY:-}"
 
 for image in "$app_source" "$proxy_source" "$office_source" "$legacy_source"; do
   docker image inspect "$image" >/dev/null
@@ -85,10 +85,10 @@ verify_label_commit "$app_source"
 verify_label_commit "$proxy_source"
 verify_label_commit "$office_source"
 
-local_app="server-manager-remotee:release-$short_commit"
-local_proxy="server-manager-docker-proxy:release-$short_commit"
-local_office="server-manager-office-preview:release-$short_commit"
-local_legacy="server-manager-legacy:rollback-$short_commit"
+local_app="remotee:release-$short_commit"
+local_proxy="remotee-docker-proxy:release-$short_commit"
+local_office="remotee-office-preview:release-$short_commit"
+local_legacy="remotee-legacy:rollback-$short_commit"
 docker tag "$app_source" "$local_app"
 docker tag "$proxy_source" "$local_proxy"
 docker tag "$office_source" "$local_office"
@@ -112,10 +112,10 @@ registry_legacy=""
 deployable=false
 if [[ -n "$registry" ]]; then
   registry="${registry%/}"
-  app_repo="$registry/server-manager-remotee"
-  proxy_repo="$registry/server-manager-docker-proxy"
-  office_repo="$registry/server-manager-office-preview"
-  legacy_repo="$registry/server-manager-legacy"
+  app_repo="$registry/remotee"
+  proxy_repo="$registry/remotee-docker-proxy"
+  office_repo="$registry/remotee-office-preview"
+  legacy_repo="$registry/remotee-legacy"
   app_tag="$app_repo:$short_commit"
   proxy_tag="$proxy_repo:$short_commit"
   office_tag="$office_repo:$short_commit"

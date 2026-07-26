@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
+	"github.com/qunv/remotee/internal/platform/filesystem"
 )
 
 func (s *Store) ListVersions(ctx context.Context, target resolvedPath) ([]Version, error) {

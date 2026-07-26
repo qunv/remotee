@@ -7,13 +7,13 @@ usage() {
 }
 [[ $# -eq 1 ]] || usage
 manifest="$1"
-base_url="${SERVER_MANAGER_PRODUCTION_URL:?set SERVER_MANAGER_PRODUCTION_URL}"
-app_container="${SERVER_MANAGER_APP_CONTAINER:-server_manager_app}"
-proxy_container="${SERVER_MANAGER_DOCKER_PROXY_CONTAINER:-server_manager_docker_proxy}"
-office_container="${SERVER_MANAGER_OFFICE_PREVIEW_CONTAINER:-server_manager_office_preview}"
-production_smoke_user_name=SERVER_MANAGER_PRODUCTION_SMOKE_USERNAME
-production_smoke_secret_name="SERVER_MANAGER_PRODUCTION_SMOKE_"'PASSWORD'
-skip_authenticated="${SERVER_MANAGER_SKIP_AUTHENTICATED_SMOKE:-false}"
+base_url="${REMOTEE_PRODUCTION_URL:?set REMOTEE_PRODUCTION_URL}"
+app_container="${REMOTEE_APP_CONTAINER:-remotee_app}"
+proxy_container="${REMOTEE_DOCKER_PROXY_CONTAINER:-remotee_docker_proxy}"
+office_container="${REMOTEE_OFFICE_PREVIEW_CONTAINER:-remotee_office_preview}"
+production_smoke_user_name=REMOTEE_PRODUCTION_SMOKE_USERNAME
+production_smoke_secret_name="REMOTEE_PRODUCTION_SMOKE_"'PASSWORD'
+skip_authenticated="${REMOTEE_SKIP_AUTHENTICATED_SMOKE:-false}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -74,9 +74,9 @@ fi
 metrics_status="$(curl -sS -o "$tmp/metrics-denied" -w '%{http_code}' "$base_url/metrics")"
 [[ "$metrics_status" == 401 ]]
 docker exec "$app_container" sh -lc '
-  test -n "$SERVER_MANAGER_METRICS_TOKEN"
+  test -n "$REMOTEE_METRICS_TOKEN"
   curl --fail --silent --show-error \
-    -H "Authorization: Bearer $SERVER_MANAGER_METRICS_TOKEN" \
+    -H "Authorization: Bearer $REMOTEE_METRICS_TOKEN" \
     http://127.0.0.1/metrics
 ' >"$tmp/metrics.txt"
 grep -q '^remotee_build_info' "$tmp/metrics.txt"

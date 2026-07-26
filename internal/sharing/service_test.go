@@ -21,9 +21,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
-	"github.com/qunv/server-manager/remotee/internal/privatedrive"
+	"github.com/qunv/remotee/internal/access"
+	"github.com/qunv/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/privatedrive"
 )
 
 const testToken = "11111111-1111-4111-8111-111111111111"

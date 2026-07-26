@@ -1,4 +1,4 @@
-# Kiến trúc Go đích cho Server Manager
+# Kiến trúc Go đích cho Remotee
 
 ## Quyết định chính
 
@@ -40,7 +40,7 @@ Friendship/presence thuộc `users`; `chat` chỉ consume một interface đọc
 
 ```text
 internal/platform/
-├── config/       đọc và validate app_config.json tương thích C++
+├── config/       đọc và validate remotee.json tương thích C++
 ├── httpx/        middleware, response/error, request ID, cookie helpers
 ├── postgres/     pool, transaction runner, health check; không chứa domain SQL
 ├── filesystem/   root confinement, symlink safety, atomic write, stream/range

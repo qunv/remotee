@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const languageStorageKey = 'server-manager-language';
+  const languageStorageKey = 'remotee-language';
   const supportedLanguages = Object.freeze(['vi', 'en']);
 
   // Vietnamese is the source language used by the current templates. English
@@ -14,7 +14,7 @@
       'Ngôn ngữ giao diện': 'Interface language',
       'Tiếng Việt': 'Vietnamese',
       'Tiếng Anh': 'English',
-      'Chọn ngôn ngữ hiển thị cho Server Manager.': 'Choose the display language for Server Manager.',
+      'Chọn ngôn ngữ hiển thị cho Remotee.': 'Choose the display language for Remotee.',
       'Tìm kiếm hoặc chạy lệnh…': 'Search or run a command…',
       'Tìm kiếm toàn hệ thống': 'Search across the system',
       'Tìm container, tệp, thành viên, cuộc trò chuyện, build…': 'Search containers, files, members, conversations, builds…',
@@ -50,13 +50,13 @@
       'Quy tắc upload': 'Upload rules',
       'Các trường có nhãn “Tùy chọn” có thể để trống.': 'Fields labeled “Optional” can be left blank.',
       'Nhận diện thương hiệu': 'Branding',
-      'Tùy chọn · Mặc định dùng logo lục giác của Server Manager.': 'Optional · Uses the Server Manager hexagon logo by default.',
+      'Tùy chọn · Mặc định dùng logo lục giác của Remotee.': 'Optional · Uses the Remotee hexagon logo by default.',
       'Yêu cầu thông tin người gửi': 'Require sender details',
       'Người gửi phải nhập họ tên và email trước khi upload.': 'Senders must enter their name and email before uploading.',
       'Ứng dụng được quản lý': 'Managed applications',
       'Cấu hình, deploy và theo dõi theo phiên bản': 'Configure, deploy, and track versions',
       'Compose được phát hiện': 'Discovered Compose projects',
-      'Chưa được Server Manager quản lý': 'Not yet managed by Server Manager',
+      'Chưa được Remotee quản lý': 'Not yet managed by Remotee',
       'Các project đang chạy qua Docker Compose nhưng chưa có cấu hình và lịch sử phiên bản trong hệ thống.': 'Projects running through Docker Compose without configuration or version history in the system.',
       'Để trống để chấp nhận mọi loại file.': 'Leave blank to accept all file types.',
       'Để trống nếu không cần': 'Leave blank if not needed',
@@ -67,7 +67,7 @@
       'Tên thương hiệu': 'Brand name',
       'URL logo': 'Logo URL',
       'Logo xem trước': 'Logo preview',
-      'Để trống sẽ dùng logo lục giác mặc định của Server Manager.': 'Leave blank to use the default Server Manager hexagon logo.',
+      'Để trống sẽ dùng logo lục giác mặc định của Remotee.': 'Leave blank to use the default Remotee hexagon logo.',
       'Huỷ': 'Cancel',
       'Tạo link File Request': 'Create File Request link',
       'Đang tạo link…': 'Creating link…',
@@ -255,7 +255,7 @@
       'Tần suất và cảnh báo': 'Refresh rates and alerts',
       'Git repository theo project': 'Git repositories by project',
       'Hồ sơ và khôi phục': 'Profile and recovery',
-      'Thay đổi được áp dụng ngay trên toàn bộ Server Manager.': 'Changes are applied immediately across Server Manager.',
+      'Thay đổi được áp dụng ngay trên toàn bộ Remotee.': 'Changes are applied immediately across Remotee.',
       'Cá nhân': 'Personal',
       'Chế độ hiển thị': 'Display mode',
       'Có thể tự đi theo giao diện hệ điều hành.': 'Can automatically follow the operating system appearance.',
@@ -490,7 +490,7 @@
     try {
       const direct = window.localStorage.getItem(languageStorageKey);
       if (supportedLanguages.includes(direct)) return direct;
-      const settings = JSON.parse(window.localStorage.getItem('server-manager-ui-settings') || '{}');
+      const settings = JSON.parse(window.localStorage.getItem('remotee-ui-settings') || '{}');
       if (supportedLanguages.includes(settings.language)) return settings.language;
     } catch (_) { /* Use the browser locale below. */ }
     return String(navigator.language || '').toLowerCase().startsWith('en') ? 'en' : 'vi';
@@ -613,7 +613,7 @@
     }
     translate(document);
     if (changed && options.dispatch !== false) {
-      document.dispatchEvent(new CustomEvent('server-manager-language-change', { detail: { language: next } }));
+      document.dispatchEvent(new CustomEvent('remotee-language-change', { detail: { language: next } }));
     }
     return next;
   }
@@ -647,7 +647,7 @@
     translate(document);
   }
 
-  window.ServerManagerI18n = Object.freeze({
+  window.RemoteeI18n = Object.freeze({
     dictionaries,
     supportedLanguages,
     getLanguage: () => currentLanguage,

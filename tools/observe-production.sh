@@ -8,12 +8,12 @@ usage() {
 [[ $# -ge 1 && $# -le 2 ]] || usage
 manifest="$1"
 output_dir="${2:-release-observation/$(date -u +%Y%m%dT%H%M%SZ)}"
-base_url="${SERVER_MANAGER_PRODUCTION_URL:?set SERVER_MANAGER_PRODUCTION_URL}"
-app_container="${SERVER_MANAGER_APP_CONTAINER:-server_manager_app}"
-proxy_container="${SERVER_MANAGER_DOCKER_PROXY_CONTAINER:-server_manager_docker_proxy}"
-office_container="${SERVER_MANAGER_OFFICE_PREVIEW_CONTAINER:-server_manager_office_preview}"
-duration="${SERVER_MANAGER_OBSERVE_SECONDS:-86400}"
-interval="${SERVER_MANAGER_OBSERVE_INTERVAL_SECONDS:-30}"
+base_url="${REMOTEE_PRODUCTION_URL:?set REMOTEE_PRODUCTION_URL}"
+app_container="${REMOTEE_APP_CONTAINER:-remotee_app}"
+proxy_container="${REMOTEE_DOCKER_PROXY_CONTAINER:-remotee_docker_proxy}"
+office_container="${REMOTEE_OFFICE_PREVIEW_CONTAINER:-remotee_office_preview}"
+duration="${REMOTEE_OBSERVE_SECONDS:-86400}"
+interval="${REMOTEE_OBSERVE_INTERVAL_SECONDS:-30}"
 [[ "$duration" =~ ^[0-9]+$ && "$duration" -gt 0 ]]
 [[ "$interval" =~ ^[0-9]+$ && "$interval" -gt 0 ]]
 

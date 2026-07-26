@@ -16,11 +16,11 @@ import (
 var testToken = strings.Repeat("o", 32)
 
 func TestWorkerRequiresAuthorizationAndDoesNotInheritSecrets(t *testing.T) {
-	t.Setenv("SERVER_MANAGER_DATABASE_PASSWORD", "must-not-reach-converter")
+	t.Setenv("REMOTEE_DATABASE_PASSWORD", "must-not-reach-converter")
 	converter := filepath.Join(t.TempDir(), "fake-libreoffice")
 	script := `#!/bin/sh
 set -eu
-if [ -n "${SERVER_MANAGER_DATABASE_PASSWORD:-}" ]; then exit 42; fi
+if [ -n "${REMOTEE_DATABASE_PASSWORD:-}" ]; then exit 42; fi
 out=""
 input=""
 while [ "$#" -gt 0 ]; do

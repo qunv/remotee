@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/config"
+	"github.com/qunv/remotee/internal/platform/config"
 )
 
 var ErrAdminPasswordRequired = errors.New("bootstrap admin password is required")
@@ -31,7 +31,7 @@ func ensureAdmin(ctx context.Context, store adminStore, cfg config.BootstrapConf
 	created, err := store.EnsureAdmin(ctx, cfg)
 	if err != nil {
 		if errors.Is(err, ErrAdminPasswordRequired) {
-			return fmt.Errorf("database has no active administrator; set SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD for the first startup: %w", err)
+			return fmt.Errorf("database has no active administrator; set REMOTEE_BOOTSTRAP_ADMIN_PASSWORD for the first startup: %w", err)
 		}
 		return fmt.Errorf("ensure bootstrap administrator: %w", err)
 	}

@@ -9,15 +9,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
-	"github.com/qunv/server-manager/remotee/internal/privatedrive"
+	"github.com/qunv/remotee/internal/platform/filesystem"
+	"github.com/qunv/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/privatedrive"
 )
 
 const (
 	maxSharePathLength = 1024
 	privateStorageName = ".private-drive"
-	chatStorageName    = ".server-manager-chat"
+	chatStorageName    = ".remotee-chat"
 )
 
 type directoryItem struct {

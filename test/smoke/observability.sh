@@ -2,7 +2,7 @@
 set -euo pipefail
 
 base_url="${APP_BASE_URL:-http://127.0.0.1:8080}"
-app_container="${APP_CONTAINER:-server_manager_local_app}"
+app_container="${APP_CONTAINER:-remotee_local_app}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -21,9 +21,9 @@ unauthorized="$(curl -sS -o "$tmp/metrics-denied" -w '%{http_code}' "$base_url/m
 test "$unauthorized" = 401
 
 docker exec "$app_container" sh -lc '
-  test -n "$SERVER_MANAGER_METRICS_TOKEN"
+  test -n "$REMOTEE_METRICS_TOKEN"
   curl --fail --silent --show-error \
-    -H "Authorization: Bearer $SERVER_MANAGER_METRICS_TOKEN" \
+    -H "Authorization: Bearer $REMOTEE_METRICS_TOKEN" \
     http://127.0.0.1/metrics
 ' >"$tmp/metrics.txt"
 for metric in remotee_build_info remotee_uptime_seconds remotee_http_requests_total remotee_http_responses_total remotee_go_goroutines; do

@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const defaultConfigPath = "config/app_config.json"
+const defaultConfigPath = "config/remotee.json"
 
 type Config struct {
 	SourcePath    string              `json:"-"`
@@ -235,7 +235,7 @@ type UIConfig struct {
 }
 
 func Load() (Config, error) {
-	path := os.Getenv("APP_CONFIG_FILE")
+	path := os.Getenv("REMOTEE_CONFIG_FILE")
 	if path == "" {
 		path = defaultConfigPath
 	}
@@ -302,36 +302,36 @@ func applyEnvironment(cfg *Config) error {
 		*target = parsed
 	}
 
-	setInt("SERVER_MANAGER_LISTEN_PORT", &cfg.Server.ListenPort)
-	setInt("SERVER_MANAGER_SESSION_LIFETIME_SECONDS", &cfg.Server.SessionLifetimeSeconds)
-	setInt("SERVER_MANAGER_MAX_HEADER_BYTES", &cfg.Server.MaxHeaderBytes)
-	setInt64("SERVER_MANAGER_MAX_REQUEST_BODY_BYTES", &cfg.Server.MaxRequestBodyBytes)
-	setString("SERVER_MANAGER_DATABASE_HOST", &cfg.Database.Host)
-	setInt("SERVER_MANAGER_DATABASE_PORT", &cfg.Database.Port)
-	setString("SERVER_MANAGER_DATABASE_NAME", &cfg.Database.Name)
-	setString("SERVER_MANAGER_DATABASE_USER", &cfg.Database.User)
-	setString("SERVER_MANAGER_DATABASE_PASSWORD", &cfg.Database.Password)
-	setString("SERVER_MANAGER_DATABASE_SSL_MODE", &cfg.Database.SSLMode)
-	setString("SERVER_MANAGER_SECURITY_SECRET", &cfg.Security.SecretKey)
-	setString("SERVER_MANAGER_BOOTSTRAP_ADMIN_USERNAME", &cfg.Bootstrap.AdminUsername)
-	setString("SERVER_MANAGER_BOOTSTRAP_ADMIN_DISPLAY_NAME", &cfg.Bootstrap.AdminDisplayName)
-	setString("SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD", &cfg.Bootstrap.AdminPassword)
-	setBool("SERVER_MANAGER_SECURE_COOKIES", &cfg.Security.SecureCookies)
-	setBool("SERVER_MANAGER_REQUIRE_SECURE_SECRETS", &cfg.Security.RequireSecureSecrets)
-	setString("SERVER_MANAGER_METRICS_TOKEN", &cfg.Observability.MetricsToken)
-	setString("SERVER_MANAGER_OFFICE_PREVIEW_BINARY", &cfg.Files.OfficePreviewBinary)
-	setString("SERVER_MANAGER_OFFICE_PREVIEW_URL", &cfg.Files.OfficePreviewServiceURL)
-	setString("SERVER_MANAGER_OFFICE_PREVIEW_TOKEN", &cfg.Files.OfficePreviewServiceToken)
-	setInt64("SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES", &cfg.Files.OfficePreviewMaxBytes)
-	setInt64("SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES", &cfg.Files.OfficePreviewMaxOutputBytes)
-	setInt("SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS", &cfg.Files.OfficePreviewTimeoutSeconds)
-	setInt("SERVER_MANAGER_OFFICE_PREVIEW_CONCURRENCY", &cfg.Files.OfficePreviewConcurrency)
-	setInt("SERVER_MANAGER_OFFICE_PREVIEW_CACHE_RETENTION_HOURS", &cfg.Files.OfficePreviewCacheRetentionHours)
-	setBool("SERVER_MANAGER_DOCKER_READ_ONLY", &cfg.Docker.ReadOnly)
-	setString("SERVER_MANAGER_DOCKER_HOST", &cfg.Docker.Host)
-	setString("SERVER_MANAGER_DOCKER_STACK_ROOT", &cfg.Docker.StackRoot)
-	setString("SERVER_MANAGER_DOCKER_STACK_SECRET_KEY", &cfg.Docker.StackSecretKey)
-	if value, ok := os.LookupEnv("SERVER_MANAGER_DOCKER_COMPOSE_IMPORT_ROOTS"); ok {
+	setInt("REMOTEE_LISTEN_PORT", &cfg.Server.ListenPort)
+	setInt("REMOTEE_SESSION_LIFETIME_SECONDS", &cfg.Server.SessionLifetimeSeconds)
+	setInt("REMOTEE_MAX_HEADER_BYTES", &cfg.Server.MaxHeaderBytes)
+	setInt64("REMOTEE_MAX_REQUEST_BODY_BYTES", &cfg.Server.MaxRequestBodyBytes)
+	setString("REMOTEE_DATABASE_HOST", &cfg.Database.Host)
+	setInt("REMOTEE_DATABASE_PORT", &cfg.Database.Port)
+	setString("REMOTEE_DATABASE_NAME", &cfg.Database.Name)
+	setString("REMOTEE_DATABASE_USER", &cfg.Database.User)
+	setString("REMOTEE_DATABASE_PASSWORD", &cfg.Database.Password)
+	setString("REMOTEE_DATABASE_SSL_MODE", &cfg.Database.SSLMode)
+	setString("REMOTEE_SECURITY_SECRET", &cfg.Security.SecretKey)
+	setString("REMOTEE_BOOTSTRAP_ADMIN_USERNAME", &cfg.Bootstrap.AdminUsername)
+	setString("REMOTEE_BOOTSTRAP_ADMIN_DISPLAY_NAME", &cfg.Bootstrap.AdminDisplayName)
+	setString("REMOTEE_BOOTSTRAP_ADMIN_PASSWORD", &cfg.Bootstrap.AdminPassword)
+	setBool("REMOTEE_SECURE_COOKIES", &cfg.Security.SecureCookies)
+	setBool("REMOTEE_REQUIRE_SECURE_SECRETS", &cfg.Security.RequireSecureSecrets)
+	setString("REMOTEE_METRICS_TOKEN", &cfg.Observability.MetricsToken)
+	setString("REMOTEE_OFFICE_PREVIEW_BINARY", &cfg.Files.OfficePreviewBinary)
+	setString("REMOTEE_OFFICE_PREVIEW_URL", &cfg.Files.OfficePreviewServiceURL)
+	setString("REMOTEE_OFFICE_PREVIEW_TOKEN", &cfg.Files.OfficePreviewServiceToken)
+	setInt64("REMOTEE_OFFICE_PREVIEW_MAX_BYTES", &cfg.Files.OfficePreviewMaxBytes)
+	setInt64("REMOTEE_OFFICE_PREVIEW_MAX_OUTPUT_BYTES", &cfg.Files.OfficePreviewMaxOutputBytes)
+	setInt("REMOTEE_OFFICE_PREVIEW_TIMEOUT_SECONDS", &cfg.Files.OfficePreviewTimeoutSeconds)
+	setInt("REMOTEE_OFFICE_PREVIEW_CONCURRENCY", &cfg.Files.OfficePreviewConcurrency)
+	setInt("REMOTEE_OFFICE_PREVIEW_CACHE_RETENTION_HOURS", &cfg.Files.OfficePreviewCacheRetentionHours)
+	setBool("REMOTEE_DOCKER_READ_ONLY", &cfg.Docker.ReadOnly)
+	setString("REMOTEE_DOCKER_HOST", &cfg.Docker.Host)
+	setString("REMOTEE_DOCKER_STACK_ROOT", &cfg.Docker.StackRoot)
+	setString("REMOTEE_DOCKER_STACK_SECRET_KEY", &cfg.Docker.StackSecretKey)
+	if value, ok := os.LookupEnv("REMOTEE_DOCKER_COMPOSE_IMPORT_ROOTS"); ok {
 		cfg.Docker.ComposeImportRoots = cfg.Docker.ComposeImportRoots[:0]
 		for _, root := range strings.Split(value, ",") {
 			if root = strings.TrimSpace(root); root != "" {

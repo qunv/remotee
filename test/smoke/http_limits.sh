@@ -3,8 +3,8 @@ set -euo pipefail
 
 host="${SMOKE_HTTP_HOST:-127.0.0.1}"
 port="${SMOKE_HTTP_PORT:-8080}"
-body_limit="${SERVER_MANAGER_MAX_REQUEST_BODY_BYTES:-301989888}"
-header_bytes="${SERVER_MANAGER_MAX_HEADER_BYTES:-65536}"
+body_limit="${REMOTEE_MAX_REQUEST_BODY_BYTES:-301989888}"
+header_bytes="${REMOTEE_MAX_HEADER_BYTES:-65536}"
 
 python3 - <<'PY' "$host" "$port" "$body_limit" "$header_bytes"
 import socket

@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/config"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/access"
+	"github.com/qunv/remotee/internal/platform/config"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 type Auditor interface {
@@ -132,7 +132,7 @@ func mergeSecrets(submitted, existing map[string]string) map[string]string {
 	output := map[string]string{}
 	for name, value := range submitted {
 		switch {
-		case value == keepSecretMarker:
+		case value == keepSecretMarker || value == legacyKeepSecretMarker:
 			if current, ok := existing[name]; ok {
 				output[name] = current
 			}

@@ -24,7 +24,7 @@
     "indexIgnoredNames": [
       ".git",
       ".private-drive",
-      ".server-manager-chat",
+      ".remotee-chat",
       "node_modules",
       "build-vscode"
     ]
@@ -32,11 +32,11 @@
   "docker": {
     "socket": "/var/run/docker.sock",
     "readOnly": false,
-    "stackRoot": "/opt/server-manager/stacks",
+    "stackRoot": "/opt/remotee/stacks",
     "composeImportRoots": [
       "/home/ubuntu/Server",
       "/home/ubuntu/Workspace",
-      "/opt/server-manager/stacks"
+      "/opt/remotee/stacks"
     ]
   },
   "security": {

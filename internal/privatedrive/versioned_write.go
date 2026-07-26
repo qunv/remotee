@@ -13,8 +13,8 @@ import (
 	"strings"
 	"syscall"
 
-	cryptox "github.com/qunv/server-manager/remotee/internal/platform/crypto"
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
+	cryptox "github.com/qunv/remotee/internal/platform/crypto"
+	"github.com/qunv/remotee/internal/platform/filesystem"
 )
 
 const libstdcxxFileClockOffsetNanos int64 = 6437664000000000000

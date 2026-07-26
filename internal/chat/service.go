@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/platform/filesystem"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 const (

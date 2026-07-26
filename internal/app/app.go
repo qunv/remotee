@@ -9,31 +9,31 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/audit"
-	"github.com/qunv/server-manager/remotee/internal/auth"
-	"github.com/qunv/server-manager/remotee/internal/bootstrap"
-	"github.com/qunv/server-manager/remotee/internal/chat"
-	"github.com/qunv/server-manager/remotee/internal/dockerops"
-	"github.com/qunv/server-manager/remotee/internal/files"
-	"github.com/qunv/server-manager/remotee/internal/operations"
-	"github.com/qunv/server-manager/remotee/internal/platform/buildinfo"
-	"github.com/qunv/server-manager/remotee/internal/platform/config"
-	platformdocker "github.com/qunv/server-manager/remotee/internal/platform/docker"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
-	platformmetrics "github.com/qunv/server-manager/remotee/internal/platform/metrics"
-	"github.com/qunv/server-manager/remotee/internal/platform/migrate"
-	"github.com/qunv/server-manager/remotee/internal/platform/observability"
-	"github.com/qunv/server-manager/remotee/internal/platform/postgres"
-	"github.com/qunv/server-manager/remotee/internal/privatedrive"
-	"github.com/qunv/server-manager/remotee/internal/profilemedia"
-	"github.com/qunv/server-manager/remotee/internal/security"
-	"github.com/qunv/server-manager/remotee/internal/settings"
-	"github.com/qunv/server-manager/remotee/internal/sharing"
-	"github.com/qunv/server-manager/remotee/internal/sites"
-	"github.com/qunv/server-manager/remotee/internal/stacks"
-	"github.com/qunv/server-manager/remotee/internal/staticweb"
-	"github.com/qunv/server-manager/remotee/internal/systemmetrics"
-	"github.com/qunv/server-manager/remotee/internal/users"
+	"github.com/qunv/remotee/internal/audit"
+	"github.com/qunv/remotee/internal/auth"
+	"github.com/qunv/remotee/internal/bootstrap"
+	"github.com/qunv/remotee/internal/chat"
+	"github.com/qunv/remotee/internal/dockerops"
+	"github.com/qunv/remotee/internal/files"
+	"github.com/qunv/remotee/internal/operations"
+	"github.com/qunv/remotee/internal/platform/buildinfo"
+	"github.com/qunv/remotee/internal/platform/config"
+	platformdocker "github.com/qunv/remotee/internal/platform/docker"
+	"github.com/qunv/remotee/internal/platform/httpx"
+	platformmetrics "github.com/qunv/remotee/internal/platform/metrics"
+	"github.com/qunv/remotee/internal/platform/migrate"
+	"github.com/qunv/remotee/internal/platform/observability"
+	"github.com/qunv/remotee/internal/platform/postgres"
+	"github.com/qunv/remotee/internal/privatedrive"
+	"github.com/qunv/remotee/internal/profilemedia"
+	"github.com/qunv/remotee/internal/security"
+	"github.com/qunv/remotee/internal/settings"
+	"github.com/qunv/remotee/internal/sharing"
+	"github.com/qunv/remotee/internal/sites"
+	"github.com/qunv/remotee/internal/stacks"
+	"github.com/qunv/remotee/internal/staticweb"
+	"github.com/qunv/remotee/internal/systemmetrics"
+	"github.com/qunv/remotee/internal/users"
 )
 
 func Run(ctx context.Context, logger *slog.Logger) error {
@@ -177,7 +177,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 }
 
 func profileMediaRoot(cfg config.Config) string {
-	if value := os.Getenv("PROFILE_MEDIA_ROOT"); value != "" {
+	if value := os.Getenv("REMOTEE_PROFILE_MEDIA_ROOT"); value != "" {
 		return value
 	}
 	return filepath.Join(filepath.Dir(cfg.SourcePath), "profile-media")

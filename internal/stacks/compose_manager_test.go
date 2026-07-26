@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	composeplatform "github.com/qunv/server-manager/remotee/internal/platform/compose"
+	composeplatform "github.com/qunv/remotee/internal/platform/compose"
 )
 
 func newCoordinationTestManager(processLimit int) *ComposeManager {
@@ -158,13 +158,13 @@ func TestParseComposeObjects(t *testing.T) {
 
 func TestMergeAndMaskSecrets(t *testing.T) {
 	merged := mergeSecrets(map[string]string{
-		"kept": keepSecretMarker, "changed": "new", "removed": keepSecretMarker,
-	}, map[string]string{"kept": "old", "changed": "old"})
-	if !reflect.DeepEqual(merged, map[string]string{"kept": "old", "changed": "new"}) {
+		"kept": keepSecretMarker, "legacy": legacyKeepSecretMarker, "changed": "new", "removed": keepSecretMarker,
+	}, map[string]string{"kept": "old", "legacy": "legacy-old", "changed": "old"})
+	if !reflect.DeepEqual(merged, map[string]string{"kept": "old", "legacy": "legacy-old", "changed": "new"}) {
 		t.Fatalf("merged = %#v", merged)
 	}
 	masked, names := maskedSecrets(merged)
-	if masked["kept"] != keepSecretMarker || !reflect.DeepEqual(names, []string{"changed", "kept"}) {
+	if masked["kept"] != keepSecretMarker || !reflect.DeepEqual(names, []string{"changed", "kept", "legacy"}) {
 		t.Fatalf("masked=%#v names=%#v", masked, names)
 	}
 }

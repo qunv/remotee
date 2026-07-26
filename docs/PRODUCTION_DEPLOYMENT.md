@@ -16,7 +16,7 @@ Manifest `9e818bd` là evidence lịch sử cho topology hai image trước khi 
 Đăng nhập registry trước, sau đó tạo một manifest mới trong thư mục trống:
 
 ```bash
-SERVER_MANAGER_REGISTRY=registry.example.com/team \
+REMOTEE_REGISTRY=registry.example.com/team \
   ./tools/freeze-release.sh \
   go-only-release-9e818bd \
   releases/9e818bd-published
@@ -50,41 +50,41 @@ Production host cần:
 Các biến bắt buộc:
 
 ```bash
-SERVER_MANAGER_DATABASE_HOST=postgres
-SERVER_MANAGER_DATABASE_PORT=5432
-SERVER_MANAGER_DATABASE_NAME=benzen-database
-SERVER_MANAGER_DATABASE_USER=tuandvm
-SERVER_MANAGER_DATABASE_PASSWORD=<strong value>
-SERVER_MANAGER_SECURITY_SECRET=<independent random value>
-SERVER_MANAGER_METRICS_TOKEN=<independent random value>
-SERVER_MANAGER_OFFICE_PREVIEW_TOKEN=<independent random value>
+REMOTEE_DATABASE_HOST=postgres
+REMOTEE_DATABASE_PORT=5432
+REMOTEE_DATABASE_NAME=benzen-database
+REMOTEE_DATABASE_USER=tuandvm
+REMOTEE_DATABASE_PASSWORD=<strong value>
+REMOTEE_SECURITY_SECRET=<independent random value>
+REMOTEE_METRICS_TOKEN=<independent random value>
+REMOTEE_OFFICE_PREVIEW_TOKEN=<independent random value>
 # Required only when the database has no active administrator:
-SERVER_MANAGER_BOOTSTRAP_ADMIN_USERNAME=admin
-SERVER_MANAGER_BOOTSTRAP_ADMIN_DISPLAY_NAME=Administrator
-SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD=<strong one-time bootstrap value>
-SERVER_MANAGER_DATABASE_NETWORK=server_manager_shared
-SERVER_MANAGER_POSTGRES_CONTAINER=server_manager_postgres
-SERVER_MANAGER_WORKSPACE_ROOT=/home/ubuntu/Workspace
-SERVER_MANAGER_SERVER_ROOT=/home/ubuntu/Server
-SERVER_MANAGER_STACK_ROOT=/opt/server-manager/stacks
-SERVER_MANAGER_BACKUP_ROOT=/secure/backups/server-manager
-SERVER_MANAGER_RELEASE_EVIDENCE_ROOT=/secure/release-evidence/server-manager
-SERVER_MANAGER_PRODUCTION_URL=https://server.example.com
-SERVER_MANAGER_PRODUCTION_SMOKE_USERNAME=<smoke account>
-SERVER_MANAGER_PRODUCTION_SMOKE_PASSWORD=<smoke account password>
+REMOTEE_BOOTSTRAP_ADMIN_USERNAME=admin
+REMOTEE_BOOTSTRAP_ADMIN_DISPLAY_NAME=Administrator
+REMOTEE_BOOTSTRAP_ADMIN_PASSWORD=<strong one-time bootstrap value>
+REMOTEE_DATABASE_NETWORK=remotee_shared
+REMOTEE_POSTGRES_CONTAINER=remotee_postgres
+REMOTEE_WORKSPACE_ROOT=/home/ubuntu/Workspace
+REMOTEE_SERVER_ROOT=/home/ubuntu/Server
+REMOTEE_STACK_ROOT=/opt/remotee/stacks
+REMOTEE_BACKUP_ROOT=/secure/backups/remotee
+REMOTEE_RELEASE_EVIDENCE_ROOT=/secure/release-evidence/remotee
+REMOTEE_PRODUCTION_URL=https://server.example.com
+REMOTEE_PRODUCTION_SMOKE_USERNAME=<smoke account>
+REMOTEE_PRODUCTION_SMOKE_PASSWORD=<smoke account password>
 ```
 
-Không lưu smoke password hoặc production secrets trong Git. Sau khi ứng dụng đã tạo administrator đầu tiên thành công, xoá `SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD` khỏi runtime environment; các lần khởi động sau không cần biến này khi database đã có admin hoạt động.
+Không lưu smoke password hoặc production secrets trong Git. Sau khi ứng dụng đã tạo administrator đầu tiên thành công, xoá `REMOTEE_BOOTSTRAP_ADMIN_PASSWORD` khỏi runtime environment; các lần khởi động sau không cần biến này khi database đã có admin hoạt động.
 
 ## 3. Preflight
 
 Đặt image references từ manifest đã publish:
 
 ```bash
-export SERVER_MANAGER_APP_IMAGE='registry.example.com/team/server-manager-remotee@sha256:...'
-export SERVER_MANAGER_DOCKER_PROXY_IMAGE='registry.example.com/team/server-manager-docker-proxy@sha256:...'
-export SERVER_MANAGER_OFFICE_PREVIEW_IMAGE='registry.example.com/team/server-manager-office-preview@sha256:...'
-export SERVER_MANAGER_LEGACY_IMAGE='registry.example.com/team/server-manager-legacy@sha256:...'
+export REMOTEE_APP_IMAGE='registry.example.com/team/remotee@sha256:...'
+export REMOTEE_DOCKER_PROXY_IMAGE='registry.example.com/team/remotee-docker-proxy@sha256:...'
+export REMOTEE_OFFICE_PREVIEW_IMAGE='registry.example.com/team/remotee-office-preview@sha256:...'
+export REMOTEE_LEGACY_IMAGE='registry.example.com/team/remotee-legacy@sha256:...'
 export RELEASE_MANIFEST=releases/9e818bd-published/release.json
 make production-preflight
 ```
@@ -98,12 +98,12 @@ Preflight từ chối deployment khi:
 - PostgreSQL/network/mount/state/backup root chưa sẵn sàng;
 - release Compose không render được.
 
-`SERVER_MANAGER_ALLOW_HTTP_PRODUCTION=true` và `SERVER_MANAGER_ALLOW_LOCAL_RELEASE_IMAGES=true` chỉ dành cho isolated rehearsal.
+`REMOTEE_ALLOW_HTTP_PRODUCTION=true` và `REMOTEE_ALLOW_LOCAL_RELEASE_IMAGES=true` chỉ dành cho isolated rehearsal.
 
 ## 4. Deploy có backup và migration
 
 ```bash
-SERVER_MANAGER_DEPLOY_CONFIRM=DEPLOY make production-deploy
+REMOTEE_DEPLOY_CONFIRM=DEPLOY make production-deploy
 ```
 
 Luồng deploy cố định:
@@ -131,9 +131,9 @@ make production-verify
 Mở cửa sổ quan sát tối thiểu 24–72 giờ tùy change policy:
 
 ```bash
-SERVER_MANAGER_OBSERVE_SECONDS=86400 \
-SERVER_MANAGER_OBSERVE_INTERVAL_SECONDS=30 \
-OBSERVATION_DIR=/secure/release-evidence/server-manager/observation-$(date -u +%Y%m%dT%H%M%SZ) \
+REMOTEE_OBSERVE_SECONDS=86400 \
+REMOTEE_OBSERVE_INTERVAL_SECONDS=30 \
+OBSERVATION_DIR=/secure/release-evidence/remotee/observation-$(date -u +%Y%m%dT%H%M%SZ) \
 make production-observe
 ```
 
@@ -145,14 +145,14 @@ Ngoài gate tự động, theo dõi reverse proxy/TLS, PostgreSQL saturation, Sa
 
 Không xóa C++ source hoặc rollback image trong observation window. Trước change window:
 
-- xác minh `SERVER_MANAGER_LEGACY_IMAGE` pull được bằng digest;
+- xác minh `REMOTEE_LEGACY_IMAGE` pull được bằng digest;
 - giữ backup path và release evidence path ngoài application filesystem;
 - review [CUTOVER.md](CUTOVER.md) và [RELEASE_VALIDATION.md](RELEASE_VALIDATION.md);
 - dự kiến người dùng phải đăng nhập lại sau rollback vì Go session không dùng chung Drogon in-memory session.
 
 ## Rehearsal đã thực hiện
 
-`make deployment-rehearsal` đã chạy end-to-end trên namespace cô lập với PostgreSQL mới, port 18080 và production-name workflow:
+`RELEASE_MANIFEST=releases/<remotee-release>/release.json make deployment-rehearsal` chạy end-to-end trên namespace cô lập với PostgreSQL mới, port 18080 và production-name workflow. Tool chỉ nhận manifest Remotee `formatVersion: 2`; snapshot lịch sử theo contract cũ bị từ chối:
 
 - preflight;
 - pre-deployment backup;

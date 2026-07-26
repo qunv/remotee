@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/buildinfo"
-	"github.com/qunv/server-manager/remotee/internal/platform/dockerproxy"
+	"github.com/qunv/remotee/internal/platform/buildinfo"
+	"github.com/qunv/remotee/internal/platform/dockerproxy"
 )
 
 func main() {

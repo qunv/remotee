@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
-	platformmetrics "github.com/qunv/server-manager/remotee/internal/platform/metrics"
+	"github.com/qunv/remotee/internal/platform/httpx"
+	platformmetrics "github.com/qunv/remotee/internal/platform/metrics"
 )
 
 const (

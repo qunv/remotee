@@ -16,11 +16,11 @@ trap cleanup EXIT
 
 required=(
   Dockerfile Makefile go.mod go.sum
-  config/app_config.json
+  config/remotee.json
   db/migrations/001_initial_schema.sql
   docker-compose.yml docker-compose.local.yml docker-compose.release.yml
   ui/index.html
-  tools/backup-server-manager.sh tools/deploy-production.sh
+  tools/backup-remotee.sh tools/deploy-production.sh
 )
 for path in "${required[@]}"; do
   [[ -e "$project_root/$path" ]] || {
@@ -29,9 +29,14 @@ for path in "${required[@]}"; do
   }
 done
 
-if find "$project_root" -type l -print -quit | grep -q .; then
+find_source_symlinks() {
+  find "$project_root" \
+    \( -path "$project_root/.git" -o -path "$project_root/local-data" \) -prune -o \
+    -type l -print
+}
+if find_source_symlinks | grep -q .; then
   echo "standalone project must not rely on symlinks" >&2
-  find "$project_root" -type l -print >&2
+  find_source_symlinks >&2
   exit 1
 fi
 
@@ -44,7 +49,7 @@ forbidden = (
     "remotee/test/smoke/",
     "COPY remotee/",
     "Dockerfile.remotee",
-    "../config/app_config.json",
+    "../config/remotee.json",
     "src/web/routes/file_routes.cpp",
 )
 violations = []
@@ -76,7 +81,7 @@ mkdir -p "$copy_root"
 ) | tar -xf - -C "$copy_root"
 
 cd "$copy_root"
-python3 -m json.tool config/app_config.json >/dev/null
+python3 -m json.tool config/remotee.json >/dev/null
 before="$(sha256sum internal/files/text_contract_generated.go | awk '{print $1}')"
 go generate ./internal/files
 after="$(sha256sum internal/files/text_contract_generated.go | awk '{print $1}')"
@@ -96,11 +101,11 @@ import sys
 sys.stdout.write(secrets.token_hex(24))
 PY
 )"
-database_name="SERVER_MANAGER_DATABASE_"'PASSWORD'
-security_name="SERVER_MANAGER_SECURITY_"'SECRET'
-metrics_name="SERVER_MANAGER_METRICS_"'TOKEN'
-bootstrap_name="SERVER_MANAGER_BOOTSTRAP_ADMIN_"'PASSWORD'
-office_name="SERVER_MANAGER_OFFICE_PREVIEW_"'TOKEN'
+database_name="REMOTEE_DATABASE_"'PASSWORD'
+security_name="REMOTEE_SECURITY_"'SECRET'
+metrics_name="REMOTEE_METRICS_"'TOKEN'
+bootstrap_name="REMOTEE_BOOTSTRAP_ADMIN_"'PASSWORD'
+office_name="REMOTEE_OFFICE_PREVIEW_"'TOKEN'
 printf -v "$office_name" '%s' "${generated_value}${generated_value}"
 export "$office_name"
 env "$database_name=${generated_value:0:24}" \
@@ -118,9 +123,9 @@ env "$database_name=${generated_value:0:24}" \
   "$security_name=$generated_value" \
   "$metrics_name=${generated_value}${generated_value}" \
   "$office_name=${generated_value}${generated_value}" \
-  SERVER_MANAGER_APP_IMAGE=remotee-standalone-app:test \
-  SERVER_MANAGER_DOCKER_PROXY_IMAGE=remotee-standalone-proxy:test \
-  SERVER_MANAGER_OFFICE_PREVIEW_IMAGE=remotee-standalone-office:test \
+  REMOTEE_APP_IMAGE=remotee-standalone-app:test \
+  REMOTEE_DOCKER_PROXY_IMAGE=remotee-standalone-proxy:test \
+  REMOTEE_OFFICE_PREVIEW_IMAGE=remotee-standalone-office:test \
   docker compose -f docker-compose.release.yml config >/dev/null
 
 if [[ "${STANDALONE_DOCKER_BUILD:-false}" == true ]]; then
@@ -146,38 +151,38 @@ if [[ "${STANDALONE_RUNTIME:-false}" == true ]]; then
 
   runtime_cleanup() {
     COMPOSE_PROJECT_NAME="$project" \
-    SERVER_MANAGER_LOCAL_APP_CONTAINER="$app_container" \
-    SERVER_MANAGER_LOCAL_DOCKER_PROXY_CONTAINER="$proxy_container" \
-    SERVER_MANAGER_LOCAL_OFFICE_PREVIEW_CONTAINER="$office_container" \
-    SERVER_MANAGER_LOCAL_POSTGRES_CONTAINER="$postgres_container" \
-    SERVER_MANAGER_LOCAL_NETWORK="$local_network" \
-    SERVER_MANAGER_LOCAL_DOCKER_NETWORK="$docker_network" \
-    SERVER_MANAGER_LOCAL_OFFICE_NETWORK="$office_network" \
-    SERVER_MANAGER_DATABASE_PASSWORD="${generated_value:0:24}" \
-    SERVER_MANAGER_SECURITY_SECRET="$generated_value" \
-    SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD="${generated_value:0:24}" \
-    SERVER_MANAGER_METRICS_TOKEN="${generated_value}${generated_value}" \
+    REMOTEE_LOCAL_APP_CONTAINER="$app_container" \
+    REMOTEE_LOCAL_DOCKER_PROXY_CONTAINER="$proxy_container" \
+    REMOTEE_LOCAL_OFFICE_PREVIEW_CONTAINER="$office_container" \
+    REMOTEE_LOCAL_POSTGRES_CONTAINER="$postgres_container" \
+    REMOTEE_LOCAL_NETWORK="$local_network" \
+    REMOTEE_LOCAL_DOCKER_NETWORK="$docker_network" \
+    REMOTEE_LOCAL_OFFICE_NETWORK="$office_network" \
+    REMOTEE_DATABASE_PASSWORD="${generated_value:0:24}" \
+    REMOTEE_SECURITY_SECRET="$generated_value" \
+    REMOTEE_BOOTSTRAP_ADMIN_PASSWORD="${generated_value:0:24}" \
+    REMOTEE_METRICS_TOKEN="${generated_value}${generated_value}" \
       docker compose -f docker-compose.local.yml down -v --remove-orphans >/dev/null 2>&1 || true
     docker image rm -f "$app_image" "$proxy_image" "$office_image" >/dev/null 2>&1 || true
   }
   trap 'runtime_cleanup; cleanup' EXIT
 
   mkdir -p local-data/workspace local-data/server local-data/stacks
-  COMPOSE_PROJECT_NAME="$project" APP_PORT="$port" \
-  SERVER_MANAGER_LOCAL_APP_CONTAINER="$app_container" \
-  SERVER_MANAGER_LOCAL_DOCKER_PROXY_CONTAINER="$proxy_container" \
-  SERVER_MANAGER_LOCAL_OFFICE_PREVIEW_CONTAINER="$office_container" \
-  SERVER_MANAGER_LOCAL_POSTGRES_CONTAINER="$postgres_container" \
-  SERVER_MANAGER_LOCAL_NETWORK="$local_network" \
-  SERVER_MANAGER_LOCAL_DOCKER_NETWORK="$docker_network" \
-  SERVER_MANAGER_LOCAL_OFFICE_NETWORK="$office_network" \
-  SERVER_MANAGER_LOCAL_APP_IMAGE="$app_image" \
-  SERVER_MANAGER_LOCAL_DOCKER_PROXY_IMAGE="$proxy_image" \
-  SERVER_MANAGER_LOCAL_OFFICE_PREVIEW_IMAGE="$office_image" \
-  SERVER_MANAGER_DATABASE_PASSWORD="${generated_value:0:24}" \
-  SERVER_MANAGER_SECURITY_SECRET="$generated_value" \
-  SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD="${generated_value:0:24}" \
-  SERVER_MANAGER_METRICS_TOKEN="${generated_value}${generated_value}" \
+  COMPOSE_PROJECT_NAME="$project" REMOTEE_HTTP_PORT="$port" \
+  REMOTEE_LOCAL_APP_CONTAINER="$app_container" \
+  REMOTEE_LOCAL_DOCKER_PROXY_CONTAINER="$proxy_container" \
+  REMOTEE_LOCAL_OFFICE_PREVIEW_CONTAINER="$office_container" \
+  REMOTEE_LOCAL_POSTGRES_CONTAINER="$postgres_container" \
+  REMOTEE_LOCAL_NETWORK="$local_network" \
+  REMOTEE_LOCAL_DOCKER_NETWORK="$docker_network" \
+  REMOTEE_LOCAL_OFFICE_NETWORK="$office_network" \
+  REMOTEE_LOCAL_APP_IMAGE="$app_image" \
+  REMOTEE_LOCAL_DOCKER_PROXY_IMAGE="$proxy_image" \
+  REMOTEE_LOCAL_OFFICE_PREVIEW_IMAGE="$office_image" \
+  REMOTEE_DATABASE_PASSWORD="${generated_value:0:24}" \
+  REMOTEE_SECURITY_SECRET="$generated_value" \
+  REMOTEE_BOOTSTRAP_ADMIN_PASSWORD="${generated_value:0:24}" \
+  REMOTEE_METRICS_TOKEN="${generated_value}${generated_value}" \
     docker compose -f docker-compose.local.yml up -d --build --remove-orphans
 
   APP_BASE_URL="http://127.0.0.1:$port" APP_CONTAINER="$app_container" \

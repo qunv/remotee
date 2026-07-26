@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/access"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 type shareInfo struct {

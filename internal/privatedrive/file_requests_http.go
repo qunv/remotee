@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/access"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 var fileRequestPage = template.Must(template.New("file-request").Parse(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>{{.Title}}</title><style>:root{--accent:{{.Accent}};color-scheme:light dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#f4f7fb;color:#172033;font:14px system-ui,sans-serif}.card{width:min(620px,100%);padding:30px;border:1px solid #dce5f1;border-radius:22px;background:#fff;box-shadow:0 24px 70px #1d31551f}.brand{display:flex;align-items:center;gap:10px;font-weight:850}.brand img{width:36px;height:36px;object-fit:contain}h1{margin:28px 0 10px;font-size:30px}.summary{color:#6f7d92;line-height:1.7}.meta{margin:18px 0;padding:14px;border-radius:12px;background:#f7f9fd;color:#64748b}label{display:grid;gap:7px;margin-top:14px;font-weight:750}input{min-height:45px;padding:10px 12px;border:1px solid #cbd7e6;border-radius:9px}button{min-height:46px;margin-top:18px;padding:0 18px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:850}@media(prefers-color-scheme:dark){body{background:#0b1220;color:#edf3ff}.card{background:#121d30;border-color:#2b3b54}.summary,.meta{color:#9cabc1}.meta{background:#101a2c}input{background:#0e192a;color:#edf3ff;border-color:#3a4c68}}</style></head><body><main class="card"><div class="brand"><img src="{{.LogoURL}}" alt=""><span>{{.Company}}</span></div><h1>{{.Title}}</h1><p class="summary">{{.Description}}</p><div class="meta">{{.Rules}}</div><form method="post" enctype="multipart/form-data" action="/request/{{.Token}}/upload">{{if .PasswordProtected}}<label>Mật khẩu<input type="password" name="password" maxlength="128" required></label>{{end}}{{if .RequireSender}}<label>Họ tên<input name="senderName" maxlength="120" required></label><label>Email<input type="email" name="senderEmail" maxlength="254" required></label>{{end}}<label>Chọn file<input type="file" name="files" multiple required></label><button type="submit">Gửi file</button></form></main></body></html>`))
@@ -105,7 +105,7 @@ func (s *Service) publicFileRequest(w http.ResponseWriter, r *http.Request) erro
 	}
 	company := item.CompanyName
 	if company == "" {
-		company = "Server Manager Private Drive"
+		company = "Remotee Private Drive"
 	}
 	logo := item.LogoURL
 	if logo == "" {

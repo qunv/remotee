@@ -12,6 +12,6 @@ Thư mục này là nguồn tập trung cho icon và hình ảnh tĩnh của gia
 
 ## Asset hiện có
 
-- `favicon.svg`: logo Server Manager.
+- `favicon.svg`: logo Remotee.
 - `ui-icons.svg`: sprite icon giao diện dùng chung.
 - `error-404.svg`: minh hoạ cho trang hoặc phản hồi không tìm thấy tài nguyên.

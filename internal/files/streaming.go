@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 func (s *Service) media(w http.ResponseWriter, r *http.Request) error {

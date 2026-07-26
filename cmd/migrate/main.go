@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/config"
-	"github.com/qunv/server-manager/remotee/internal/platform/migrate"
-	"github.com/qunv/server-manager/remotee/internal/platform/postgres"
+	"github.com/qunv/remotee/internal/platform/config"
+	"github.com/qunv/remotee/internal/platform/migrate"
+	"github.com/qunv/remotee/internal/platform/postgres"
 )
 
 func main() {

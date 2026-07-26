@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app_container="${APP_CONTAINER:-server_manager_local_app}"
-proxy_container="${DOCKER_PROXY_CONTAINER:-server_manager_local_docker_proxy}"
-office_container="${OFFICE_PREVIEW_CONTAINER:-server_manager_local_office_preview}"
+app_container="${APP_CONTAINER:-remotee_local_app}"
+proxy_container="${DOCKER_PROXY_CONTAINER:-remotee_local_docker_proxy}"
+office_container="${OFFICE_PREVIEW_CONTAINER:-remotee_local_office_preview}"
 
 if docker inspect "$app_container" --format '{{range .Mounts}}{{println .Destination}}{{end}}' | grep -qx '/var/run/docker.sock'; then
   echo 'app container still mounts Docker socket' >&2
@@ -15,7 +15,7 @@ test -z "$(docker inspect "$office_container" --format '{{range .Mounts}}{{print
 office_networks="$(docker inspect "$office_container" --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}')"
 test "$(wc -w <<<"$office_networks")" -eq 1
 ! grep -Eq 'docker.api|docker-api|database|local$' <<<"$office_networks"
-! docker inspect "$office_container" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -Eq 'SERVER_MANAGER_DATABASE|SERVER_MANAGER_SECURITY_SECRET|SERVER_MANAGER_METRICS_TOKEN'
+! docker inspect "$office_container" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -Eq 'REMOTEE_DATABASE|REMOTEE_SECURITY_SECRET|REMOTEE_METRICS_TOKEN'
 docker exec "$app_container" curl --fail --silent --show-error http://office-preview:8081/healthz >/dev/null
 
 proxy_health="$(docker exec "$app_container" curl --fail --silent --show-error http://docker-proxy:2375/healthz)"

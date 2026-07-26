@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/access"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
-	"github.com/qunv/server-manager/remotee/internal/privatedrive"
+	"github.com/qunv/remotee/internal/access"
+	"github.com/qunv/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/privatedrive"
 )
 
-const unlockCookieName = "SM_SHARE_UNLOCK"
+const unlockCookieName = "REMOTEE_SHARE_UNLOCK"
 
 type Authenticator interface {
 	OptionalPrincipal(*http.Request) (access.Principal, bool, error)

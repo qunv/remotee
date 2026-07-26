@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
+	"github.com/qunv/remotee/internal/platform/filesystem"
 )
 
 func TestRemovableVolumeIDMatchesLegacy(t *testing.T) {
@@ -95,7 +95,7 @@ func TestResolveManagedPathMatchesSafetyPolicy(t *testing.T) {
 	if err != nil || root.Absolute != volume.RootPath || root.Relative != "" {
 		t.Fatalf("root resolution = %+v, %v", root, err)
 	}
-	for _, path := range []string{"", "/etc/passwd", "../secret", ".server-manager-chat/file", ".private-drive/file", `docs\report.txt`} {
+	for _, path := range []string{"", "/etc/passwd", "../secret", ".remotee-chat/file", ".private-drive/file", `docs\report.txt`} {
 		allowRoot := path != ""
 		if _, err := resolveManagedPath(volume, path, allowRoot); err == nil {
 			t.Fatalf("resolveManagedPath(%q) unexpectedly succeeded", path)

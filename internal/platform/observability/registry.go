@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/buildinfo"
+	"github.com/qunv/remotee/internal/platform/buildinfo"
 )
 
 type Registry struct {

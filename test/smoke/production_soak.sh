@@ -3,9 +3,9 @@ set -euo pipefail
 
 base_url="${APP_BASE_URL:-http://127.0.0.1:8080}"
 compose_file="${COMPOSE_FILE:-docker-compose.local.yml}"
-app_container="${APP_CONTAINER:-server_manager_local_app}"
-proxy_container="${DOCKER_PROXY_CONTAINER:-server_manager_local_docker_proxy}"
-office_container="${OFFICE_PREVIEW_CONTAINER:-server_manager_local_office_preview}"
+app_container="${APP_CONTAINER:-remotee_local_app}"
+proxy_container="${DOCKER_PROXY_CONTAINER:-remotee_local_docker_proxy}"
+office_container="${OFFICE_PREVIEW_CONTAINER:-remotee_local_office_preview}"
 duration="${SOAK_SECONDS:-90}"
 workers="${SOAK_WORKERS:-8}"
 tmp="$(mktemp -d)"
@@ -55,7 +55,7 @@ def worker(worker_id: int) -> None:
         try:
             request = urllib.request.Request(
                 base_url + path,
-                headers={"User-Agent": "server-manager-production-soak/1"},
+                headers={"User-Agent": "remotee-production-soak/1"},
             )
             try:
                 response = opener.open(request, timeout=5)

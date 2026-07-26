@@ -1,4 +1,4 @@
-module github.com/qunv/server-manager/remotee
+module github.com/qunv/remotee
 
 go 1.26
 

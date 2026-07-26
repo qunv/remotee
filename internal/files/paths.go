@@ -11,13 +11,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/qunv/server-manager/remotee/internal/platform/filesystem"
-	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
+	"github.com/qunv/remotee/internal/platform/filesystem"
+	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
 const (
 	maxManagedPathLength = 1024
-	reservedChatStorage  = ".server-manager-chat"
+	reservedChatStorage  = ".remotee-chat"
 	reservedDriveStorage = ".private-drive"
 )
 

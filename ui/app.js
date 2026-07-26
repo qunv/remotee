@@ -67,14 +67,14 @@ const screenDefinitions = {
   settings: { kicker: 'PREFERENCES', title: 'Cài đặt', template: '/assets/screens/settings.html', path: '/settings' }
 };
 const screenTemplates = new Map();
-const themeStorageKey = 'server-manager-theme';
-const rememberLoginStorageKey = 'server-manager-remember-login';
-const rememberedUsernameStorageKey = 'server-manager-remembered-username';
-const transferStateStorageKey = 'server-manager-transfer-state';
-const fileViewStorageKey = 'server-manager-file-view';
-const clientDriveDatabaseName = 'server-manager-client-drives';
+const themeStorageKey = 'remotee-theme';
+const rememberLoginStorageKey = 'remotee-remember-login';
+const rememberedUsernameStorageKey = 'remotee-remembered-username';
+const transferStateStorageKey = 'remotee-transfer-state';
+const fileViewStorageKey = 'remotee-file-view';
+const clientDriveDatabaseName = 'remotee-client-drives';
 const clientDriveStoreName = 'handles';
-const notificationStorageKeyPrefix = 'server-manager-notifications';
+const notificationStorageKeyPrefix = 'remotee-notifications';
 const preferenceMaxAgeSeconds = 365 * 24 * 60 * 60;
 const transferStateMaxAgeMs = 30 * 60 * 1000;
 const notificationPreviewSize = 4;
@@ -84,8 +84,8 @@ const systemMetricHistoryWindowMs = 3 * 60 * 60 * 1000;
 const systemMetricChartMinWindowMs = 60 * 1000;
 const systemMetricSampleBucketMs = 5 * 1000;
 const metricChartPlot = Object.freeze({ left: 45, top: 14, width: 660, height: 184 });
-const uiSettingsStorageKey = 'server-manager-ui-settings';
-const uiSettingsOwnerStorageKey = 'server-manager-ui-settings-owner';
+const uiSettingsStorageKey = 'remotee-ui-settings';
+const uiSettingsOwnerStorageKey = 'remotee-ui-settings-owner';
 const accentPalettes = {
   blue: { primary: '#3d6df2', dark: '#2f59cf', soft: '#eaf0ff', softDark: '#1b315b' },
   indigo: { primary: '#5965d8', dark: '#4651bd', soft: '#eef0ff', softDark: '#292e58' },
@@ -95,16 +95,16 @@ const accentPalettes = {
   rose: { primary: '#cf526c', dark: '#b33e57', soft: '#ffedf1', softDark: '#482631' }
 };
 const defaultUiSettings = Object.freeze({
-  language: window.ServerManagerI18n?.getLanguage?.() || 'vi',
+  language: window.RemoteeI18n?.getLanguage?.() || 'vi',
   themeMode: 'system', accent: 'blue', density: 'comfortable', fontSize: 'standard', reduceMotion: false,
   showContacts: true, dashboardRefreshSeconds: 5,
   healthRefreshSeconds: 10, warningThreshold: 75, criticalThreshold: 90
 });
 
 function normalizeUiSettings(value = {}) {
-  const defaults = { ...defaultUiSettings, language: window.ServerManagerI18n?.getLanguage?.() || defaultUiSettings.language };
+  const defaults = { ...defaultUiSettings, language: window.RemoteeI18n?.getLanguage?.() || defaultUiSettings.language };
   const normalized = { ...defaults, ...(value && typeof value === 'object' ? value : {}) };
-  if (!['vi', 'en'].includes(normalized.language)) normalized.language = window.ServerManagerI18n?.getLanguage?.() || 'vi';
+  if (!['vi', 'en'].includes(normalized.language)) normalized.language = window.RemoteeI18n?.getLanguage?.() || 'vi';
   if (!['light', 'dark', 'system'].includes(normalized.themeMode)) normalized.themeMode = 'system';
   if (!accentPalettes[normalized.accent]) normalized.accent = 'blue';
   if (!['comfortable', 'compact'].includes(normalized.density)) normalized.density = 'comfortable';
@@ -265,7 +265,7 @@ function applyUiSettings(restartPolling = false) {
   document.documentElement.dataset.reduceMotion = String(uiSettings.reduceMotion);
   document.documentElement.dataset.contacts = uiSettings.showContacts ? 'shown' : 'hidden';
   applyTheme(preferredTheme(), false);
-  window.ServerManagerI18n?.setLanguage(uiSettings.language, { dispatch: false });
+  window.RemoteeI18n?.setLanguage(uiSettings.language, { dispatch: false });
   if (!uiSettings.showContacts) closeFriendsSidebar();
   if (restartPolling && state.user) {
     startHealthNotificationPolling();
@@ -346,7 +346,7 @@ async function api(path, options = {}) {
     response = await fetch(path, request);
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
-    throw new Error('Không thể kết nối tới Server Manager.');
+    throw new Error('Không thể kết nối tới Remotee.');
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -645,7 +645,7 @@ function monitorSystemNotifications(data) {
 
   updateNotificationCondition('metrics-connection', 'normal', () => ({
     title: 'Dữ liệu giám sát đã phục hồi',
-    message: 'Server Manager đã nhận lại dữ liệu tài nguyên hệ thống.',
+    message: 'Remotee đã nhận lại dữ liệu tài nguyên hệ thống.',
     severity: 'resolved',
     createdAt: observedAt
   }));
@@ -2094,8 +2094,8 @@ async function loadSystemMetrics() {
   }
 }
 
-const stackKeepSecretMarker = '__SERVER_MANAGER_KEEP_SECRET__';
-const dockerViewStorageKey = 'server-manager-docker-view';
+const stackKeepSecretMarker = '__REMOTEE_KEEP_SECRET__';
+const dockerViewStorageKey = 'remotee-docker-view';
 
 function setDockerView(view, persist = true) {
   const next = ['stacks', 'containers', 'images'].includes(view) ? view : 'stacks';
@@ -2193,7 +2193,7 @@ async function loadStacks() {
 async function importDiscoveredStack(key, button = null) {
   const stack = state.discoveredStacks.find((item) => item.key === key);
   const name = stack?.name || key;
-  if (!await confirmAction({ title: 'Nhập ứng dụng Compose', message: `Đưa “${name}” vào danh sách ứng dụng được quản lý?`, detail: 'Server Manager sẽ đọc cấu hình Compose hiện tại và không restart ứng dụng trong lúc nhập.', confirmText: 'Nhập ứng dụng', tone: 'info' })) return;
+  if (!await confirmAction({ title: 'Nhập ứng dụng Compose', message: `Đưa “${name}” vào danh sách ứng dụng được quản lý?`, detail: 'Remotee sẽ đọc cấu hình Compose hiện tại và không restart ứng dụng trong lúc nhập.', confirmText: 'Nhập ứng dụng', tone: 'info' })) return;
   const originalLabel = button?.textContent || '';
   if (button) {
     button.disabled = true;
@@ -2204,7 +2204,7 @@ async function importDiscoveredStack(key, button = null) {
       method: 'POST',
       body: JSON.stringify({ key })
     });
-    toast(data.message || 'Đã nhập ứng dụng vào Server Manager.', 'success');
+    toast(data.message || 'Đã nhập ứng dụng vào Remotee.', 'success');
     await Promise.all([loadStacks(), loadContainers(), loadImages()]);
     if (data.id) await openStackDetail(Number(data.id));
   } catch (error) {
@@ -3886,11 +3886,11 @@ function startFileVolumePolling() {
 
 async function connectClientDrive() {
   if (!window.isSecureContext || typeof window.showDirectoryPicker !== 'function') {
-    toast('Ổ đĩa client cần mở Server Manager qua HTTPS bằng Chrome hoặc Edge.');
+    toast('Ổ đĩa client cần mở Remotee qua HTTPS bằng Chrome hoặc Edge.');
     return;
   }
   try {
-    const handle = await window.showDirectoryPicker({ id: 'server-manager-client-drive', mode: 'readwrite' });
+    const handle = await window.showDirectoryPicker({ id: 'remotee-client-drive', mode: 'readwrite' });
     clientDriveRootHandle = handle;
     clientDriveLabel = handle.name || 'Ổ máy này';
     clientDriveHandles.clear();
@@ -4592,7 +4592,7 @@ function uploadFile(formData, onProgress, session) {
       error.status = request.status;
       rejectRequest(error);
     });
-    request.addEventListener('error', () => rejectRequest(new Error('Không thể kết nối tới Server Manager.')));
+    request.addEventListener('error', () => rejectRequest(new Error('Không thể kết nối tới Remotee.')));
     request.addEventListener('abort', () => {
       const error = session.cancelled
         ? uploadSessionError('UPLOAD_CANCELLED', 'Quá trình tải tệp đã bị huỷ.')
@@ -4882,12 +4882,12 @@ function dataTransferTypes(dataTransfer) {
 
 function isExternalFileTransfer(dataTransfer) {
   const types = dataTransferTypes(dataTransfer);
-  if (types.includes('application/x-server-manager-file')) return false;
+  if (types.includes('application/x-remotee-file')) return false;
   return types.includes('Files') || [...(dataTransfer?.items || [])].some((item) => item.kind === 'file');
 }
 
 function isInternalServerFileTransfer(dataTransfer) {
-  return Boolean(activeServerFileDrag) || dataTransferTypes(dataTransfer).includes('application/x-server-manager-file');
+  return Boolean(activeServerFileDrag) || dataTransferTypes(dataTransfer).includes('application/x-remotee-file');
 }
 
 function fileTransferMode(dataTransfer) {
@@ -4908,7 +4908,7 @@ function beginServerFileDrag(event) {
   const mime = file.directory ? 'application/zip' : 'application/octet-stream';
   activeServerFileDrag = { path: file.path, name: file.name, directory: Boolean(file.directory) };
   event.dataTransfer.effectAllowed = state.filePermissions?.canModify ? 'copyMove' : 'copy';
-  try { event.dataTransfer.setData('application/x-server-manager-file', JSON.stringify(activeServerFileDrag)); } catch (_) { /* Optional internal marker. */ }
+  try { event.dataTransfer.setData('application/x-remotee-file', JSON.stringify(activeServerFileDrag)); } catch (_) { /* Optional internal marker. */ }
   try { event.dataTransfer.setData('DownloadURL', `${mime}:${downloadName}:${downloadUrl}`); } catch (_) { /* Chromium drag-out extension. */ }
   try { event.dataTransfer.setData('text/uri-list', downloadUrl); } catch (_) { /* Cross-browser fallback. */ }
   try { event.dataTransfer.setData('text/plain', downloadUrl); } catch (_) { /* Cross-browser fallback. */ }
@@ -5257,7 +5257,7 @@ async function handleInternalFileDrop(event) {
   const target = detectedTarget.element ? detectedTarget : activeFileDropTarget || detectedTarget;
   let source = activeServerFileDrag;
   if (!source) {
-    try { source = JSON.parse(event.dataTransfer?.getData('application/x-server-manager-file') || 'null'); } catch (_) { source = null; }
+    try { source = JSON.parse(event.dataTransfer?.getData('application/x-remotee-file') || 'null'); } catch (_) { source = null; }
   }
   const status = internalFileMoveStatus(source, target.path);
   hideFileDropOverlay();
@@ -6000,7 +6000,7 @@ async function saveUser(event) {
 
 async function deleteUser(id) {
   const user = state.users.find((item) => item.id === id);
-  if (!user || !await confirmAction({ title: 'Xoá tài khoản người dùng', message: `Bạn có chắc muốn xoá tài khoản “${user.username}”?`, detail: 'Người dùng sẽ mất quyền truy cập vào Server Manager.', confirmText: 'Xoá tài khoản', tone: 'danger' })) return;
+  if (!user || !await confirmAction({ title: 'Xoá tài khoản người dùng', message: `Bạn có chắc muốn xoá tài khoản “${user.username}”?`, detail: 'Người dùng sẽ mất quyền truy cập vào Remotee.', confirmText: 'Xoá tài khoản', tone: 'danger' })) return;
   try { await api(`/api/users/${id}`, { method: 'DELETE' }); toast('Đã xoá người dùng.', 'success'); await loadAccessControl(); } catch (error) { toast(error.message); }
 }
 
@@ -6224,7 +6224,7 @@ document.addEventListener('click', async (event) => {
   if (stackProjectOpen) {
     const managed = state.stacks.find((stack) => stack.key === stackProjectOpen.dataset.stackProjectOpen);
     if (managed) openStackDetail(Number(managed.id));
-    else { setDockerView('stacks'); toast('Project này được phát hiện nhưng chưa được nhập vào Server Manager.'); }
+    else { setDockerView('stacks'); toast('Project này được phát hiện nhưng chưa được nhập vào Remotee.'); }
   }
   const stackImport = event.target.closest('[data-stack-import-project]');
   if (stackImport) importDiscoveredStack(stackImport.dataset.stackImportProject, stackImport);
@@ -6656,7 +6656,7 @@ document.addEventListener('visibilitychange', () => {
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
   if (uiSettings.themeMode === 'system') applyTheme(preferredTheme(), false);
 });
-window.ServerManagerCommandBridge = {
+window.RemoteeCommandBridge = {
   api,
   toast,
   isAuthenticated: () => Boolean(state.user),
@@ -6676,7 +6676,7 @@ window.ServerManagerCommandBridge = {
   containerAction: async (id, action, name = '') => {
     const data = await api(`/api/docker/containers/${encodeURIComponent(id)}/${encodeURIComponent(action)}`, { method: 'POST' });
     toast(data.message || `Đã ${action} container ${name || id.slice(0, 12)}.`, 'success');
-    window.ServerManagerCommandPalette?.clearCache?.();
+    window.RemoteeCommandPalette?.clearCache?.();
     if (isMounted('containers')) await loadContainers();
     return true;
   },

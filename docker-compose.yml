@@ -6,13 +6,13 @@ x-build-args: &remotee-build-args
 
 services:
   docker-proxy:
-    image: server-manager-docker-proxy:managed
+    image: remotee-docker-proxy:managed
     build:
       context: .
       dockerfile: Dockerfile
       target: docker-proxy
       args: *remotee-build-args
-    container_name: ${SERVER_MANAGER_DOCKER_PROXY_CONTAINER:-server_manager_docker_proxy}
+    container_name: ${REMOTEE_DOCKER_PROXY_CONTAINER:-remotee_docker_proxy}
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -22,8 +22,8 @@ services:
     environment:
       DOCKER_PROXY_SOCKET: /var/run/docker.sock
       DOCKER_PROXY_LISTEN: :2375
-      DOCKER_PROXY_READ_ONLY: ${DOCKER_READ_ONLY:-false}
-      DOCKER_PROXY_ALLOWED_BIND_ROOTS: /opt/server-manager/stacks
+      DOCKER_PROXY_READ_ONLY: ${REMOTEE_DOCKER_READ_ONLY:-false}
+      DOCKER_PROXY_ALLOWED_BIND_ROOTS: /opt/remotee/stacks
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     tmpfs:
@@ -38,13 +38,13 @@ services:
       - docker-api
 
   office-preview:
-    image: server-manager-office-preview:managed
+    image: remotee-office-preview:managed
     build:
       context: .
       dockerfile: Dockerfile
       target: office-preview
       args: *remotee-build-args
-    container_name: ${SERVER_MANAGER_OFFICE_PREVIEW_CONTAINER:-server_manager_office_preview}
+    container_name: ${REMOTEE_OFFICE_PREVIEW_CONTAINER:-remotee_office_preview}
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -55,11 +55,11 @@ services:
     mem_limit: 768m
     cpus: 1.5
     environment:
-      OFFICE_PREVIEW_TOKEN: ${SERVER_MANAGER_OFFICE_PREVIEW_TOKEN:?set SERVER_MANAGER_OFFICE_PREVIEW_TOKEN}
-      OFFICE_PREVIEW_MAX_INPUT_BYTES: ${SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES:-67108864}
-      OFFICE_PREVIEW_MAX_OUTPUT_BYTES: ${SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES:-134217728}
-      OFFICE_PREVIEW_TIMEOUT_SECONDS: ${SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS:-120}
-      OFFICE_PREVIEW_CONCURRENCY: ${SERVER_MANAGER_OFFICE_PREVIEW_CONCURRENCY:-1}
+      OFFICE_PREVIEW_TOKEN: ${REMOTEE_OFFICE_PREVIEW_TOKEN:?set REMOTEE_OFFICE_PREVIEW_TOKEN}
+      OFFICE_PREVIEW_MAX_INPUT_BYTES: ${REMOTEE_OFFICE_PREVIEW_MAX_BYTES:-67108864}
+      OFFICE_PREVIEW_MAX_OUTPUT_BYTES: ${REMOTEE_OFFICE_PREVIEW_MAX_OUTPUT_BYTES:-134217728}
+      OFFICE_PREVIEW_TIMEOUT_SECONDS: ${REMOTEE_OFFICE_PREVIEW_TIMEOUT_SECONDS:-120}
+      OFFICE_PREVIEW_CONCURRENCY: ${REMOTEE_OFFICE_PREVIEW_CONCURRENCY:-1}
     tmpfs:
       - /tmp:size=536870912,mode=1777
     healthcheck:
@@ -72,13 +72,13 @@ services:
       - office-preview
 
   app:
-    image: server-manager-remotee:managed
+    image: remotee:managed
     build:
       context: .
       dockerfile: Dockerfile
       target: app
       args: *remotee-build-args
-    container_name: ${SERVER_MANAGER_APP_CONTAINER:-server_manager_app}
+    container_name: ${REMOTEE_APP_CONTAINER:-remotee_app}
     restart: unless-stopped
     depends_on:
       docker-proxy:
@@ -86,44 +86,44 @@ services:
       office-preview:
         condition: service_healthy
     environment:
-      APP_CONFIG_FILE: /app/config/app_config.json
-      SERVER_MANAGER_DATABASE_HOST: ${SERVER_MANAGER_DATABASE_HOST:-postgres}
-      SERVER_MANAGER_DATABASE_PORT: ${SERVER_MANAGER_DATABASE_PORT:-5432}
-      SERVER_MANAGER_DATABASE_NAME: ${SERVER_MANAGER_DATABASE_NAME:-benzen-database}
-      SERVER_MANAGER_DATABASE_USER: ${SERVER_MANAGER_DATABASE_USER:-tuandvm}
-      SERVER_MANAGER_SESSION_LIFETIME_SECONDS: ${SESSION_LIFETIME_SECONDS:-2592000}
-      SERVER_MANAGER_MAX_HEADER_BYTES: ${SERVER_MANAGER_MAX_HEADER_BYTES:-65536}
-      SERVER_MANAGER_MAX_REQUEST_BODY_BYTES: ${SERVER_MANAGER_MAX_REQUEST_BODY_BYTES:-301989888}
-      SERVER_MANAGER_DOCKER_HOST: tcp://docker-proxy:2375
-      SERVER_MANAGER_DOCKER_READ_ONLY: ${DOCKER_READ_ONLY:-false}
-      SERVER_MANAGER_DOCKER_STACK_ROOT: /opt/server-manager/stacks
-      SERVER_MANAGER_DOCKER_COMPOSE_IMPORT_ROOTS: /home/ubuntu/Server,/home/ubuntu/Workspace,/opt/server-manager/stacks
-      SERVER_MANAGER_DATABASE_PASSWORD: ${SERVER_MANAGER_DATABASE_PASSWORD:?set SERVER_MANAGER_DATABASE_PASSWORD}
-      SERVER_MANAGER_SECURITY_SECRET: ${SERVER_MANAGER_SECURITY_SECRET:?set SERVER_MANAGER_SECURITY_SECRET}
-      SERVER_MANAGER_BOOTSTRAP_ADMIN_USERNAME: ${SERVER_MANAGER_BOOTSTRAP_ADMIN_USERNAME:-admin}
-      SERVER_MANAGER_BOOTSTRAP_ADMIN_DISPLAY_NAME: ${SERVER_MANAGER_BOOTSTRAP_ADMIN_DISPLAY_NAME:-Administrator}
-      SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD: ${SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD:-}
-      SERVER_MANAGER_METRICS_TOKEN: ${SERVER_MANAGER_METRICS_TOKEN:?set SERVER_MANAGER_METRICS_TOKEN}
-      SERVER_MANAGER_SECURE_COOKIES: "true"
-      SERVER_MANAGER_REQUIRE_SECURE_SECRETS: "true"
-      SERVER_MANAGER_OFFICE_PREVIEW_URL: http://office-preview:8081
-      SERVER_MANAGER_OFFICE_PREVIEW_TOKEN: ${SERVER_MANAGER_OFFICE_PREVIEW_TOKEN:?set SERVER_MANAGER_OFFICE_PREVIEW_TOKEN}
-      SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES: ${SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES:-67108864}
-      SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES: ${SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES:-134217728}
-      SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS: ${SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS:-120}
-      SERVER_MANAGER_OFFICE_PREVIEW_CONCURRENCY: ${SERVER_MANAGER_OFFICE_PREVIEW_CONCURRENCY:-1}
-      SERVER_MANAGER_OFFICE_PREVIEW_CACHE_RETENTION_HOURS: ${SERVER_MANAGER_OFFICE_PREVIEW_CACHE_RETENTION_HOURS:-168}
+      REMOTEE_CONFIG_FILE: /app/config/remotee.json
+      REMOTEE_DATABASE_HOST: ${REMOTEE_DATABASE_HOST:-postgres}
+      REMOTEE_DATABASE_PORT: ${REMOTEE_DATABASE_PORT:-5432}
+      REMOTEE_DATABASE_NAME: ${REMOTEE_DATABASE_NAME:-benzen-database}
+      REMOTEE_DATABASE_USER: ${REMOTEE_DATABASE_USER:-tuandvm}
+      REMOTEE_SESSION_LIFETIME_SECONDS: ${REMOTEE_SESSION_LIFETIME_SECONDS:-2592000}
+      REMOTEE_MAX_HEADER_BYTES: ${REMOTEE_MAX_HEADER_BYTES:-65536}
+      REMOTEE_MAX_REQUEST_BODY_BYTES: ${REMOTEE_MAX_REQUEST_BODY_BYTES:-301989888}
+      REMOTEE_DOCKER_HOST: tcp://docker-proxy:2375
+      REMOTEE_DOCKER_READ_ONLY: ${REMOTEE_DOCKER_READ_ONLY:-false}
+      REMOTEE_DOCKER_STACK_ROOT: /opt/remotee/stacks
+      REMOTEE_DOCKER_COMPOSE_IMPORT_ROOTS: /home/ubuntu/Server,/home/ubuntu/Workspace,/opt/remotee/stacks
+      REMOTEE_DATABASE_PASSWORD: ${REMOTEE_DATABASE_PASSWORD:?set REMOTEE_DATABASE_PASSWORD}
+      REMOTEE_SECURITY_SECRET: ${REMOTEE_SECURITY_SECRET:?set REMOTEE_SECURITY_SECRET}
+      REMOTEE_BOOTSTRAP_ADMIN_USERNAME: ${REMOTEE_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      REMOTEE_BOOTSTRAP_ADMIN_DISPLAY_NAME: ${REMOTEE_BOOTSTRAP_ADMIN_DISPLAY_NAME:-Administrator}
+      REMOTEE_BOOTSTRAP_ADMIN_PASSWORD: ${REMOTEE_BOOTSTRAP_ADMIN_PASSWORD:-}
+      REMOTEE_METRICS_TOKEN: ${REMOTEE_METRICS_TOKEN:?set REMOTEE_METRICS_TOKEN}
+      REMOTEE_SECURE_COOKIES: "true"
+      REMOTEE_REQUIRE_SECURE_SECRETS: "true"
+      REMOTEE_OFFICE_PREVIEW_URL: http://office-preview:8081
+      REMOTEE_OFFICE_PREVIEW_TOKEN: ${REMOTEE_OFFICE_PREVIEW_TOKEN:?set REMOTEE_OFFICE_PREVIEW_TOKEN}
+      REMOTEE_OFFICE_PREVIEW_MAX_BYTES: ${REMOTEE_OFFICE_PREVIEW_MAX_BYTES:-67108864}
+      REMOTEE_OFFICE_PREVIEW_MAX_OUTPUT_BYTES: ${REMOTEE_OFFICE_PREVIEW_MAX_OUTPUT_BYTES:-134217728}
+      REMOTEE_OFFICE_PREVIEW_TIMEOUT_SECONDS: ${REMOTEE_OFFICE_PREVIEW_TIMEOUT_SECONDS:-120}
+      REMOTEE_OFFICE_PREVIEW_CONCURRENCY: ${REMOTEE_OFFICE_PREVIEW_CONCURRENCY:-1}
+      REMOTEE_OFFICE_PREVIEW_CACHE_RETENTION_HOURS: ${REMOTEE_OFFICE_PREVIEW_CACHE_RETENTION_HOURS:-168}
       REMOTEE_UI_ROOT: /app/ui
-      PROFILE_MEDIA_ROOT: /app/profile-media
-      SYSTEM_PROC_ROOT: /host/proc
-      SYSTEM_SYS_ROOT: /host/sys
+      REMOTEE_PROFILE_MEDIA_ROOT: /app/profile-media
+      REMOTEE_SYSTEM_PROC_ROOT: /host/proc
+      REMOTEE_SYSTEM_SYS_ROOT: /host/sys
     ports:
       - "80:80"
     volumes:
       - ./config:/app/config:ro
-      - ${SERVER_MANAGER_WORKSPACE_ROOT:-/home/ubuntu/Workspace}:/home/ubuntu/Workspace
-      - ${SERVER_MANAGER_SERVER_ROOT:-/home/ubuntu/Server}:/home/ubuntu/Server:ro
-      - ${SERVER_MANAGER_STACK_ROOT:-/opt/server-manager/stacks}:/opt/server-manager/stacks
+      - ${REMOTEE_WORKSPACE_ROOT:-/home/ubuntu/Workspace}:/home/ubuntu/Workspace
+      - ${REMOTEE_SERVER_ROOT:-/home/ubuntu/Server}:/home/ubuntu/Server:ro
+      - ${REMOTEE_STACK_ROOT:-/opt/remotee/stacks}:/opt/remotee/stacks
       - /media:/host/media:rslave
       - /run/media:/host/run-media:rslave
       - /mnt:/host/mnt:rslave
@@ -147,7 +147,7 @@ volumes:
 networks:
   database:
     external: true
-    name: ${SERVER_MANAGER_DATABASE_NETWORK:-server_manager_shared}
+    name: ${REMOTEE_DATABASE_NETWORK:-remotee_shared}
   docker-api:
     internal: true
   office-preview:
