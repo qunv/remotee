@@ -28,3 +28,71 @@ func TestStackCreatorNameIsEscapedBeforeInnerHTML(t *testing.T) {
 		t.Fatal("stack creator display name must be escaped before interpolation into innerHTML")
 	}
 }
+
+func TestChatAndFriendsUseOneTimeLoadingInsteadOfPolling(t *testing.T) {
+	_, testFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate staticweb test file")
+	}
+	uiRoot := filepath.Join(filepath.Dir(testFile), "..", "..", "ui")
+	read := func(name string) string {
+		t.Helper()
+		path := filepath.Join(uiRoot, name)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		return string(data)
+	}
+
+	chatSource := read("chat.js")
+	appSource := read("app.js")
+	for _, forbidden := range []string{
+		"chatPollingTimer",
+		"pollChatUpdates",
+		"friendsPollingTimer",
+		"friendsReloadRequested",
+	} {
+		if strings.Contains(chatSource, forbidden) || strings.Contains(appSource, forbidden) {
+			t.Fatalf("UI still contains background polling state %q", forbidden)
+		}
+	}
+	for _, required := range []string{
+		"let chatConversationsRequest = null;",
+		"let chatConversationsLoaded = false;",
+		"if (chatConversationsLoaded && !force)",
+		"let friendsRequest = null;",
+		"let friendsLoaded = false;",
+		"if (friendsLoaded && !force)",
+	} {
+		if !strings.Contains(chatSource, required) && !strings.Contains(appSource, required) {
+			t.Fatalf("UI is missing one-time loading guard %q", required)
+		}
+	}
+	if strings.Contains(appSource, "if (!state.user) return;\n  loadFriends(true);\n});") {
+		t.Fatal("returning to a visible tab must not reload friends automatically")
+	}
+	chatIntervalStart := strings.Index(chatSource, "chatMessagePollingTimer = window.setInterval")
+	if chatIntervalStart < 0 {
+		t.Fatal("chat message polling interval is missing")
+	}
+	chatIntervalEnd := strings.Index(chatSource[chatIntervalStart:], "}, 3000);")
+	if chatIntervalEnd < 0 {
+		t.Fatal("cannot locate chat message polling interval boundary")
+	}
+	chatInterval := chatSource[chatIntervalStart : chatIntervalStart+chatIntervalEnd]
+	if strings.Contains(chatInterval, "loadChatConversations") {
+		t.Fatal("chat message polling must not reload the conversations endpoint")
+	}
+	initialFriendsStart := strings.Index(appSource, "function loadInitialFriends()")
+	if initialFriendsStart < 0 {
+		t.Fatal("one-time friends loader is missing")
+	}
+	initialFriendsEnd := strings.Index(appSource[initialFriendsStart:], "async function updateActivityVisibility")
+	if initialFriendsEnd < 0 {
+		t.Fatal("cannot locate one-time friends loader boundary")
+	}
+	if strings.Contains(appSource[initialFriendsStart:initialFriendsStart+initialFriendsEnd], "setInterval") {
+		t.Fatal("friends loader must not create a polling interval")
+	}
+}

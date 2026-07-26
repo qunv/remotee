@@ -4,9 +4,8 @@ let healthNotificationTimer = null;
 let systemMetricsRequestInFlight = false;
 let systemMetricHistoryRequestInFlight = false;
 let metricChartViewport = { startAt: 0, endAt: 0, followLive: true };
-let friendsPollingTimer = null;
-let friendsRequestInFlight = false;
-let friendsReloadRequested = false;
+let friendsRequest = null;
+let friendsLoaded = false;
 let friendsQuickOpen = false;
 let presenceUpdateInFlight = false;
 let presenceRevision = 0;
@@ -805,37 +804,42 @@ function renderFriends() {
   renderFriendsQuickPanel();
 }
 
-async function loadFriends(quiet = false) {
+async function loadFriends(quiet = false, force = false) {
   if (!state.user) return;
-  if (friendsRequestInFlight) {
-    friendsReloadRequested = true;
+  if (friendsLoaded && !force) {
+    renderFriends();
     return;
   }
+  if (friendsRequest) return friendsRequest;
+
   const userId = Number(state.user.id);
   const presenceRevisionAtStart = presenceRevision;
-  friendsRequestInFlight = true;
+  const request = (async () => {
+    try {
+      const data = await api('/api/chat/friends');
+      if (!state.user || Number(state.user.id) !== userId) return;
+      state.friends = data.friends || [];
+      state.incomingFriendRequests = data.incomingRequests || [];
+      state.friendAcceptances = (data.acceptedNotifications || []).filter((notification) => {
+        const acceptedAt = new Date(notification.acceptedAt || '').getTime();
+        return Number.isFinite(acceptedAt) && acceptedAt >= Date.now() - friendAcceptanceLifetimeMs;
+      });
+      if (presenceRevision === presenceRevisionAtStart) state.activityVisible = data.activityVisible !== false;
+      friendsLoaded = true;
+      renderFriends();
+      if (window.matchMedia('(min-width: 1181px)').matches && state.friendAcceptances.some((notification) => !notification.read)) {
+        markFriendAcceptancesRead();
+      }
+    } catch (error) {
+      if (!quiet && state.user) toast(error.message);
+    }
+  })();
+
+  friendsRequest = request;
   try {
-    const data = await api('/api/chat/friends');
-    if (!state.user || Number(state.user.id) !== userId) return;
-    state.friends = data.friends || [];
-    state.incomingFriendRequests = data.incomingRequests || [];
-    state.friendAcceptances = (data.acceptedNotifications || []).filter((notification) => {
-      const acceptedAt = new Date(notification.acceptedAt || '').getTime();
-      return Number.isFinite(acceptedAt) && acceptedAt >= Date.now() - friendAcceptanceLifetimeMs;
-    });
-    if (presenceRevision === presenceRevisionAtStart) state.activityVisible = data.activityVisible !== false;
-    renderFriends();
-    if (window.matchMedia('(min-width: 1181px)').matches && state.friendAcceptances.some((notification) => !notification.read)) {
-      markFriendAcceptancesRead();
-    }
-  } catch (error) {
-    if (!quiet && state.user) toast(error.message);
+    return await request;
   } finally {
-    friendsRequestInFlight = false;
-    if (friendsReloadRequested && state.user) {
-      friendsReloadRequested = false;
-      loadFriends(true);
-    }
+    if (friendsRequest === request) friendsRequest = null;
   }
 }
 
@@ -874,7 +878,7 @@ async function dismissFriendAcceptance(notificationId, button = null) {
 }
 
 async function refreshFriendshipViews() {
-  await loadFriends(true);
+  await loadFriends(true, true);
   if (isMounted('profile')) await loadProfile();
   if (isMounted('members')) await loadMembers();
 }
@@ -920,20 +924,13 @@ async function deleteFriendRequest(requestId, button = null, confirmDelete = fal
   finally { friendActionsInFlight.delete(requestId); renderFriends(); }
 }
 
-function stopFriendsPolling() {
-  if (friendsPollingTimer) window.clearInterval(friendsPollingTimer);
-  friendsPollingTimer = null;
-  friendsRequestInFlight = false;
-  friendsReloadRequested = false;
+function resetFriendsLoading() {
+  friendsRequest = null;
+  friendsLoaded = false;
 }
 
-function startFriendsPolling() {
-  stopFriendsPolling();
-  loadFriends(true);
-  friendsPollingTimer = window.setInterval(() => {
-    if (!state.user || document.hidden) return;
-    loadFriends(true);
-  }, 5000);
+function loadInitialFriends() {
+  void loadFriends(true);
 }
 
 async function updateActivityVisibility(activityVisible) {
@@ -1074,7 +1071,7 @@ function showLogin() {
   stopDashboardMetricsPolling();
   stopFileVolumePolling();
   stopChatPolling();
-  stopFriendsPolling();
+  resetFriendsLoading();
   presenceRevision += 1;
   stopHealthNotificationPolling();
   closeNotificationPanel();
@@ -1171,7 +1168,7 @@ async function showApp(user) {
   await navigate(screen, navigationOptions);
   startHealthNotificationPolling();
   startChatPolling();
-  startFriendsPolling();
+  loadInitialFriends();
   if (settingsLoadError) toast(`Không thể đồng bộ cài đặt từ database: ${settingsLoadError.message}`);
 }
 
@@ -6649,9 +6646,7 @@ window.addEventListener('popstate', () => {
   navigate('dashboard', { history: 'replace' });
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { void persistVideoProgress({ force: true }); return; }
-  if (!state.user) return;
-  loadFriends(true);
+  if (document.hidden) void persistVideoProgress({ force: true });
 });
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
   if (uiSettings.themeMode === 'system') applyTheme(preferredTheme(), false);

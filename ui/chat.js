@@ -1,7 +1,6 @@
-let chatPollingTimer = null;
-let chatPollingRequestInFlight = false;
-let chatPollingInitialized = false;
-let chatPollingCycle = 0;
+let chatConversationsRequest = null;
+let chatConversationsLoaded = false;
+let chatMessagePollingTimer = null;
 let chatQuickOpen = false;
 let chatPipConversationId = null;
 let chatPipMessages = [];
@@ -18,11 +17,10 @@ let chatMobileConversationOpen = false;
 
 function stopChatPolling() {
   stopChatTyping();
-  if (chatPollingTimer) window.clearInterval(chatPollingTimer);
-  chatPollingTimer = null;
-  chatPollingRequestInFlight = false;
-  chatPollingInitialized = false;
-  chatPollingCycle = 0;
+  if (chatMessagePollingTimer) window.clearInterval(chatMessagePollingTimer);
+  chatMessagePollingTimer = null;
+  chatConversationsRequest = null;
+  chatConversationsLoaded = false;
   chatQuickOpen = false;
   chatPipConversationId = null;
   chatPipMessages = [];
@@ -40,25 +38,15 @@ function stopChatPolling() {
 }
 
 function startChatPolling() {
-  stopChatPolling();
-  pollChatUpdates();
-  chatPollingTimer = window.setInterval(async () => {
-    await pollChatUpdates();
-  }, 1500);
-}
-
-async function pollChatUpdates() {
-  if (!state.user || document.hidden || chatPollingRequestInFlight) return;
-  chatPollingRequestInFlight = true;
-  try {
-    await loadChatConversations(true);
-    chatPollingCycle += 1;
-    if (chatPollingCycle % 2 === 0) {
-      if (isMounted('chat') && state.chatConversationId) await loadChatMessages(true);
-      if (chatPipConversationId) await loadPipMessages(true);
-    }
-  } catch (_) { /* The next poll retries transient failures. */ }
-  finally { chatPollingRequestInFlight = false; }
+  void loadChatConversations(true).catch(() => {});
+  if (chatMessagePollingTimer) window.clearInterval(chatMessagePollingTimer);
+  chatMessagePollingTimer = window.setInterval(async () => {
+    if (!state.user || document.hidden) return;
+    const requests = [];
+    if (isMounted('chat') && state.chatConversationId) requests.push(loadChatMessages(true));
+    if (chatPipConversationId) requests.push(loadPipMessages(true));
+    if (requests.length) await Promise.allSettled(requests);
+  }, 3000);
 }
 
 function chatClock(value) {
@@ -352,7 +340,7 @@ async function loadPipMessages(quiet = false) {
 
 async function openChatPip(conversationId) {
   closeChatQuickPanel();
-  if (!state.chatConversations.some((item) => Number(item.id) === Number(conversationId))) await loadChatConversations(true);
+  if (!state.chatConversations.some((item) => Number(item.id) === Number(conversationId))) await loadChatConversations(true, true);
   const conversation = state.chatConversations.find((item) => Number(item.id) === Number(conversationId));
   if (!conversation) { toast('Không tìm thấy cuộc trò chuyện.'); return; }
   if (chatPipConversationId && Number(chatPipConversationId) !== Number(conversationId)) minimizeChatPip();
@@ -394,9 +382,9 @@ async function sendPipMessage(event) {
       chatPipPendingFiles = [];
       chatPipPendingSamba = [];
       renderChatPendingFiles('pip');
-      await Promise.all([loadPipMessages(), loadChatConversations(true)]);
+      await Promise.all([loadPipMessages(), loadChatConversations(true, true)]);
     } else {
-      await loadChatConversations(true);
+      await loadChatConversations(true, true);
     }
   } catch (error) { toast(error.message); }
   finally {
@@ -409,7 +397,7 @@ async function startDirectChat(userId) {
   if (!userId || Number(userId) === Number(state.user?.id)) return;
   try {
     const data = await api('/api/chat/conversations', { method: 'POST', body: JSON.stringify({ memberIds: [Number(userId)], name: '' }) });
-    await Promise.all([loadChatConversations(true), loadFriends(true)]);
+    await loadChatConversations(true, true);
     await openChatPip(data.id);
   } catch (error) { toast(error.message); }
 }
@@ -463,32 +451,54 @@ function renderChatPendingFiles(target = 'main') {
   panel.innerHTML = entries.map((entry) => `<span class="chat-pending-file"><i>${entry.type === 'samba' ? '▤' : '▱'}</i><span><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(formatBytes(entry.size))} · ${entry.source}</small></span><button type="button" data-chat-remove-file="${entry.type}:${entry.index}" data-chat-pending-target="${target}" aria-label="Bỏ tệp ${escapeHtml(entry.name)}">×</button></span>`).join('');
 }
 
-async function loadChatConversations(quiet = false) {
-  const data = await api('/api/chat/conversations');
+async function loadChatConversations(quiet = false, force = false) {
   if (!state.user) return;
-  const previous = new Map(state.chatConversations.map((item) => [Number(item.id), item]));
-  const conversations = data.conversations || [];
-  if (chatPollingInitialized) {
-    conversations.forEach((conversation) => {
-      const oldMessageId = Number(previous.get(Number(conversation.id))?.lastMessageId) || 0;
-      const hasNewIncoming = Number(conversation.lastMessageId) > oldMessageId &&
-        Number(conversation.lastSenderId) !== Number(state.user.id) && Number(conversation.unreadCount) > 0;
-      const alreadyOpen = Number(chatPipConversationId) === Number(conversation.id) ||
-        (isMounted('chat') && Number(state.chatConversationId) === Number(conversation.id));
-      if (hasNewIncoming && !alreadyOpen) addIncomingChatNotification(conversation);
-    });
+  if (chatConversationsLoaded && !force) {
+    updateChatBadge(state.chatConversations.reduce((total, item) => total + (Number(item.unreadCount) || 0), 0));
+    renderChatQuickList();
+    renderChatBubbles();
+    renderChatConversations();
+    renderChatTypingIndicators();
+    if (isMounted('chat') && !quiet && !state.chatConversations.length) renderChatMessages();
+    return;
   }
-  chatPollingInitialized = true;
-  state.chatConversations = conversations;
-  chatMinimizedConversationIds = chatMinimizedConversationIds.filter((id) => conversations.some((item) => Number(item.id) === Number(id)));
-  if (state.chatConversationId && !currentChatConversation()) state.chatConversationId = null;
-  if (isMounted('chat') && !state.chatConversationId && state.chatConversations.length) state.chatConversationId = state.chatConversations[0].id;
-  updateChatBadge(data.unreadCount || 0);
-  renderChatQuickList();
-  renderChatBubbles();
-  renderChatConversations();
-  renderChatTypingIndicators();
-  if (isMounted('chat') && !quiet && !state.chatConversations.length) renderChatMessages();
+  if (chatConversationsRequest) return chatConversationsRequest;
+
+  const userId = Number(state.user.id);
+  const request = (async () => {
+    const data = await api('/api/chat/conversations');
+    if (!state.user || Number(state.user.id) !== userId) return;
+    const previous = new Map(state.chatConversations.map((item) => [Number(item.id), item]));
+    const conversations = data.conversations || [];
+    if (chatConversationsLoaded) {
+      conversations.forEach((conversation) => {
+        const oldMessageId = Number(previous.get(Number(conversation.id))?.lastMessageId) || 0;
+        const hasNewIncoming = Number(conversation.lastMessageId) > oldMessageId &&
+          Number(conversation.lastSenderId) !== Number(state.user.id) && Number(conversation.unreadCount) > 0;
+        const alreadyOpen = Number(chatPipConversationId) === Number(conversation.id) ||
+          (isMounted('chat') && Number(state.chatConversationId) === Number(conversation.id));
+        if (hasNewIncoming && !alreadyOpen) addIncomingChatNotification(conversation);
+      });
+    }
+    chatConversationsLoaded = true;
+    state.chatConversations = conversations;
+    chatMinimizedConversationIds = chatMinimizedConversationIds.filter((id) => conversations.some((item) => Number(item.id) === Number(id)));
+    if (state.chatConversationId && !currentChatConversation()) state.chatConversationId = null;
+    if (isMounted('chat') && !state.chatConversationId && state.chatConversations.length) state.chatConversationId = state.chatConversations[0].id;
+    updateChatBadge(data.unreadCount || 0);
+    renderChatQuickList();
+    renderChatBubbles();
+    renderChatConversations();
+    renderChatTypingIndicators();
+    if (isMounted('chat') && !quiet && !state.chatConversations.length) renderChatMessages();
+  })();
+
+  chatConversationsRequest = request;
+  try {
+    return await request;
+  } finally {
+    if (chatConversationsRequest === request) chatConversationsRequest = null;
+  }
 }
 
 async function loadChatMessages(quiet = false) {
@@ -567,7 +577,7 @@ async function createChat(event) {
   try {
     const data = await api('/api/chat/conversations', { method: 'POST', body: JSON.stringify({ memberIds: state.chatSelectedUserIds, name: $('#chat-group-name').value.trim() }) });
     closeNewChatModal();
-    await loadChatConversations();
+    await loadChatConversations(false, true);
     const changed = Number(data.id) !== Number(state.chatConversationId);
     state.chatConversationId = Number(data.id);
     state.chatMessageSignature = '';
@@ -696,7 +706,7 @@ async function sendChatMessage(event) {
     state.chatPendingFiles = [];
     state.chatPendingSamba = [];
     renderChatPendingFiles();
-    await Promise.all([loadChatMessages(), loadChatConversations(true)]);
+    await Promise.all([loadChatMessages(), loadChatConversations(true, true)]);
   } catch (error) { toast(error.message); }
   finally { button.disabled = false; button.innerHTML = 'Gửi <span aria-hidden="true">➤</span>'; }
 }
@@ -712,13 +722,13 @@ async function editChatMessage(id) {
 
 async function deleteChatMessage(id) {
   if (!await confirmAction({ title: 'Xoá tin nhắn khỏi phía bạn', message: 'Tin nhắn sẽ bị ẩn khỏi cuộc trò chuyện của bạn.', detail: 'Các thành viên khác vẫn có thể xem tin nhắn này.', confirmText: 'Xoá phía tôi', tone: 'warning' })) return;
-  try { await api(`/api/chat/messages/${id}`, { method: 'DELETE' }); await Promise.all([loadChatMessages(), loadChatConversations(true)]); }
+  try { await api(`/api/chat/messages/${id}`, { method: 'DELETE' }); await Promise.all([loadChatMessages(), loadChatConversations(true, true)]); }
   catch (error) { toast(error.message); }
 }
 
 async function revokeChatMessage(id) {
   if (!await confirmAction({ title: 'Thu hồi tin nhắn', message: 'Thu hồi tin nhắn này với tất cả thành viên?', detail: 'Nội dung sẽ không còn hiển thị trong cuộc trò chuyện.', confirmText: 'Thu hồi tin nhắn', tone: 'danger' })) return;
-  try { await api(`/api/chat/messages/${id}/revoke`, { method: 'POST' }); await Promise.all([loadChatMessages(), loadChatConversations(true)]); }
+  try { await api(`/api/chat/messages/${id}/revoke`, { method: 'POST' }); await Promise.all([loadChatMessages(), loadChatConversations(true, true)]); }
   catch (error) { toast(error.message); }
 }
 
