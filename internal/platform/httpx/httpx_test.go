@@ -39,7 +39,8 @@ func TestSecurityHeaders(t *testing.T) {
 	}))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
-	if response.Header().Get("X-Frame-Options") != "DENY" || response.Header().Get("X-Content-Type-Options") != "nosniff" {
+	if response.Header().Get("X-Frame-Options") != "DENY" || response.Header().Get("X-Content-Type-Options") != "nosniff" ||
+		response.Header().Get("Content-Security-Policy") != DefaultContentSecurityPolicy || response.Header().Get("Permissions-Policy") == "" {
 		t.Fatalf("security headers = %v", response.Header())
 	}
 }

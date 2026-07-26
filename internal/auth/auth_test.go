@@ -1,13 +1,16 @@
 package auth
 
 import (
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/qunv/server-manager/remotee/internal/platform/config"
 	cryptox "github.com/qunv/server-manager/remotee/internal/platform/crypto"
+	"github.com/qunv/server-manager/remotee/internal/platform/httpx"
 )
 
 func TestSessionCookieSecurityFlags(t *testing.T) {
@@ -38,6 +41,54 @@ func TestAuthenticationActivityQueriesThrottleWrites(t *testing.T) {
 		if !strings.Contains(query, "WITH candidate AS MATERIALIZED") || !strings.Contains(query, "touched AS") {
 			t.Fatalf("%s query lost single-round-trip activity update:\n%s", name, query)
 		}
+	}
+}
+
+func TestUnsafeRequestOriginPolicy(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		origin     string
+		referer    string
+		fetchSite  string
+		trustProxy bool
+		forwarded  string
+		wantError  bool
+	}{
+		{name: "same origin", origin: "http://manager.example", wantError: false},
+		{name: "cross origin", origin: "https://attacker.example", wantError: true},
+		{name: "null origin", origin: "null", wantError: true},
+		{name: "same origin referer", referer: "http://manager.example/settings", wantError: false},
+		{name: "cross origin referer", referer: "https://attacker.example/form", wantError: true},
+		{name: "fetch metadata cross site", fetchSite: "cross-site", wantError: true},
+		{name: "trusted proxy origin", origin: "https://manager.example", trustProxy: true, forwarded: "https", wantError: false},
+		{name: "non browser client", wantError: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "http://manager.example/api/settings", strings.NewReader("{}"))
+			request.Host = "manager.example"
+			request.Header.Set("Origin", test.origin)
+			request.Header.Set("Referer", test.referer)
+			request.Header.Set("Sec-Fetch-Site", test.fetchSite)
+			if test.forwarded != "" {
+				request.Header.Set("X-Forwarded-Proto", test.forwarded)
+				request.Header.Set("X-Forwarded-Host", "manager.example")
+			}
+			err := validateUnsafeRequestOrigin(request, test.trustProxy)
+			var appError *httpx.Error
+			if test.wantError {
+				if !errors.As(err, &appError) || appError.Status != http.StatusForbidden {
+					t.Fatalf("error = %v", err)
+				}
+			} else if err != nil {
+				t.Fatalf("unexpected error = %v", err)
+			}
+		})
+	}
+
+	safe := httptest.NewRequest(http.MethodGet, "http://manager.example/api/settings", nil)
+	safe.Header.Set("Origin", "https://attacker.example")
+	if err := validateUnsafeRequestOrigin(safe, false); err != nil {
+		t.Fatalf("safe method rejected: %v", err)
 	}
 }
 

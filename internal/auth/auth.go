@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -331,8 +332,58 @@ func (s *Service) Authorize(handler httpx.Handler, admin bool) http.Handler {
 		if err != nil {
 			return err
 		}
+		if !principal.APIToken {
+			if err := validateUnsafeRequestOrigin(r, s.cfg.Security.TrustProxyHeaders); err != nil {
+				return err
+			}
+		}
 		return handler(w, r.WithContext(access.WithPrincipal(r.Context(), principal)))
 	})
+}
+
+func validateUnsafeRequestOrigin(r *http.Request, trustProxy bool) error {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
+		return nil
+	}
+	if strings.EqualFold(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")), "cross-site") {
+		return httpx.Forbidden("Yêu cầu khác nguồn đã bị từ chối.")
+	}
+	expected := requestOrigin(r, trustProxy)
+	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+		if origin == "null" || !sameOrigin(origin, expected) {
+			return httpx.Forbidden("Yêu cầu khác nguồn đã bị từ chối.")
+		}
+		return nil
+	}
+	if referer := strings.TrimSpace(r.Header.Get("Referer")); referer != "" && !sameOrigin(referer, expected) {
+		return httpx.Forbidden("Yêu cầu khác nguồn đã bị từ chối.")
+	}
+	return nil
+}
+
+func requestOrigin(r *http.Request, trustProxy bool) string {
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	host := r.Host
+	if trustProxy {
+		if forwarded := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0])); forwarded == "http" || forwarded == "https" {
+			scheme = forwarded
+		}
+		if forwardedHost := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Host"), ",")[0]); forwardedHost != "" {
+			host = forwardedHost
+		}
+	}
+	return scheme + "://" + strings.ToLower(host)
+}
+
+func sameOrigin(value, expected string) bool {
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return false
+	}
+	return strings.EqualFold(parsed.Scheme+"://"+parsed.Host, expected)
 }
 
 func (s *Service) Register(mux *http.ServeMux) {
