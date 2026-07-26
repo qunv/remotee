@@ -1,0 +1,93 @@
+services:
+  docker-proxy:
+    image: ${SERVER_MANAGER_DOCKER_PROXY_IMAGE:?set SERVER_MANAGER_DOCKER_PROXY_IMAGE to an immutable digest reference}
+    container_name: ${SERVER_MANAGER_DOCKER_PROXY_CONTAINER:-server_manager_docker_proxy}
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      DOCKER_PROXY_SOCKET: /var/run/docker.sock
+      DOCKER_PROXY_LISTEN: :2375
+      DOCKER_PROXY_READ_ONLY: ${DOCKER_READ_ONLY:-false}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:2375/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks:
+      - docker-api
+
+  app:
+    image: ${SERVER_MANAGER_APP_IMAGE:?set SERVER_MANAGER_APP_IMAGE to an immutable digest reference}
+    container_name: ${SERVER_MANAGER_APP_CONTAINER:-server_manager_app}
+    restart: unless-stopped
+    depends_on:
+      docker-proxy:
+        condition: service_healthy
+    environment:
+      APP_CONFIG_FILE: /app/config/app_config.json
+      SERVER_MANAGER_DATABASE_HOST: ${SERVER_MANAGER_DATABASE_HOST:-postgres}
+      SERVER_MANAGER_DATABASE_PORT: ${SERVER_MANAGER_DATABASE_PORT:-5432}
+      SERVER_MANAGER_DATABASE_NAME: ${SERVER_MANAGER_DATABASE_NAME:-benzen-database}
+      SERVER_MANAGER_DATABASE_USER: ${SERVER_MANAGER_DATABASE_USER:-tuandvm}
+      SERVER_MANAGER_SESSION_LIFETIME_SECONDS: ${SESSION_LIFETIME_SECONDS:-2592000}
+      SERVER_MANAGER_MAX_HEADER_BYTES: ${SERVER_MANAGER_MAX_HEADER_BYTES:-65536}
+      SERVER_MANAGER_MAX_REQUEST_BODY_BYTES: ${SERVER_MANAGER_MAX_REQUEST_BODY_BYTES:-301989888}
+      SERVER_MANAGER_DOCKER_HOST: tcp://docker-proxy:2375
+      SERVER_MANAGER_DOCKER_READ_ONLY: ${DOCKER_READ_ONLY:-false}
+      SERVER_MANAGER_DOCKER_STACK_ROOT: /opt/server-manager/stacks
+      SERVER_MANAGER_DOCKER_COMPOSE_IMPORT_ROOTS: /home/ubuntu/Server,/home/ubuntu/Workspace,/opt/server-manager/stacks
+      SERVER_MANAGER_DATABASE_PASSWORD: ${SERVER_MANAGER_DATABASE_PASSWORD:?set SERVER_MANAGER_DATABASE_PASSWORD}
+      SERVER_MANAGER_SECURITY_SECRET: ${SERVER_MANAGER_SECURITY_SECRET:?set SERVER_MANAGER_SECURITY_SECRET}
+      SERVER_MANAGER_METRICS_TOKEN: ${SERVER_MANAGER_METRICS_TOKEN:?set SERVER_MANAGER_METRICS_TOKEN}
+      SERVER_MANAGER_SECURE_COOKIES: "true"
+      SERVER_MANAGER_REQUIRE_SECURE_SECRETS: "true"
+      SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES: ${SERVER_MANAGER_OFFICE_PREVIEW_MAX_BYTES:-67108864}
+      SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES: ${SERVER_MANAGER_OFFICE_PREVIEW_MAX_OUTPUT_BYTES:-134217728}
+      SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS: ${SERVER_MANAGER_OFFICE_PREVIEW_TIMEOUT_SECONDS:-120}
+      SERVER_MANAGER_OFFICE_PREVIEW_CONCURRENCY: ${SERVER_MANAGER_OFFICE_PREVIEW_CONCURRENCY:-1}
+      SERVER_MANAGER_OFFICE_PREVIEW_CACHE_RETENTION_HOURS: ${SERVER_MANAGER_OFFICE_PREVIEW_CACHE_RETENTION_HOURS:-168}
+      REMOTEE_UI_ROOT: /app/ui
+      PROFILE_MEDIA_ROOT: /app/profile-media
+      SYSTEM_PROC_ROOT: /host/proc
+      SYSTEM_SYS_ROOT: /host/sys
+    ports:
+      - "${SERVER_MANAGER_HTTP_PORT:-80}:80"
+    volumes:
+      - ./config:/app/config:ro
+      - ${SERVER_MANAGER_WORKSPACE_ROOT:-/home/ubuntu/Workspace}:/home/ubuntu/Workspace
+      - ${SERVER_MANAGER_SERVER_ROOT:-/home/ubuntu/Server}:/home/ubuntu/Server:ro
+      - ${SERVER_MANAGER_STACK_ROOT:-/opt/server-manager/stacks}:/opt/server-manager/stacks
+      - /media:/host/media:rslave
+      - /run/media:/host/run-media:rslave
+      - /mnt:/host/mnt:rslave
+      - profile_media:/app/profile-media
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:80/readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - database
+      - docker-api
+
+volumes:
+  profile_media:
+
+networks:
+  database:
+    external: true
+    name: ${SERVER_MANAGER_DATABASE_NETWORK:-server_manager_shared}
+  docker-api:
+    internal: true

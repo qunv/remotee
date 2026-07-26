@@ -1,0 +1,73 @@
+ARG REMOTEE_VERSION=dev
+ARG REMOTEE_COMMIT=unknown
+ARG REMOTEE_BUILD_TIME=unknown
+ARG REMOTEE_DIRTY=true
+
+FROM golang:1.26-bookworm AS build
+
+ARG REMOTEE_VERSION
+ARG REMOTEE_COMMIT
+ARG REMOTEE_BUILD_TIME
+ARG REMOTEE_DIRTY
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+RUN LDFLAGS="-s -w \
+      -X github.com/qunv/server-manager/remotee/internal/platform/buildinfo.Version=${REMOTEE_VERSION} \
+      -X github.com/qunv/server-manager/remotee/internal/platform/buildinfo.Commit=${REMOTEE_COMMIT} \
+      -X github.com/qunv/server-manager/remotee/internal/platform/buildinfo.BuildTime=${REMOTEE_BUILD_TIME} \
+      -X github.com/qunv/server-manager/remotee/internal/platform/buildinfo.Dirty=${REMOTEE_DIRTY}" \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee ./cmd/server \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-migrate ./cmd/migrate \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-docker-proxy ./cmd/docker-proxy
+
+FROM docker:29.2.1-cli AS dockercli
+
+FROM debian:bookworm-slim AS docker-proxy
+
+ARG REMOTEE_VERSION
+ARG REMOTEE_COMMIT
+ARG REMOTEE_BUILD_TIME
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /out/remotee-docker-proxy ./remotee-docker-proxy
+EXPOSE 2375
+LABEL org.opencontainers.image.title="Server Manager Docker API Proxy" \
+      org.opencontainers.image.version="${REMOTEE_VERSION}" \
+      org.opencontainers.image.revision="${REMOTEE_COMMIT}" \
+      org.opencontainers.image.created="${REMOTEE_BUILD_TIME}"
+CMD ["./remotee-docker-proxy"]
+
+FROM debian:bookworm-slim AS app
+
+ARG REMOTEE_VERSION
+ARG REMOTEE_COMMIT
+ARG REMOTEE_BUILD_TIME
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        ca-certificates curl tzdata libreoffice-nogui fonts-dejavu-core fonts-liberation2 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --from=build /out/remotee ./remotee
+COPY --from=build /out/remotee-migrate ./remotee-migrate
+COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=dockercli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+COPY ui ./ui
+COPY config ./config
+RUN mkdir -p /app/profile-media
+
+ENV APP_CONFIG_FILE=/app/config/app_config.json \
+    REMOTEE_UI_ROOT=/app/ui \
+    PROFILE_MEDIA_ROOT=/app/profile-media
+
+EXPOSE 80
+LABEL org.opencontainers.image.title="Server Manager Remotee" \
+      org.opencontainers.image.version="${REMOTEE_VERSION}" \
+      org.opencontainers.image.revision="${REMOTEE_COMMIT}" \
+      org.opencontainers.image.created="${REMOTEE_BUILD_TIME}"
+CMD ["./remotee"]

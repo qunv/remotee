@@ -1,0 +1,47 @@
+<div class="section-heading files-heading"><div><p class="eyebrow">SAMBA WORKSPACE</p><h3>Quản lý tệp</h3><p class="muted">Duyệt Samba, kéo thả giữa các thư mục trên web, kéo từ máy tính vào để tải lên và kéo ra ngoài để tải xuống.</p></div><div id="file-mode" class="mode-label">Đang tải</div></div>
+<section class="files-workspace">
+  <div class="file-toolbar">
+    <div class="file-toolbar-overview">
+      <div class="file-location"><span class="workspace-icon file-icon" aria-hidden="true">▤</span><div><strong id="file-count">Đang tải</strong><small id="file-root">Samba Workspace</small></div></div>
+      <div class="file-volume-controls">
+        <label class="file-volume-select-label" for="file-volume-select"><span>Ổ đĩa</span><select id="file-volume-select" aria-label="Chọn ổ đĩa"><option value="samba">Samba Workspace</option></select></label>
+        <button id="refresh-file-volumes" class="button button-secondary button-small" type="button" title="Quét lại ổ đĩa trên server">↻ Quét ổ</button>
+        <button id="connect-client-drive" class="button button-secondary button-small" type="button" title="Cấp quyền truy cập một ổ đĩa hoặc thư mục trên máy này">＋ Ổ máy này</button>
+      </div>
+      <div class="file-view-switch" role="group" aria-label="Kiểu hiển thị tệp">
+        <button id="file-list-view-button" type="button" data-file-view="list" aria-label="Xem dạng danh sách" aria-pressed="true" title="Danh sách">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-list"></use></svg>
+        </button>
+        <button id="file-grid-view-button" type="button" data-file-view="grid" aria-label="Xem dạng lưới" aria-pressed="false" title="Lưới">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-grid"></use></svg>
+        </button>
+      </div>
+    </div>
+    <div class="file-toolbar-actions"><button id="file-share-history-button" class="button button-secondary" type="button">⌁ Lịch sử chia sẻ</button><button id="file-paste-button" class="button button-primary hidden" type="button">⧉ Dán vào đây</button><button id="file-clear-clipboard-button" class="button button-secondary hidden" type="button" title="Huỷ thao tác sao chép hoặc cắt">× Huỷ</button><button id="file-up-button" class="button button-secondary" type="button">↑ Lên thư mục</button><button id="file-new-folder-button" class="button button-secondary" type="button">+ Thư mục</button><button id="folder-upload-button" class="button button-secondary" type="button">⇧ Tải thư mục lên</button><button id="file-upload-button" class="button button-primary" type="button">⇧ Tải tệp lên</button><input id="folder-upload-input" type="file" webkitdirectory directory multiple class="hidden" /><input id="file-upload-input" type="file" multiple class="hidden" /></div>
+  </div>
+  <div id="file-upload-progress" class="file-upload-progress hidden" aria-live="polite">
+    <span class="upload-spinner" aria-hidden="true"></span>
+    <div class="upload-progress-content">
+      <div class="upload-progress-heading"><strong id="file-upload-status" role="status">Đang chuẩn bị tải lên…</strong><span id="file-upload-percent">0%</span></div>
+      <div class="upload-progress-track" aria-hidden="true"><span id="file-upload-bar"></span></div>
+    </div>
+    <div class="upload-progress-actions"><button id="pause-upload-button" class="button button-secondary button-small" type="button">Ⅱ Tạm dừng</button><button id="resume-upload-button" class="button button-primary button-small hidden" type="button">▶ Tiếp tục</button><button id="cancel-upload-button" class="button button-danger button-small" type="button">Huỷ</button><button id="dismiss-transfer-button" class="button button-secondary button-small hidden" type="button">Đóng</button></div>
+  </div>
+  <nav id="file-breadcrumb" class="file-breadcrumb" aria-label="Đường dẫn thư mục"></nav>
+
+  <div id="files-list-view" class="file-list-view">
+    <div class="panel table-panel"><div class="table-wrap"><table class="files-table"><thead><tr><th>Tên</th><th>Loại</th><th>Dung lượng</th><th>Cập nhật</th><th class="file-menu-column"><span class="visually-hidden">Tuỳ chọn</span></th></tr></thead><tbody id="files-table"><tr><td colspan="5" class="empty-state">Đang tải tệp…</td></tr></tbody></table></div></div>
+  </div>
+
+  <div id="files-grid-view" class="file-grid-view hidden">
+    <div id="files-grid" class="files-grid"><div class="file-grid-empty">Đang tải tệp…</div></div>
+  </div>
+
+  <div id="file-drop-overlay" class="file-drop-overlay hidden" aria-hidden="true">
+    <div class="file-drop-overlay-card">
+      <span class="file-drop-overlay-icon" aria-hidden="true">⇩</span>
+      <div><strong id="file-drop-title">Thả để tải lên</strong><p id="file-drop-target">Tệp sẽ được tải vào thư mục hiện tại.</p></div>
+    </div>
+  </div>
+
+</section>

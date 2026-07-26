@@ -1,0 +1,146 @@
+# Kiến trúc Go đích cho Server Manager
+
+## Quyết định chính
+
+`remotee` dùng **modular monolith theo domain**, đóng gói thành một Go binary trong giai đoạn đầu. Project hiện chia sẻ cùng PostgreSQL, session, Docker socket, host filesystem, `/proc`, `/sys` và các subprocess; tách microservice sớm sẽ làm migration và transaction phức tạp hơn mà chưa có lợi ích rõ ràng.
+
+Luồng phụ thuộc bắt buộc:
+
+```text
+cmd/server
+  -> internal/app                 composition root, lifecycle
+    -> domain handler             HTTP transport
+      -> domain service           use case, policy, orchestration
+        -> domain repository port interface nhỏ do consumer sở hữu
+          -> PostgreSQL/filesystem/Docker adapter
+```
+
+Không tạo lại một package `database`, `common`, `utils` hoặc `models` toàn cục.
+
+## Domain boundaries
+
+| Package | Trách nhiệm |
+|---|---|
+| `auth` | login, logout, `/me`, session resolution, API authentication |
+| `users` | account, profile, preferences, friendship, presence |
+| `sites` | site catalog và quyền user-site |
+| `audit` | append/query audit events |
+| `security` | reauth, account sessions, API token, IP allowlist, vault, integrity |
+| `dockerops` | container, image và Docker dashboard summary |
+| `stacks` | Compose discovery, version, deploy, rollback, logs |
+| `systemmetrics` | host sampling và metric history |
+| `files` | volume, path-safe CRUD, upload/download, range, archive, file index |
+| `sharing` | public shares, recipient policy, counters, video progress |
+| `privatedrive` | tags, star, trash, versions, preview, file requests |
+| `chat` | conversations, messages, attachments, unread và typing |
+
+Friendship/presence thuộc `users`; `chat` chỉ consume một interface đọc eligibility. File primitives thuộc platform, nhưng policy vẫn nằm riêng trong `files`, `sharing`, `privatedrive` và `chat`.
+
+## Platform packages
+
+```text
+internal/platform/
+├── config/       đọc và validate app_config.json tương thích C++
+├── httpx/        middleware, response/error, request ID, cookie helpers
+├── postgres/     pool, transaction runner, health check; không chứa domain SQL
+├── filesystem/   root confinement, symlink safety, atomic write, stream/range
+├── docker/       typed Docker Engine client qua Unix socket
+├── compose/      docker compose process adapter có timeout/output limit
+├── metrics/      đọc proc/sys roots cấu hình được
+└── crypto/       encryption, hashing, secure token và key rotation
+```
+
+`internal/app` là nơi duy nhất tạo concrete dependencies và quản lý startup/shutdown. Không dùng global singleton hoặc service locator.
+
+## Cấu trúc trong một domain
+
+Ví dụ khi bắt đầu convert `files`:
+
+```text
+internal/files/
+├── model.go
+├── errors.go
+├── service.go
+├── repository.go
+├── repository_postgres.go
+├── storage.go
+├── handler.go
+├── routes.go
+└── service_test.go
+```
+
+Handler chỉ parse/validate transport và map response. Service chứa use case, authorization nghiệp vụ và transaction intent. Repository chứa SQL của domain. Adapter không biết HTTP hoặc user role. Mọi I/O nhận `context.Context`.
+
+## HTTP compatibility
+
+Frontend trong `ui/` được giữ nguyên trong phần lớn migration. Mỗi route Go phải giữ:
+
+- method, path, query/body/multipart field names;
+- JSON casing, empty/null semantics, status và error envelope;
+- cookie `JSESSIONID`, SameSite và lifetime;
+- `Range`, `Content-Range`, `Content-Disposition`, MIME và streaming behavior;
+- public `/share/*`, `/request/*` và static asset paths.
+
+Tạo contract fixtures cho từng endpoint. Cùng fixture phải chạy được trên C++ và Go, canonicalize timestamp/token động rồi so sánh kết quả.
+
+## Database
+
+Không tái tạo `database.cpp` trong Go. Mỗi domain sở hữu SQL, row mapping và transaction của chính nó. `platform/postgres` chỉ cung cấp pool và transaction runner. Giữ nguyên schema/migrations hiện tại trong giai đoạn parity; chỉ thêm migration mới sau khi ownership và backward compatibility đã rõ.
+
+Repository interface chỉ được tạo khi service thực sự cần abstraction hoặc test double.
+
+## Session migration
+
+Session là blocker quan trọng nhất cho chạy song song. Kiến trúc đích dùng cookie opaque `JSESSIONID` và session server-side trong PostgreSQL. Middleware resolve một `Principal` bất biến một lần/request.
+
+Không route xen kẽ endpoint authenticated sang Go trước khi có một trong hai giải pháp:
+
+1. C++ và Go cùng dùng DB-backed session key; hoặc
+2. toàn bộ auth cùng nhóm authenticated routes vẫn ở C++ cho tới cutover nguyên slice.
+
+## Filesystem safety
+
+Mọi thao tác host/share phải qua `platform/filesystem`:
+
+- reject absolute path và path traversal;
+- root confinement và kiểm tra symlink escape;
+- atomic temporary upload + rename;
+- enforce byte limit trong lúc stream;
+- cancel khi client disconnect;
+- bounded archive/process output;
+- explicit allowlist cho removable roots;
+- không log raw share token, secret hoặc file content.
+
+## Docker và Compose
+
+`platform/docker` giao tiếp Unix socket; `dockerops` map container/image use cases. `stacks` dùng Docker client, Compose adapter, filesystem và repository.
+
+Read-only policy phải được enforce ở service lẫn adapter. Mọi subprocess có timeout, cancellation và output cap. Deploy/rollback dùng operation lock theo stack key. Secret không xuất hiện trong command line hoặc logs.
+
+## Background jobs
+
+Không tạo goroutine tự do trong handler. File index, system metrics, archive và cleanup workers được quản lý bởi app lifecycle, có context cancellation, bounded concurrency, panic recovery, state quan sát được và retry idempotent.
+
+## Thứ tự migration
+
+1. Bootstrap/config/health/static compatibility.
+2. System metrics read và audit read.
+3. Sites/settings/users read.
+4. Auth + DB-backed sessions như một slice riêng.
+5. User mutations và security center.
+6. Docker containers/images.
+7. Chat/friendship.
+8. File read, range và streaming.
+9. File mutation/index/archive/share.
+10. Private drive.
+11. Docker stacks cuối cùng vì kết hợp DB, filesystem, subprocess, Docker và secrets.
+
+## Definition of done cho mỗi slice
+
+- Route inventory và contract fixture đầy đủ.
+- Boundary/import rules được giữ.
+- Unit, integration và C++/Go parity tests pass.
+- Timeout, cancellation, logs và metrics tồn tại.
+- Có feature routing switch và rollback đã kiểm thử.
+- Không tạo schema breaking change.
+- Có security review nếu liên quan auth, filesystem, Docker hoặc secret.

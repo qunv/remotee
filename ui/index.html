@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta id="theme-color" name="theme-color" content="#f4f7fb" />
+    <title>Server Manager</title>
+    <link rel="icon" href="/assets/symbol/favicon.svg?v=20260714-01" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/styles.css?v=20260715-05" />
+    <link rel="stylesheet" href="/assets/motion.css?v=20260714-20" />
+    <link rel="stylesheet" href="/assets/private-drive.css?v=20260715-01" />
+  </head>
+  <body>
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+    <section id="boot-screen" class="login-screen" aria-live="polite" aria-busy="true">
+      <div class="login-card">
+        <div class="brand brand-large"><img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" />Server Manager</div>
+        <span class="upload-spinner" aria-hidden="true"></span>
+        <h1>Đang khôi phục phiên đăng nhập…</h1>
+        <p class="muted">Đang xác thực và mở lại trang bạn vừa sử dụng.</p>
+      </div>
+    </section>
+
+    <section id="login-screen" class="login-screen hidden">
+      <div class="login-art" aria-hidden="true">
+        <span class="grid-lines"></span>
+        <span class="orb orb-one"></span>
+        <span class="orb orb-two"></span>
+      </div>
+      <label class="login-language-picker language-picker">
+        <span>Ngôn ngữ</span>
+        <select data-language-select aria-label="Ngôn ngữ giao diện">
+          <option value="vi">Tiếng Việt</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <div class="login-layout">
+        <aside class="login-intro">
+          <div class="login-intro-brand"><img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" /><span>Server Manager</span></div>
+          <div class="login-intro-copy">
+            <span class="login-security-badge"><span></span> Trung tâm điều khiển bảo mật</span>
+            <h1>Mọi dịch vụ máy chủ.<br />Một nơi quản lý.</h1>
+            <p>Theo dõi tài nguyên, vận hành container và quản lý dữ liệu nội bộ trên một nền tảng thống nhất.</p>
+          </div>
+          <div class="login-feature-grid" aria-hidden="true">
+            <div><strong>Docker</strong><span>Container &amp; images</span></div>
+            <div><strong>Samba</strong><span>Tệp và chia sẻ</span></div>
+            <div><strong>Realtime</strong><span>Giám sát hệ thống</span></div>
+          </div>
+          <p class="login-intro-footer">Private infrastructure management platform</p>
+        </aside>
+
+        <form id="login-form" class="login-card">
+          <div class="login-form-heading">
+            <p class="eyebrow">WELCOME BACK</p>
+            <h2>Đăng nhập hệ thống</h2>
+            <p class="muted">Nhập thông tin tài khoản để tiếp tục vào bảng điều khiển.</p>
+          </div>
+          <label>
+            <span>Tên đăng nhập</span>
+            <span class="login-input-shell">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-user"></use></svg>
+              <input id="login-username" name="username" autocomplete="username" placeholder="Nhập tên đăng nhập" value="" required />
+            </span>
+          </label>
+          <label>
+            <span>Mật khẩu</span>
+            <span class="login-input-shell">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-lock"></use></svg>
+              <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" value="" required />
+            </span>
+          </label>
+          <label class="login-remember">
+            <input id="login-remember" name="remember-username" type="checkbox" />
+            <span>Nhớ tên đăng nhập trên thiết bị này</span>
+          </label>
+          <button id="login-submit" class="button button-primary button-wide login-submit" type="submit"><span>Đăng nhập</span><span aria-hidden="true">→</span></button>
+          <div class="login-trust"><span>✓</span> Kết nối được bảo vệ và phiên đăng nhập được mã hoá</div>
+        </form>
+      </div>
+    </section>
+
+    <div id="app-shell" class="app-shell hidden">
+      <aside class="sidebar">
+        <a class="brand brand-home-link" href="/dashboard" data-screen="dashboard" aria-label="Về trang Tổng quan"><img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" /><span>Server Manager</span></a>
+        <nav class="navigation" aria-label="Điều hướng chính">
+          <a class="nav-item active" href="/dashboard" data-screen="dashboard"><span>▦</span> Tổng quan</a>
+          <a class="nav-item" href="/containers" data-screen="containers"><span>◫</span> Docker</a>
+          <a class="nav-item" href="/files" data-screen="files"><span>▤</span> Private Drive</a>
+          <a class="nav-item" href="/chat" data-screen="chat"><span>✉</span> Nhắn tin <b id="chat-nav-badge" class="nav-badge hidden">0</b></a>
+          <a class="nav-item" href="/members" data-screen="members"><span>♧</span> Thành viên</a>
+          <a class="nav-item admin-only" href="/users" data-screen="users"><span>♙</span> Người dùng</a>
+          <a class="nav-item admin-only" href="/activity" data-screen="activity"><span>◷</span> Nhật ký hoạt động</a>
+        </nav>
+        <div class="sidebar-footer">
+          <a class="nav-item" href="/profile" data-screen="profile"><span>◎</span> Hồ sơ của tôi</a>
+          <a class="nav-item" href="/settings" data-screen="settings"><span>⚙</span> Cài đặt</a>
+          <button id="logout-button" class="nav-item nav-danger"><span>↪</span> Đăng xuất</button>
+          <div class="signed-in"><span id="sidebar-avatar" class="avatar">A</span><div><strong id="sidebar-name">Administrator</strong><small id="sidebar-role">admin</small></div></div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="topbar-title"><p id="page-kicker" class="eyebrow">OVERVIEW</p><h2 id="page-title">Tổng quan</h2></div>
+          <button id="command-palette-trigger" class="command-palette-trigger" type="button" aria-haspopup="dialog" aria-controls="command-palette-backdrop">
+            <span class="command-palette-trigger-icon" aria-hidden="true">⌕</span>
+            <span class="command-palette-trigger-text">Tìm kiếm hoặc chạy lệnh…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <div class="topbar-actions">
+            <span id="docker-status" class="status-chip neutral">● Đang kiểm tra Docker</span>
+            <div id="chat-quick-center" class="notification-center chat-quick-center">
+              <button id="chat-quick-button" class="notification-button" type="button" aria-label="Tin nhắn" aria-controls="chat-quick-panel" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message"></use></svg>
+                <span id="chat-topbar-badge" class="topbar-message-badge hidden">0</span>
+              </button>
+              <section id="chat-quick-panel" class="notification-panel chat-quick-panel hidden" aria-labelledby="chat-quick-title">
+                <div class="notification-heading"><div><p class="eyebrow">MESSAGES</p><h3 id="chat-quick-title">Tin nhắn</h3></div><span id="chat-quick-unread" class="notification-unread-label">0 mới</span></div>
+                <div id="chat-quick-list" class="chat-quick-list"><div class="notification-empty"><span>✉</span><strong>Chưa có cuộc trò chuyện</strong></div></div>
+                <div class="notification-footer"><button class="notification-show-all" type="button" data-open-full-chat>Xem tất cả tin nhắn</button></div>
+              </section>
+            </div>
+            <div id="friends-quick-center" class="notification-center">
+              <button id="friends-sidebar-button" class="notification-button friends-sidebar-button" type="button" title="Bạn bè" aria-label="Mở bảng bạn bè" aria-controls="friends-quick-panel" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-users"></use></svg>
+                <span id="friends-button-badge" class="topbar-message-badge hidden" aria-hidden="true">0</span>
+              </button>
+              <section id="friends-quick-panel" class="notification-panel friends-quick-panel hidden" aria-labelledby="friends-quick-title">
+                <div class="notification-heading">
+                  <div><p class="eyebrow">CONTACTS</p><h3 id="friends-quick-title">Bạn bè</h3></div>
+                  <span id="friends-quick-unread" class="notification-unread-label">0 mới</span>
+                </div>
+                <div id="friends-quick-list" class="friends-quick-list"></div>
+                <div class="notification-footer"><button class="notification-show-all" type="button" data-open-friends-sidebar>Mở danh sách đầy đủ</button></div>
+              </section>
+            </div>
+            <div id="notification-center" class="notification-center">
+              <button id="notification-button" class="notification-button" type="button" aria-label="Thông báo" aria-controls="notification-panel" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-bell"></use></svg>
+                <span id="notification-dot" class="notification-dot hidden" aria-hidden="true"></span>
+              </button>
+              <section id="notification-panel" class="notification-panel hidden" aria-labelledby="notification-title">
+                <div class="notification-heading">
+                  <div><p class="eyebrow">SERVER & MESSAGES</p><h3 id="notification-title">Thông báo</h3></div>
+                  <span id="notification-unread-label" class="notification-unread-label">0 mới</span>
+                </div>
+                <div id="notification-list" class="notification-list" role="list"></div>
+                <div class="notification-footer">
+                  <button id="notification-show-all" class="notification-show-all" type="button">Xem toàn bộ</button>
+                </div>
+              </section>
+            </div>
+            <button id="theme-toggle" class="button button-secondary" type="button" aria-pressed="false"><span id="theme-toggle-icon" aria-hidden="true">◐</span><span id="theme-toggle-label" class="topbar-action-label">Giao diện tối</span></button>
+          </div>
+        </header>
+
+        <section id="screen-root" class="screen-root" aria-live="polite" aria-busy="false"></section>
+      </main>
+
+      <button id="friends-sidebar-backdrop" class="friends-sidebar-backdrop" type="button" tabindex="-1" aria-label="Đóng danh sách bạn bè"></button>
+      <aside id="friends-sidebar" class="friends-sidebar" aria-label="Người liên hệ">
+        <header class="friends-sidebar-heading">
+          <div><p class="eyebrow">CONTACTS</p><h3>Người liên hệ</h3></div>
+          <div class="friends-heading-actions"><span id="friends-count" class="friends-count">0</span><button id="friends-sidebar-close" class="friends-sidebar-close" type="button" aria-label="Đóng danh sách bạn bè">×</button></div>
+        </header>
+        <section class="self-presence" aria-labelledby="self-presence-title">
+          <div class="self-presence-copy"><span id="self-presence-dot" class="presence-dot is-online" aria-hidden="true"></span><div><strong id="self-presence-title">Trạng thái hoạt động</strong><small id="self-presence-label">Đang đồng bộ…</small></div></div>
+          <label class="presence-switch" title="Cho phép bạn bè thấy khi bạn đang hoạt động">
+            <input id="activity-visibility-toggle" type="checkbox" role="switch" aria-label="Hiển thị trạng thái hoạt động" checked />
+            <span aria-hidden="true"></span>
+          </label>
+        </section>
+        <section id="friend-requests-section" class="friend-updates-section" aria-labelledby="friend-requests-title">
+          <div class="friends-list-heading"><strong id="friend-requests-title">Lời mời kết bạn</strong><span id="friend-requests-count">0 lời mời</span></div>
+          <div id="friend-requests-list" class="friend-updates-list"><div class="friend-requests-empty" role="status">Không có lời mời kết bạn nào.</div></div>
+        </section>
+        <section id="friend-acceptances-section" class="friend-updates-section hidden" aria-labelledby="friend-acceptances-title">
+          <div class="friends-list-heading"><strong id="friend-acceptances-title">Hoạt động mới</strong><span>2 giờ gần đây</span></div>
+          <div id="friend-acceptances-list" class="friend-updates-list"></div>
+        </section>
+        <div class="friends-list-heading"><strong>Bạn bè</strong><span id="friends-online-count">0 đang hoạt động</span></div>
+        <label class="friend-search"><span aria-hidden="true">⌕</span><input id="friends-search" type="search" placeholder="Tìm người liên hệ" autocomplete="off" /></label>
+        <div id="friends-list" class="friends-list"><div class="friends-empty"><span>♙</span><strong>Chưa có bạn bè</strong><p>Gửi lời mời từ trang cá nhân của một thành viên.</p></div></div>
+      </aside>
+    </div>
+
+    <div id="command-palette-backdrop" class="command-palette-backdrop hidden" role="presentation">
+      <section class="command-palette" role="dialog" aria-modal="true" aria-labelledby="command-palette-title">
+        <header class="command-palette-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="command-palette-input" type="search" autocomplete="off" spellcheck="false" placeholder="Tìm container, tệp, thành viên, cuộc trò chuyện, build…" aria-label="Tìm kiếm toàn hệ thống" />
+          <button id="command-palette-close" type="button" aria-label="Đóng Command Palette">Esc</button>
+        </header>
+        <div class="command-palette-heading">
+          <div><p class="eyebrow">COMMAND PALETTE</p><h2 id="command-palette-title">Tìm kiếm toàn hệ thống</h2></div>
+          <span id="command-palette-status" role="status">Sẵn sàng</span>
+        </div>
+        <div id="command-palette-results" class="command-palette-results"></div>
+        <section id="command-palette-confirm" class="command-palette-confirm hidden" aria-live="polite">
+          <span class="command-palette-confirm-icon" aria-hidden="true">!</span>
+          <div><p class="eyebrow">CONFIRMATION</p><h3 id="command-palette-confirm-title">Xác nhận thao tác</h3><p id="command-palette-confirm-message"></p></div>
+          <div class="command-palette-confirm-actions"><button id="command-palette-confirm-cancel" class="button button-secondary" type="button">Quay lại</button><button id="command-palette-confirm-action" class="button button-primary" type="button">Thực hiện</button></div>
+        </section>
+        <footer class="command-palette-footer"><span id="command-palette-hint">Nhập lệnh như “restart postgres” hoặc “share UPDATE_LOG_CN.md”.</span><span><kbd>↑↓</kbd> Chọn <kbd>↵</kbd> Mở <kbd>Esc</kbd> Đóng</span></footer>
+      </section>
+    </div>
+
+    <aside id="chat-pip" class="chat-pip hidden" aria-label="Cửa sổ trò chuyện thu nhỏ">
+      <header class="chat-pip-heading">
+        <span id="chat-pip-avatar" class="chat-avatar">?</span>
+        <div><strong id="chat-pip-name">Cuộc trò chuyện</strong><small id="chat-pip-members">Đang tải…</small></div>
+        <button id="chat-pip-expand" type="button" title="Mở toàn màn hình" aria-label="Mở cuộc trò chuyện đầy đủ">↗</button>
+        <button id="chat-pip-minimize" type="button" title="Thu nhỏ thành bong bóng" aria-label="Thu nhỏ cuộc trò chuyện thành bong bóng">−</button>
+        <button id="chat-pip-close" type="button" title="Đóng" aria-label="Đóng trò chuyện">×</button>
+      </header>
+      <div id="chat-pip-messages" class="chat-pip-messages"><div class="chat-list-empty">Đang tải tin nhắn…</div></div>
+      <div id="chat-pip-typing-indicator" class="chat-typing-indicator chat-pip-typing-indicator hidden" role="status" aria-live="polite"></div>
+      <form id="chat-pip-composer" class="chat-pip-composer">
+        <div id="chat-pip-pending-files" class="chat-pending-files chat-pip-pending-files hidden" aria-live="polite"></div>
+        <div class="chat-pip-composer-row">
+          <button id="chat-pip-attach-button" class="chat-pip-tool-button" type="button" title="Chọn ảnh, video hoặc tệp từ thiết bị" aria-label="Đính kèm ảnh, video hoặc tệp từ thiết bị">＋</button>
+          <button id="chat-pip-samba-button" class="chat-pip-tool-button" type="button" title="Chọn tệp từ Samba" aria-label="Đính kèm tệp từ Samba">▤</button>
+          <input id="chat-pip-file-input" class="hidden" type="file" multiple />
+          <textarea id="chat-pip-input" rows="1" maxlength="4000" placeholder="Nhập tin nhắn…"></textarea>
+          <button id="chat-pip-send" class="chat-pip-send" type="submit" aria-label="Gửi tin nhắn">➤</button>
+        </div>
+      </form>
+    </aside>
+
+    <div id="chat-bubbles" class="chat-bubbles hidden" aria-label="Các cuộc trò chuyện đã thu nhỏ"></div>
+
+    <div id="chat-image-lightbox" class="chat-image-lightbox hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="chat-image-lightbox-caption">
+      <button id="chat-image-lightbox-close" class="chat-image-lightbox-close" type="button" data-close-chat-image aria-label="Đóng ảnh">×</button>
+      <figure class="chat-image-lightbox-content">
+        <img id="chat-image-lightbox-image" alt="" />
+        <figcaption id="chat-image-lightbox-caption"></figcaption>
+      </figure>
+    </div>
+
+    <div id="samba-picker-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="samba-picker-title">
+      <section class="modal-card chat-modal-card samba-picker-card">
+        <div class="modal-heading"><div><p class="eyebrow">SAMBA WORKSPACE</p><h3 id="samba-picker-title">Chọn tệp Samba</h3></div><button class="icon-button" type="button" data-close-samba-picker aria-label="Đóng">×</button></div>
+        <nav id="chat-samba-breadcrumb" class="file-breadcrumb" aria-label="Đường dẫn Samba"></nav>
+        <div id="chat-samba-list" class="chat-samba-list"><div class="chat-list-empty">Đang tải…</div></div>
+        <div class="modal-actions"><button class="button button-secondary" type="button" data-close-samba-picker>Đóng</button></div>
+      </section>
+    </div>
+
+    <div id="file-move-picker-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-move-picker-title">
+      <section class="modal-card file-move-picker-card">
+        <header class="file-move-picker-heading">
+          <div><p class="eyebrow">CHỌN THƯ MỤC ĐÍCH</p><h3 id="file-move-picker-title">Di chuyển tệp hoặc thư mục</h3><p>Chọn trực tiếp thư mục đích trong File Manager.</p></div>
+          <button class="icon-button" type="button" data-close-file-move-picker aria-label="Đóng">×</button>
+        </header>
+        <div id="file-move-picker-source" class="file-move-picker-source"></div>
+        <section class="file-move-picker-browser">
+          <header class="file-move-picker-toolbar">
+            <div><span>THƯ MỤC ĐANG DUYỆT</span><strong id="file-move-picker-current">Thư mục gốc</strong></div>
+            <div><button id="file-move-picker-root" class="button button-secondary button-small" type="button">Thư mục gốc</button><button id="file-move-picker-up" class="button button-secondary button-small" type="button">Thư mục cha</button></div>
+          </header>
+          <nav id="file-move-picker-breadcrumb" class="file-move-picker-breadcrumb" aria-label="Đường dẫn thư mục đích"></nav>
+          <div id="file-move-picker-list" class="file-move-picker-list"></div>
+        </section>
+        <div id="file-move-picker-status" class="file-move-picker-status"></div>
+        <footer class="file-move-picker-footer">
+          <div><span>DI CHUYỂN ĐẾN</span><strong id="file-move-picker-selected-path">Thư mục gốc</strong></div>
+          <div><button class="button button-secondary" type="button" data-close-file-move-picker>Huỷ</button><button id="file-move-picker-confirm" class="button button-primary" type="button">Di chuyển vào đây</button></div>
+        </footer>
+      </section>
+    </div>
+
+    <div id="user-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+      <form id="user-form" class="modal-card modal-card-wide">
+        <div class="modal-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h3 id="user-modal-title">Thêm người dùng</h3></div><button type="button" class="icon-button" data-close-modal aria-label="Đóng">×</button></div>
+        <input id="user-id" type="hidden" />
+        <div class="form-grid"><label>Tên đăng nhập<input id="user-username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]+" /></label><label>Họ tên hiển thị<input id="user-display-name" required maxlength="80" /></label><label>Vai trò<select id="user-role"><option value="viewer">Viewer — chỉ xem</option><option value="operator">Operator — vận hành Docker</option><option value="admin">Admin — toàn quyền</option></select></label><label class="checkbox-label"><input id="user-active" type="checkbox" checked /> Tài khoản đang hoạt động</label></div>
+        <fieldset class="profile-fields"><legend>Thông tin cá nhân</legend><div class="form-grid"><label>Ngày sinh<input id="user-date-of-birth" type="date" min="1900-01-01" /></label><label>Quê quán<input id="user-hometown" maxlength="160" placeholder="Ví dụ: Đà Nẵng" /></label></div><label>Học vấn<textarea id="user-education" maxlength="500" rows="2" placeholder="Trường, chuyên ngành hoặc trình độ học vấn"></textarea></label><label>Giới thiệu bản thân<textarea id="user-description" maxlength="2000" rows="4" placeholder="Một vài dòng giới thiệu về thành viên"></textarea></label></fieldset>
+        <label id="password-label">Mật khẩu<input id="user-password" type="password" minlength="4" maxlength="256" placeholder="Tối thiểu 4 ký tự" /></label>
+        <p id="password-help" class="field-help">Mật khẩu sẽ được băm trước khi lưu.</p>
+        <fieldset class="site-access-fieldset"><legend>Quyền truy cập site</legend><p class="field-help">Admin luôn có quyền vào mọi site. Các vai trò khác chỉ truy cập site được chọn.</p><div id="user-site-accesses" class="site-access-grid"></div></fieldset>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-modal>Huỷ</button><button id="save-user-button" class="button button-primary" type="submit">Lưu người dùng</button></div>
+      </form>
+    </div>
+    <div id="site-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="site-modal-title">
+      <form id="site-form" class="modal-card">
+        <div class="modal-heading"><div><p class="eyebrow">SITE DIRECTORY</p><h3 id="site-modal-title">Thêm site</h3></div><button type="button" class="icon-button" data-close-site-modal aria-label="Đóng">×</button></div>
+        <input id="site-id" type="hidden" />
+        <div class="form-grid"><label>Mã site<input id="site-key" required minlength="2" maxlength="64" pattern="[a-z0-9][a-z0-9-]+" placeholder="Ví dụ: monitoring" autocomplete="off" /></label><label>Tên hiển thị<input id="site-display-name" required maxlength="100" placeholder="Ví dụ: Monitoring" /></label></div>
+        <label>Địa chỉ site (tuỳ chọn)<input id="site-url" type="url" maxlength="255" placeholder="https://example.com" /></label>
+        <label class="checkbox-label"><input id="site-active" type="checkbox" checked /> Site đang hoạt động</label>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-site-modal>Huỷ</button><button id="save-site-button" class="button button-primary" type="submit">Lưu site</button></div>
+      </form>
+    </div>
+    <div id="container-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="container-modal-title">
+      <form id="container-form" class="modal-card modal-card-wide">
+        <div class="modal-heading"><div><p class="eyebrow">DOCKER CONTAINER</p><h3 id="container-modal-title">Tạo container mới</h3></div><button type="button" class="icon-button" data-close-container-modal aria-label="Đóng">×</button></div>
+        <div class="form-grid"><label>Tên container<input id="container-name" required minlength="2" maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9_.-]+" placeholder="Ví dụ: web-nginx" autocomplete="off" /></label><label>Image<input id="container-image" required maxlength="255" list="container-image-options" placeholder="Ví dụ: nginx:latest" autocomplete="off" /><datalist id="container-image-options"></datalist></label></div>
+        <label>Lệnh shell (tuỳ chọn)<textarea id="container-command" maxlength="4096" rows="2" placeholder="Ví dụ: nginx -g 'daemon off;'"></textarea></label>
+        <div class="form-grid container-options-grid"><label>Biến môi trường (mỗi dòng một biến)<textarea id="container-environment" maxlength="32768" rows="5" placeholder="NODE_ENV=production&#10;PORT=3000"></textarea><span class="field-help">Định dạng: <code>TEN=gia_tri</code>.</span></label><label>Ánh xạ port (mỗi dòng một port)<textarea id="container-ports" maxlength="4096" rows="5" placeholder="8080:80/tcp&#10;5353:53/udp"></textarea><span class="field-help">Định dạng: <code>port_host:port_container/tcp</code> hoặc <code>/udp</code>.</span></label></div>
+        <div class="form-grid container-footer-options"><label>Restart policy<select id="container-restart-policy"><option value="unless-stopped" selected>Unless stopped</option><option value="always">Always</option><option value="on-failure">On failure</option><option value="no">Không tự khởi động lại</option></select></label><label class="checkbox-label"><input id="container-start" type="checkbox" checked /> Khởi động ngay sau khi tạo</label></div>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-container-modal>Huỷ</button><button id="save-container-button" class="button button-primary" type="submit">Tạo container</button></div>
+      </form>
+    </div>
+    <div id="image-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="image-modal-title">
+      <form id="image-form" class="modal-card">
+        <div class="modal-heading"><div><p class="eyebrow">DOCKER IMAGE</p><h3 id="image-modal-title">Thêm image từ registry</h3></div><button type="button" class="icon-button" data-close-image-modal aria-label="Đóng">×</button></div>
+        <input id="image-modal-mode" type="hidden" value="pull" />
+        <input id="image-source" type="hidden" />
+        <div id="image-pull-fields"><label>Image cần tải<input id="image-reference" required maxlength="255" placeholder="Ví dụ: nginx:latest" autocomplete="off" /></label><p class="field-help">Image sẽ được tải từ registry mà Docker Engine đang cấu hình.</p></div>
+        <div id="image-tag-fields" class="form-grid hidden"><label>Image nguồn<input id="image-source-display" disabled /></label><label>Repository<input id="image-repository" maxlength="255" placeholder="Ví dụ: my-org/nginx" autocomplete="off" /></label><label>Tag mới<input id="image-tag" maxlength="128" placeholder="Ví dụ: production" autocomplete="off" /></label></div>
+        <p id="image-tag-help" class="field-help hidden">Docker không sửa nội dung image; thao tác này thêm hoặc thay thế tag trỏ tới image hiện có.</p>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-image-modal>Huỷ</button><button id="save-image-button" class="button button-primary" type="submit">Tải image</button></div>
+      </form>
+    </div>
+    <div id="stack-editor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stack-editor-title">
+      <form id="stack-editor-form" class="modal-card stack-editor-card">
+        <div class="modal-heading"><div><p class="eyebrow">DOCKER COMPOSE</p><h3 id="stack-editor-title">Tạo ứng dụng / Stack</h3><p id="stack-editor-subtitle" class="muted">Import compose.yaml hoặc tạo nhanh bằng thư viện service.</p></div><button type="button" class="icon-button" data-close-stack-editor aria-label="Đóng">×</button></div>
+        <input id="stack-editor-id" type="hidden" />
+        <div class="form-grid stack-meta-grid"><label>Tên ứng dụng<input id="stack-name" required maxlength="100" placeholder="Ví dụ: PostgreSQL & pgAdmin" /></label><label>Mã project Compose<input id="stack-key" required minlength="2" maxlength="63" pattern="[a-z0-9][a-z0-9_-]+" placeholder="postgres-admin" autocomplete="off" /></label></div>
+        <label>Mô tả<textarea id="stack-description" maxlength="2000" rows="2" placeholder="Mục đích và thành phần chính của ứng dụng"></textarea></label>
+        <div class="stack-editor-mode-tabs"><button class="is-active" type="button" data-stack-editor-mode="compose">Compose editor</button><button type="button" data-stack-editor-mode="builder">Trình tạo stack</button></div>
+        <section id="stack-compose-editor" class="stack-editor-section">
+          <div class="stack-compose-toolbar"><div><strong>compose.yaml</strong><small>Docker Compose sẽ kiểm tra cú pháp và chính sách an toàn trước khi lưu.</small></div><div><input id="stack-compose-file" class="hidden" type="file" accept=".yaml,.yml,text/yaml,application/yaml" /><button id="stack-import-compose" class="button button-secondary button-small" type="button">⇧ Import file</button></div></div>
+          <textarea id="stack-compose-yaml" class="stack-code-editor" required maxlength="1048576" spellcheck="false" rows="20"></textarea>
+        </section>
+        <section id="stack-builder" class="stack-editor-section hidden">
+          <div class="stack-builder-heading"><div><strong>Chọn thành phần</strong><small>Hệ thống sinh Compose có healthcheck, volume, network và secrets phù hợp.</small></div><button id="stack-generate-compose" class="button button-primary button-small" type="button">Tạo Compose</button></div>
+          <div class="stack-template-grid">
+            <label class="stack-template-option"><input type="checkbox" value="postgres" data-stack-template /><span class="stack-template-icon">PG</span><span><strong>PostgreSQL</strong><small>Database + volume + healthcheck</small></span></label>
+            <label class="stack-template-option"><input type="checkbox" value="pgadmin" data-stack-template /><span class="stack-template-icon">PA</span><span><strong>pgAdmin</strong><small>Web quản trị PostgreSQL</small></span></label>
+            <label class="stack-template-option"><input type="checkbox" value="redis" data-stack-template /><span class="stack-template-icon">R</span><span><strong>Redis</strong><small>Cache có password secret</small></span></label>
+            <label class="stack-template-option"><input type="checkbox" value="nginx" data-stack-template /><span class="stack-template-icon">N</span><span><strong>Nginx</strong><small>Reverse proxy / static web</small></span></label>
+            <label class="stack-template-option"><input type="checkbox" value="node" data-stack-template /><span class="stack-template-icon">JS</span><span><strong>Node.js</strong><small>Ứng dụng từ thư mục ./app</small></span></label>
+          </div>
+          <div class="form-grid stack-builder-options"><label>PostgreSQL host port<input id="stack-builder-postgres-port" type="number" min="1" max="65535" value="5432" /></label><label>pgAdmin host port<input id="stack-builder-pgadmin-port" type="number" min="1" max="65535" value="5050" /></label><label>Nginx host port<input id="stack-builder-nginx-port" type="number" min="1" max="65535" value="8080" /></label><label>Node.js host port<input id="stack-builder-node-port" type="number" min="1" max="65535" value="3000" /></label></div>
+        </section>
+        <div class="stack-config-grid">
+          <label>Environment (.env)<textarea id="stack-environment" rows="7" maxlength="262144" spellcheck="false" placeholder="POSTGRES_DB=app&#10;POSTGRES_USER=app"></textarea><span class="field-help">Mỗi dòng dạng <code>TEN=gia_tri</code>. Giá trị sẽ được mã hoá khi lưu phiên bản.</span></label>
+          <section class="stack-secrets-editor"><div class="stack-secrets-heading"><div><strong>Secrets</strong><small>Giá trị được mã hoá trong database và ghi thành file 0600 khi deploy.</small></div><button id="stack-add-secret" class="button button-secondary button-small" type="button">＋ Secret</button></div><div id="stack-secret-list" class="stack-secret-list"></div></section>
+        </div>
+        <div class="form-grid stack-save-options"><label>Ghi chú phiên bản<input id="stack-version-note" maxlength="200" placeholder="Ví dụ: cập nhật PostgreSQL 17" /></label><label class="checkbox-label"><input id="stack-deploy-now" type="checkbox" checked /> Deploy ngay sau khi lưu</label></div>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-stack-editor>Huỷ</button><button id="save-stack-button" class="button button-primary" type="submit">Lưu và deploy</button></div>
+      </form>
+    </div>
+
+    <div id="stack-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stack-detail-title">
+      <section class="modal-card stack-detail-card">
+        <header class="stack-detail-header">
+          <div class="stack-detail-title-row"><span id="stack-detail-icon" class="stack-detail-icon">▦</span><div><p class="eyebrow">COMPOSE APPLICATION</p><h3 id="stack-detail-title">Docker stack</h3><p id="stack-detail-subtitle" class="muted">Đang tải cấu hình…</p></div></div>
+          <button type="button" class="icon-button" data-close-stack-detail aria-label="Đóng">×</button>
+        </header>
+        <div id="stack-detail-loading" class="stack-detail-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang đọc service và trạng thái runtime…</strong></div>
+        <div id="stack-detail-content" class="hidden">
+          <div id="stack-detail-actions" class="stack-detail-actions"></div>
+          <nav class="stack-detail-tabs" aria-label="Chi tiết stack"><button class="is-active" type="button" data-stack-detail-tab="overview">Tổng quan</button><button type="button" data-stack-detail-tab="logs">Log tổng hợp</button><button type="button" data-stack-detail-tab="topology">Sơ đồ</button><button type="button" data-stack-detail-tab="config">Cấu hình</button><button type="button" data-stack-detail-tab="versions">Phiên bản</button></nav>
+          <section id="stack-detail-overview" class="stack-detail-pane"><div id="stack-service-summary" class="stack-service-summary"></div><div class="table-wrap stack-service-table"><table><thead><tr><th>Service</th><th>Container</th><th>Image</th><th>State</th><th>Health</th><th>Ports</th></tr></thead><tbody id="stack-services-table"></tbody></table></div></section>
+          <section id="stack-detail-logs" class="stack-detail-pane hidden"><div class="stack-log-toolbar"><span id="stack-log-status">Chưa tải log</span><div><select id="stack-log-tail"><option value="200">200 dòng</option><option value="400" selected>400 dòng</option><option value="1000">1.000 dòng</option><option value="2000">2.000 dòng</option></select><button id="stack-refresh-logs" class="button button-secondary button-small" type="button">↻ Làm mới</button></div></div><pre id="stack-log-output" class="stack-log-output">Chọn “Làm mới” để đọc log tổng hợp của mọi service.</pre></section>
+          <section id="stack-detail-topology" class="stack-detail-pane hidden"><div class="stack-topology-legend"><span class="service">Service</span><span class="network">Network</span><span class="volume">Volume</span><span class="dependency">depends_on</span></div><div class="stack-topology-scroll"><svg id="stack-topology-svg" class="stack-topology-svg" role="img" aria-label="Sơ đồ quan hệ service, network và volume"></svg></div></section>
+          <section id="stack-detail-config" class="stack-detail-pane hidden"><div id="stack-config-summary" class="stack-config-summary"></div><pre id="stack-compose-preview" class="stack-compose-preview"></pre></section>
+          <section id="stack-detail-versions" class="stack-detail-pane hidden"><div id="stack-version-list" class="stack-version-list"></div></section>
+        </div>
+        <footer class="modal-actions stack-detail-footer"><button id="stack-delete-button" class="button button-danger hidden" type="button">Xoá stack</button><span></span><button class="button button-secondary" type="button" data-close-stack-detail>Đóng</button></footer>
+      </section>
+    </div>
+
+    <div id="file-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-modal-title">
+      <form id="file-form" class="modal-card">
+        <div class="modal-heading"><div><p class="eyebrow">SAMBA WORKSPACE</p><h3 id="file-modal-title">Tạo thư mục</h3></div><button type="button" class="icon-button" data-close-file-modal aria-label="Đóng">×</button></div>
+        <input id="file-modal-mode" type="hidden" value="folder" />
+        <input id="file-modal-path" type="hidden" />
+        <label id="file-name-label">Tên thư mục<input id="file-name" required maxlength="255" autocomplete="off" placeholder="Ví dụ: tai-lieu" /></label>
+        <p id="file-modal-help" class="field-help">Không dùng ký tự <code>/</code> hoặc <code>\</code> trong tên.</p>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-file-modal>Huỷ</button><button id="save-file-button" class="button button-primary" type="submit">Tạo thư mục</button></div>
+      </form>
+    </div>
+    <div id="file-info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-info-title">
+      <section class="modal-card modal-card-wide file-info-modal-card">
+        <div class="modal-heading"><div><p class="eyebrow">FILE INSPECTOR</p><h3 id="file-info-title">Thông tin chi tiết</h3></div><button type="button" class="icon-button" data-close-file-info-modal aria-label="Đóng">×</button></div>
+        <div id="file-info-loading" class="file-info-loading"><span class="upload-spinner" aria-hidden="true"></span><div><strong>Đang đọc thông tin…</strong><small>Thư mục lớn có thể cần thêm thời gian để thống kê.</small></div></div>
+        <div id="file-info-content" class="hidden">
+          <div class="file-info-summary"><div id="file-info-icon" class="file-info-icon"></div><div><div class="file-info-name-row"><h4 id="file-info-name">–</h4><span id="file-info-type-badge" class="state-pill">–</span></div><p id="file-info-path">–</p></div></div>
+          <dl id="file-info-metadata" class="file-info-metadata"></dl>
+          <section id="file-info-share-section" class="file-info-share-section">
+            <div class="file-info-section-heading"><div><p class="eyebrow">SHARED ACCESS</p><h4>Link chia sẻ</h4><p id="file-info-share-summary" class="muted">Đang kiểm tra…</p></div><div id="file-info-create-share-controls" class="file-info-create-share-controls"><button id="file-info-create-share" class="button button-primary button-small" type="button">＋ Tạo link</button></div></div>
+            <div id="file-info-share-list" class="file-info-share-list"></div>
+          </section>
+        </div>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-file-info-modal>Đóng</button></div>
+      </section>
+    </div>
+    <div id="file-share-history-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-share-history-title">
+      <section class="modal-card modal-card-wide file-share-history-modal-card">
+        <header class="file-share-history-heading">
+          <div class="file-share-history-heading-copy"><p class="eyebrow">SHARE HISTORY</p><h3 id="file-share-history-title">Lịch sử chia sẻ link</h3><p id="file-share-history-summary" class="muted">Đang tải lịch sử của tài khoản…</p></div>
+          <button type="button" class="icon-button file-share-history-close" data-close-file-share-history aria-label="Đóng">×</button>
+        </header>
+        <div class="file-share-history-toolbar">
+          <label class="file-share-history-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="m16 16 4 4"></path></svg>
+            <input id="file-share-history-search" type="search" placeholder="Tìm theo tên tệp, đường dẫn hoặc người nhận…" autocomplete="off" />
+          </label>
+          <label class="file-share-history-filter"><span>Trạng thái</span><select id="file-share-history-status" aria-label="Lọc trạng thái link"><option value="all">Tất cả trạng thái</option><option value="active">Đang hoạt động</option><option value="expired">Đã hết hạn</option><option value="revoked">Đã thu hồi</option></select></label>
+          <button id="file-share-history-refresh" class="file-share-history-refresh-button" type="button" aria-label="Làm mới lịch sử" title="Làm mới lịch sử">↻</button>
+        </div>
+        <div id="file-share-history-list" class="file-share-history-list"><div class="file-info-share-empty"><span>⌁</span><strong>Đang tải lịch sử chia sẻ</strong></div></div>
+        <footer class="file-share-history-footer"><p>Chỉ hiển thị các link được tạo bởi tài khoản hiện tại.</p><button class="button button-secondary" type="button" data-close-file-share-history>Đóng</button></footer>
+      </section>
+    </div>
+
+    <div id="file-context-menu" class="file-context-menu hidden" role="menu" aria-label="Tuỳ chọn tệp" aria-hidden="true"></div>
+
+    <div id="file-text-modal" class="modal-backdrop file-viewer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-text-title">
+      <section class="file-viewer-card file-text-card">
+        <header class="file-viewer-heading">
+          <div><p class="eyebrow">TEXT EDITOR</p><h3 id="file-text-title">Trình soạn thảo văn bản</h3><p id="file-text-path" class="file-viewer-path">–</p></div>
+          <div class="file-viewer-heading-actions"><span id="file-text-state" class="file-viewer-state">Đang tải…</span><button class="file-viewer-close" type="button" data-close-file-text aria-label="Đóng">×</button></div>
+        </header>
+        <div id="file-text-loading" class="file-viewer-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang đọc nội dung tệp…</strong></div>
+        <div id="file-text-workspace" class="file-text-workspace hidden">
+          <textarea id="file-text-content" spellcheck="false" aria-label="Nội dung tệp"></textarea>
+          <footer class="file-text-footer"><span id="file-text-stats">0 dòng · 0 B</span><span>Tệp UTF-8, tối đa 5 MB · Ctrl/Cmd + S để lưu</span></footer>
+        </div>
+        <div class="file-viewer-actions"><a id="file-text-download" class="button button-secondary" href="#">Tải xuống</a><button class="button button-secondary" type="button" data-close-file-text>Đóng</button><button id="file-text-save" class="button button-primary" type="button">Lưu thay đổi</button></div>
+      </section>
+    </div>
+
+    <div id="file-image-viewer-modal" class="file-viewer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-image-title">
+      <section class="file-viewer-card file-media-card">
+        <header class="file-viewer-heading file-media-heading">
+          <div><p class="eyebrow">IMAGE VIEWER</p><h3 id="file-image-title">Xem ảnh</h3><p id="file-image-path" class="file-viewer-path">–</p></div>
+          <div class="file-viewer-heading-actions"><a id="file-image-download" class="file-viewer-icon-button" href="#" title="Tải xuống" aria-label="Tải ảnh xuống">⇩</a><button class="file-viewer-close" type="button" data-close-file-image aria-label="Đóng">×</button></div>
+        </header>
+        <div class="file-image-toolbar" role="toolbar" aria-label="Điều khiển ảnh"><button type="button" data-image-zoom-out aria-label="Thu nhỏ">−</button><output id="file-image-zoom">100%</output><button type="button" data-image-zoom-in aria-label="Phóng to">＋</button><button type="button" data-image-fit>Vừa khung</button><span id="file-image-details">Đang tải…</span></div>
+        <div id="file-image-stage" class="file-image-stage"><div class="file-viewer-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang tải ảnh…</strong></div><img id="file-image-preview" alt="" draggable="false" /></div>
+      </section>
+    </div>
+
+    <div id="file-video-viewer-modal" class="file-viewer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-video-title">
+      <section class="file-viewer-card file-media-card file-video-card">
+        <header class="file-viewer-heading file-media-heading">
+          <div><p class="eyebrow">VIDEO PLAYER</p><h3 id="file-video-title">Trình phát video</h3><p id="file-video-path" class="file-viewer-path">–</p></div>
+          <div class="file-viewer-heading-actions"><a id="file-video-download" class="file-viewer-icon-button" href="#" title="Tải xuống" aria-label="Tải video xuống">⇩</a><button class="file-viewer-close" type="button" data-close-file-video aria-label="Đóng">×</button></div>
+        </header>
+        <div id="file-video-player-shell" class="file-video-player-shell">
+          <div id="file-video-stage" class="file-video-stage" data-display-height="auto"><video id="file-video-player" preload="metadata" playsinline></video><div id="file-video-loading" class="file-viewer-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang tải video…</strong></div><section id="file-video-resume" class="file-video-resume hidden" aria-live="polite"><div class="file-video-resume-icon" aria-hidden="true">↻</div><div class="file-video-resume-copy"><strong>Bạn đang xem đến <span id="file-video-resume-time">00:00</span>. Có muốn xem tiếp không?</strong><small id="file-video-resume-detail">Tiến độ này đã được đồng bộ từ database.</small></div><div class="file-video-resume-actions"><button id="file-video-resume-restart" type="button">Phát từ đầu</button><button id="file-video-resume-continue" class="is-primary" type="button">Tiếp tục</button></div></section></div>
+          <div class="file-video-controls">
+            <div class="file-video-timeline-row"><span id="file-video-current">00:00</span><input id="file-video-timeline" type="range" min="0" max="1000" value="0" aria-label="Dòng thời gian video" /><span id="file-video-duration">00:00</span></div>
+            <div class="file-video-control-row"><div class="file-video-primary-controls"><button id="file-video-play" class="video-control-main" type="button" aria-label="Phát video">▶</button><button type="button" data-video-seek="-10" aria-label="Tua lùi 10 giây">↶ <span>10</span></button><button type="button" data-video-seek="10" aria-label="Tua tới 10 giây">↷ <span>10</span></button><button id="file-video-mute" type="button" aria-label="Tắt tiếng">🔊</button><input id="file-video-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Âm lượng" /></div><div class="file-video-settings"><label>Tốc độ<select id="file-video-speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><label>Kích thước<select id="file-video-resolution"><option value="auto">Tự động</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option><option value="360">360p</option></select></label><button id="file-video-pip" type="button" aria-label="Thu nhỏ Picture-in-Picture" title="Thu nhỏ Picture-in-Picture" aria-pressed="false">▣</button><button id="file-video-fullscreen" type="button" aria-label="Toàn màn hình" aria-pressed="false">⛶</button></div></div>
+            <p class="file-video-quality-note">Video phát trực tiếp từ tệp gốc. Tuỳ chọn độ phân giải thay đổi kích thước hiển thị, không chuyển mã chất lượng video.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="share-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+      <form id="share-form" class="modal-card share-modal-card">
+        <div class="modal-heading"><div><p class="eyebrow">SHARED ACCESS</p><h3 id="share-modal-title">Tạo link chia sẻ</h3></div><button type="button" class="icon-button" data-close-share-modal aria-label="Đóng">×</button></div>
+        <input id="share-file-path" type="hidden" />
+        <div class="share-target" aria-label="Tệp đang chia sẻ">
+          <span class="share-target-icon" aria-hidden="true">▤</span>
+          <span class="share-target-copy"><small>Tệp đang chia sẻ</small><strong id="share-file-name">–</strong></span>
+        </div>
+        <label>Ai có thể truy cập<select id="share-access-scope"><option value="public">Bất kỳ ai nhận được link</option><option value="users">Chỉ tài khoản được chỉ định</option></select></label>
+        <section id="share-recipient-section" class="share-recipient-section hidden" aria-labelledby="share-recipient-title">
+          <div class="share-recipient-heading"><div><strong id="share-recipient-title">Chọn người nhận</strong><small>Người nhận phải đăng nhập đúng tài khoản để mở link.</small></div><span id="share-recipient-count">0 đã chọn</span></div>
+          <input id="share-user-search" type="search" placeholder="Tìm theo tên hoặc tài khoản…" autocomplete="off" aria-label="Tìm người nhận" />
+          <div id="share-user-list" class="share-user-list"><div class="share-user-empty">Đang tải danh sách tài khoản…</div></div>
+        </section>
+        <label>Link hết hạn sau<select id="share-expiry"><option value="24">24 giờ</option><option value="168" selected>7 ngày</option><option value="720">30 ngày</option></select></label>
+        <p id="share-access-help" class="field-help">Bất kỳ ai nhận được link đều có thể xem thông tin công khai và tải nội dung cho đến khi link hết hạn hoặc bị thu hồi.</p>
+        <div id="share-result" class="share-result hidden"><label><span id="share-url-label">Link chia sẻ</span><input id="share-url" readonly /></label><div class="share-result-actions"><a id="open-share-link-button" class="button button-primary button-small" href="#" target="_blank" rel="noopener noreferrer">Mở thử link</a><button id="copy-share-link-button" class="button button-secondary button-small" type="button">Sao chép link</button><button id="revoke-share-link-button" class="button button-danger button-small" type="button">Thu hồi link</button></div><p id="share-expiry-text" class="field-help"></p></div>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-share-modal>Đóng</button><button id="create-share-button" class="button button-primary" type="submit">Tạo link</button></div>
+      </form>
+    </div>
+
+    <div id="security-reauth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-reauth-title">
+      <form id="security-reauth-form" class="modal-card security-form-card">
+        <div class="modal-heading"><div><p class="eyebrow">CONFIRM YOUR IDENTITY</p><h3 id="security-reauth-title">Nhập lại mật khẩu</h3><p class="muted">Thao tác này có thể thay đổi hệ thống hoặc quyền truy cập.</p></div><button type="button" class="icon-button" data-close-security-reauth aria-label="Đóng">×</button></div>
+        <label>Mật khẩu hiện tại<input id="security-reauth-password" type="password" maxlength="256" autocomplete="current-password" required></label>
+        <p class="field-help">Sau khi xác minh, các thao tác nguy hiểm được phép trong thời gian ngắn.</p>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-security-reauth>Huỷ</button><button id="security-reauth-submit" class="button button-primary" type="submit">Xác minh và tiếp tục</button></div>
+      </form>
+    </div>
+
+    <div id="security-token-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-token-title">
+      <form id="security-token-form" class="modal-card security-form-card">
+        <div class="modal-heading"><div><p class="eyebrow">SCOPED API TOKEN</p><h3 id="security-token-title">Tạo API token</h3><p class="muted">Chỉ cấp đúng phạm vi cần thiết.</p></div><button type="button" class="icon-button" data-close-security-token aria-label="Đóng">×</button></div>
+        <label>Tên token<input id="security-token-name" maxlength="100" placeholder="Ví dụ: CI firmware builder" required></label>
+        <label>Hết hạn sau<select id="security-token-expiry"><option value="7">7 ngày</option><option value="30" selected>30 ngày</option><option value="90">90 ngày</option><option value="365">1 năm</option></select></label>
+        <fieldset class="security-scope-fieldset"><legend>Phạm vi quyền</legend><div id="security-token-scopes" class="security-scope-grid"></div></fieldset>
+        <div id="security-token-result" class="security-secret-result hidden"><strong>Token chỉ hiển thị một lần</strong><div><input id="security-token-raw" readonly><button id="security-copy-token" class="button button-secondary button-small" type="button">Sao chép</button></div></div>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-security-token>Đóng</button><button id="security-token-submit" class="button button-primary" type="submit">Tạo token</button></div>
+      </form>
+    </div>
+
+    <div id="security-allowlist-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-allowlist-title">
+      <form id="security-allowlist-form" class="modal-card security-form-card">
+        <div class="modal-heading"><div><p class="eyebrow">ADMIN IP ALLOWLIST</p><h3 id="security-allowlist-title">Thêm CIDR được phép</h3></div><button type="button" class="icon-button" data-close-security-allowlist aria-label="Đóng">×</button></div>
+        <label>CIDR<input id="security-allowlist-cidr" maxlength="64" placeholder="192.168.1.0/24" required></label>
+        <label>Nhãn<input id="security-allowlist-label" maxlength="100" placeholder="Mạng văn phòng"></label>
+        <p class="field-help">Hệ thống sẽ từ chối nếu CIDR không chứa IP hiện tại để tránh tự khoá tài khoản.</p>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-security-allowlist>Huỷ</button><button class="button button-primary" type="submit">Thêm vào allowlist</button></div>
+      </form>
+    </div>
+
+    <div id="security-vault-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-vault-title">
+      <form id="security-vault-form" class="modal-card security-form-card">
+        <div class="modal-heading"><div><p class="eyebrow">ENCRYPTED SECRETS VAULT</p><h3 id="security-vault-title">Lưu secret</h3><p class="muted">Giá trị được mã hoá trong database và không bao giờ trả lại qua API danh sách.</p></div><button type="button" class="icon-button" data-close-security-vault aria-label="Đóng">×</button></div>
+        <label>Tên secret<input id="security-vault-name" maxlength="64" placeholder="DEPLOY_TOKEN" required></label>
+        <label>Mô tả<input id="security-vault-description" maxlength="200" placeholder="Token dùng cho triển khai nội bộ"></label>
+        <label>Giá trị secret<textarea id="security-vault-secret" maxlength="65536" rows="4" autocomplete="off" required></textarea></label>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-security-vault>Huỷ</button><button class="button button-primary" type="submit">Mã hoá và lưu</button></div>
+      </form>
+    </div>
+
+    <script src="/assets/i18n.js?v=20260714-05" defer></script>
+    <script src="/assets/ui-feedback.js?v=20260714-02" defer></script>
+    <script src="/assets/app.js?v=20260715-04" defer></script>
+    <script src="/assets/chat.js?v=20260714-31" defer></script>
+    <script src="/assets/private-drive.js?v=20260715-01" defer></script>
+    <script src="/assets/command-palette.js?v=20260715-01" defer></script>
+  </body>
+</html>

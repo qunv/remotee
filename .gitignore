@@ -1,0 +1,15 @@
+.env
+build/
+.cache/
+*.log
+
+.idea/
+.vscode/
+
+__pycache__/
+*.pyc
+
+config/profile-media/
+local-data/
+release-evidence/
+release-observation/

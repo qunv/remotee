@@ -1,0 +1,283 @@
+(() => {
+  'use strict';
+
+  const toneMeta = {
+    success: { title: 'Thành công', icon: 'check' },
+    error: { title: 'Có lỗi xảy ra', icon: 'error' },
+    warning: { title: 'Cần xác nhận', icon: 'warning' },
+    info: { title: 'Thông báo', icon: 'info' }
+  };
+
+  const iconSvg = (name) => {
+    const paths = {
+      check: '<path d="m7.5 12.5 3 3 6-7"/>',
+      error: '<path d="M12 7.5v5"/><path d="M12 16.5h.01"/>',
+      warning: '<path d="M10.3 4.4 3.4 16.3a2 2 0 0 0 1.7 3h13.8a2 2 0 0 0 1.7-3L13.7 4.4a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 16.5h.01"/>',
+      info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+      question: '<circle cx="12" cy="12" r="8.5"/><path d="M9.8 9.3a2.5 2.5 0 1 1 3.8 2.1c-.9.6-1.6 1.1-1.6 2.1"/><path d="M12 17h.01"/>'
+    };
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.info}</svg>`;
+  };
+
+  function ensureToastRegion() {
+    let region = document.getElementById('toast-region');
+    if (!region) {
+      region = document.createElement('div');
+      region.id = 'toast-region';
+      region.className = 'toast-region';
+      region.setAttribute('aria-live', 'polite');
+      region.setAttribute('aria-atomic', 'false');
+      document.body.append(region);
+    }
+    return region;
+  }
+
+  function removeToast(item) {
+    if (!item || item.dataset.closing === 'true') return;
+    item.dataset.closing = 'true';
+    item.classList.add('is-leaving');
+    window.setTimeout(() => item.remove(), 190);
+  }
+
+  function showToast(message, tone = 'error', options = {}) {
+    const normalizedTone = toneMeta[tone] ? tone : 'info';
+    const meta = toneMeta[normalizedTone];
+    const duration = Math.max(1800, Number(options.duration) || (normalizedTone === 'error' ? 6000 : 4300));
+    const region = ensureToastRegion();
+
+    while (region.children.length >= 4) region.firstElementChild?.remove();
+
+    const item = document.createElement('article');
+    item.className = `toast ${normalizedTone}`;
+    item.dataset.tone = normalizedTone;
+    item.setAttribute('role', normalizedTone === 'error' ? 'alert' : 'status');
+
+    const icon = document.createElement('span');
+    icon.className = 'toast-icon';
+    icon.innerHTML = iconSvg(options.icon || meta.icon);
+
+    const copy = document.createElement('div');
+    copy.className = 'toast-copy';
+    const title = document.createElement('strong');
+    title.className = 'toast-title';
+    title.textContent = options.title || meta.title;
+    const body = document.createElement('p');
+    body.className = 'toast-message';
+    body.textContent = String(message || '');
+    copy.append(title, body);
+
+    const close = document.createElement('button');
+    close.className = 'toast-close';
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Đóng thông báo');
+    close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
+
+    const progress = document.createElement('span');
+    progress.className = 'toast-progress';
+    progress.style.setProperty('--toast-duration', `${duration}ms`);
+
+    item.append(icon, copy, close, progress);
+    region.append(item);
+
+    let timer = window.setTimeout(() => removeToast(item), duration);
+    close.addEventListener('click', () => {
+      window.clearTimeout(timer);
+      removeToast(item);
+    });
+    item.addEventListener('mouseenter', () => {
+      window.clearTimeout(timer);
+      item.classList.add('is-paused');
+    });
+    item.addEventListener('mouseleave', () => {
+      item.classList.remove('is-paused');
+      timer = window.setTimeout(() => removeToast(item), 1800);
+    });
+    return item;
+  }
+
+  let dialogQueue = Promise.resolve();
+
+  function ensureDialog() {
+    let backdrop = document.getElementById('system-dialog-backdrop');
+    if (backdrop) return backdrop;
+
+    backdrop = document.createElement('div');
+    backdrop.id = 'system-dialog-backdrop';
+    backdrop.className = 'system-dialog-backdrop hidden';
+    backdrop.setAttribute('aria-hidden', 'true');
+    backdrop.innerHTML = `
+      <section id="system-dialog" class="system-dialog" role="dialog" aria-modal="true" aria-labelledby="system-dialog-title" aria-describedby="system-dialog-message">
+        <header class="system-dialog-header">
+          <span id="system-dialog-icon" class="system-dialog-icon" aria-hidden="true"></span>
+          <div class="system-dialog-heading">
+            <p id="system-dialog-kicker" class="eyebrow">XÁC NHẬN THAO TÁC</p>
+            <h3 id="system-dialog-title">Xác nhận</h3>
+          </div>
+          <button id="system-dialog-close" class="system-dialog-close" type="button" aria-label="Đóng">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+          </button>
+        </header>
+        <div class="system-dialog-body">
+          <p id="system-dialog-message" class="system-dialog-message"></p>
+          <div id="system-dialog-detail" class="system-dialog-detail hidden"></div>
+          <label id="system-dialog-field" class="system-dialog-field hidden">
+            <span id="system-dialog-label">Giá trị</span>
+            <input id="system-dialog-input" autocomplete="off" />
+            <textarea id="system-dialog-textarea" rows="4"></textarea>
+            <small id="system-dialog-hint" class="hidden"></small>
+          </label>
+        </div>
+        <footer class="system-dialog-actions">
+          <button id="system-dialog-cancel" class="button button-secondary" type="button">Huỷ</button>
+          <button id="system-dialog-confirm" class="button button-primary" type="button">Xác nhận</button>
+        </footer>
+      </section>`;
+    document.body.append(backdrop);
+    return backdrop;
+  }
+
+  function showDialog(options = {}) {
+    return new Promise((resolve) => {
+      const backdrop = ensureDialog();
+      const dialog = backdrop.querySelector('#system-dialog');
+      const title = backdrop.querySelector('#system-dialog-title');
+      const kicker = backdrop.querySelector('#system-dialog-kicker');
+      const message = backdrop.querySelector('#system-dialog-message');
+      const detail = backdrop.querySelector('#system-dialog-detail');
+      const icon = backdrop.querySelector('#system-dialog-icon');
+      const field = backdrop.querySelector('#system-dialog-field');
+      const label = backdrop.querySelector('#system-dialog-label');
+      const input = backdrop.querySelector('#system-dialog-input');
+      const textarea = backdrop.querySelector('#system-dialog-textarea');
+      const hint = backdrop.querySelector('#system-dialog-hint');
+      const confirmButton = backdrop.querySelector('#system-dialog-confirm');
+      const cancelButton = backdrop.querySelector('#system-dialog-cancel');
+      const closeButton = backdrop.querySelector('#system-dialog-close');
+      const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const mode = options.mode === 'prompt' ? 'prompt' : 'confirm';
+      const tone = ['danger', 'warning', 'info', 'success'].includes(options.tone) ? options.tone : 'warning';
+      const multiline = Boolean(options.multiline);
+      const activeField = multiline ? textarea : input;
+
+      dialog.dataset.tone = tone;
+      dialog.dataset.mode = mode;
+      kicker.textContent = options.kicker || (mode === 'prompt' ? 'NHẬP THÔNG TIN' : tone === 'danger' ? 'THAO TÁC NGUY HIỂM' : 'XÁC NHẬN THAO TÁC');
+      title.textContent = options.title || (mode === 'prompt' ? 'Nhập thông tin' : 'Xác nhận');
+      message.textContent = options.message || '';
+      icon.innerHTML = iconSvg(options.icon || (tone === 'danger' ? 'warning' : mode === 'prompt' ? 'question' : tone === 'success' ? 'check' : 'warning'));
+      confirmButton.textContent = options.confirmText || (mode === 'prompt' ? 'Tiếp tục' : tone === 'danger' ? 'Xác nhận xoá' : 'Xác nhận');
+      cancelButton.textContent = options.cancelText || 'Huỷ';
+
+      if (options.detail) {
+        detail.textContent = options.detail;
+        detail.classList.remove('hidden');
+      } else {
+        detail.textContent = '';
+        detail.classList.add('hidden');
+      }
+
+      if (mode === 'prompt') {
+        field.classList.remove('hidden');
+        label.textContent = options.label || 'Giá trị';
+        input.classList.toggle('hidden', multiline);
+        textarea.classList.toggle('hidden', !multiline);
+        activeField.value = options.value == null ? '' : String(options.value);
+        activeField.placeholder = options.placeholder || '';
+        activeField.required = Boolean(options.required);
+        if (!multiline) {
+          input.type = options.inputType || 'text';
+          input.min = options.min == null ? '' : String(options.min);
+          input.max = options.max == null ? '' : String(options.max);
+          input.step = options.step == null ? '' : String(options.step);
+        }
+        if (options.hint) {
+          hint.textContent = options.hint;
+          hint.classList.remove('hidden');
+        } else {
+          hint.textContent = '';
+          hint.classList.add('hidden');
+        }
+      } else {
+        field.classList.add('hidden');
+        input.value = '';
+        textarea.value = '';
+      }
+
+      backdrop.classList.remove('hidden');
+      backdrop.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('system-dialog-open');
+
+      const focusableSelector = 'button:not([disabled]), input:not([disabled]):not(.hidden), textarea:not([disabled]):not(.hidden)';
+
+      const finish = (result) => {
+        backdrop.classList.add('is-closing');
+        const cleanup = () => {
+          backdrop.classList.add('hidden');
+          backdrop.classList.remove('is-closing');
+          backdrop.setAttribute('aria-hidden', 'true');
+          document.body.classList.remove('system-dialog-open');
+          confirmButton.removeEventListener('click', onConfirm);
+          cancelButton.removeEventListener('click', onCancel);
+          closeButton.removeEventListener('click', onCancel);
+          backdrop.removeEventListener('mousedown', onBackdrop);
+          document.removeEventListener('keydown', onKeydown, true);
+          if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+          resolve(result);
+        };
+        window.setTimeout(cleanup, 170);
+      };
+
+      const onConfirm = () => {
+        if (mode === 'prompt') {
+          if (!activeField.reportValidity()) return;
+          finish(activeField.value);
+        } else finish(true);
+      };
+      const onCancel = () => finish(mode === 'prompt' ? null : false);
+      const onBackdrop = (event) => { if (event.target === backdrop) onCancel(); };
+      const onKeydown = (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onCancel();
+          return;
+        }
+        if (event.key === 'Tab') {
+          const focusable = [...dialog.querySelectorAll(focusableSelector)].filter((element) => element.offsetParent !== null);
+          if (!focusable.length) return;
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+          return;
+        }
+        const shouldSubmit = event.key === 'Enter' && (!multiline || event.ctrlKey || event.metaKey);
+        if (shouldSubmit && !event.isComposing) {
+          event.preventDefault();
+          onConfirm();
+        }
+      };
+
+      confirmButton.addEventListener('click', onConfirm);
+      cancelButton.addEventListener('click', onCancel);
+      closeButton.addEventListener('click', onCancel);
+      backdrop.addEventListener('mousedown', onBackdrop);
+      document.addEventListener('keydown', onKeydown, true);
+      window.requestAnimationFrame(() => {
+        if (mode === 'prompt') {
+          activeField.focus();
+          if (options.select !== false) activeField.select();
+        } else confirmButton.focus();
+      });
+    });
+  }
+
+  function enqueueDialog(options) {
+    const next = dialogQueue.then(() => showDialog(options), () => showDialog(options));
+    dialogQueue = next.then(() => undefined, () => undefined);
+    return next;
+  }
+
+  window.systemToast = showToast;
+  window.systemConfirm = (options) => enqueueDialog({ ...options, mode: 'confirm' });
+  window.systemPrompt = (options) => enqueueDialog({ ...options, mode: 'prompt' });
+})();

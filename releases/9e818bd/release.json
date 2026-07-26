@@ -1,0 +1,61 @@
+{
+  "compose": {
+    "releaseFile": "docker-compose.release.yml",
+    "releaseFileIsStandalone": true,
+    "sourceSnapshot": "docker-compose.yml"
+  },
+  "createdAt": "2026-07-26T11:21:06Z",
+  "deployableToAnotherHost": false,
+  "formatVersion": 1,
+  "images": {
+    "app": {
+      "created": "2026-07-26T16:25:06.837292532+07:00",
+      "localImageId": "sha256:5bc8b07f197b705ceca2becd1e39e0f51da0f67c5a65a98c5ee2af2cccabe465",
+      "localReference": "server-manager-remotee:release-9e818bd",
+      "ociLabels": {
+        "com.docker.compose.image.builder": "classic",
+        "org.opencontainers.image.created": "2026-07-26T09:23:33Z",
+        "org.opencontainers.image.revision": "9e818bdbdc4b",
+        "org.opencontainers.image.title": "Server Manager Remotee",
+        "org.opencontainers.image.version": "9e818bd"
+      },
+      "registryDigest": null,
+      "sizeBytes": 256342709
+    },
+    "dockerProxy": {
+      "created": "2026-07-26T16:24:05.870211396+07:00",
+      "localImageId": "sha256:67b41496a4b98f651fb2f155192e041fc792532cec32850280ae9720d24cafcf",
+      "localReference": "server-manager-docker-proxy:release-9e818bd",
+      "ociLabels": {
+        "com.docker.compose.image.builder": "classic",
+        "org.opencontainers.image.created": "2026-07-26T09:23:33Z",
+        "org.opencontainers.image.revision": "9e818bdbdc4b",
+        "org.opencontainers.image.title": "Server Manager Docker API Proxy",
+        "org.opencontainers.image.version": "9e818bd"
+      },
+      "registryDigest": null,
+      "sizeBytes": 36888110
+    },
+    "legacyRollback": {
+      "created": "2026-07-26T16:44:58.369620765+07:00",
+      "localImageId": "sha256:9e236e08d11335c09e2b1ef7700f1c42dbdbc7a18d2e699ba67996e87cf65f1e",
+      "localReference": "server-manager-legacy:rollback-9e818bd",
+      "ociLabels": {
+        "org.opencontainers.image.version": "22.04"
+      },
+      "registryDigest": null,
+      "sizeBytes": 713952509
+    }
+  },
+  "requiredValidation": [
+    "production preflight",
+    "pre-deployment backup",
+    "migration",
+    "health and metadata verification",
+    "production observation window"
+  ],
+  "runtimeCommit": "9e818bdbdc4bb2aa69b98c00e0797bcbc688cf62",
+  "runtimeRevision": "go-only-release-9e818bd",
+  "runtimeShortCommit": "9e818bd",
+  "validationCommit": "164a8e62cf31679bd185ddda932c90067ed3012c"
+}

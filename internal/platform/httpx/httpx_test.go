@@ -1,0 +1,81 @@
+package httpx
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestWriteErrorIncludesCompatibilityFields(t *testing.T) {
+	response := httptest.NewRecorder()
+	WriteError(response, &Error{
+		Status:  428,
+		Message: "reauthenticate",
+		Code:    "reauth_required",
+		Fields:  map[string]any{"reauthRequired": true},
+	})
+	if response.Code != 428 {
+		t.Fatalf("status = %d", response.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["error"] != "reauthenticate" || body["code"] != "reauth_required" || body["reauthRequired"] != true {
+		t.Fatalf("unexpected error body: %#v", body)
+	}
+	if response.Header().Get("Cache-Control") != "no-store" || response.Header().Get("Content-Type") != "application/json; charset=utf-8" {
+		t.Fatalf("missing compatibility headers: %v", response.Header())
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	handler := SecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+	if response.Header().Get("X-Frame-Options") != "DENY" || response.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("security headers = %v", response.Header())
+	}
+}
+
+func TestLimitRequestBodyRejectsKnownOversize(t *testing.T) {
+	called := false
+	handler := LimitRequestBody(4)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
+	request := httptest.NewRequest(http.MethodPost, "/api/test", strings.NewReader("12345"))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusRequestEntityTooLarge || called {
+		t.Fatalf("status=%d called=%v body=%q", response.Code, called, response.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["code"] != "request_too_large" || response.Header().Get("Connection") != "close" {
+		t.Fatalf("body=%#v headers=%v", body, response.Header())
+	}
+}
+
+func TestLimitRequestBodyCapsChunkedReads(t *testing.T) {
+	handler := LimitRequestBody(4)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, err := io.ReadAll(r.Body)
+		var maxErr *http.MaxBytesError
+		if !errors.As(err, &maxErr) {
+			t.Fatalf("read error = %v", err)
+		}
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+	}))
+	request := httptest.NewRequest(http.MethodPost, "/api/test", strings.NewReader("12345"))
+	request.ContentLength = -1
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d", response.Code)
+	}
+}

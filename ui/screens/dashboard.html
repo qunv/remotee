@@ -1,0 +1,97 @@
+<div id="docker-warning" class="notice hidden"></div>
+<div class="metric-grid">
+  <article class="metric-card accent-blue"><span class="metric-icon">◫</span><div><span class="metric-label">Containers</span><strong id="metric-containers">–</strong><small id="metric-containers-sub">Đang tải</small></div></article>
+  <article class="metric-card accent-green"><span class="metric-icon">●</span><div><span class="metric-label">Đang chạy</span><strong id="metric-running">–</strong><small id="metric-running-sub">Đang tải</small></div></article>
+  <article class="metric-card accent-purple"><span class="metric-icon">◈</span><div><span class="metric-label">Images</span><strong id="metric-images">–</strong><small>Docker images</small></div></article>
+  <article class="metric-card accent-amber"><span class="metric-icon">▣</span><div><span class="metric-label">Tài nguyên</span><strong id="metric-cpu">–</strong><small id="metric-memory">Đang tải</small></div></article>
+</div>
+
+<div id="metrics-warning" class="notice hidden"></div>
+<section class="resource-dashboard" aria-labelledby="resource-dashboard-title">
+  <article class="panel resource-panel">
+    <div class="panel-heading resource-heading">
+      <div><p class="eyebrow">HOST TELEMETRY</p><h3 id="resource-dashboard-title">Tải tài nguyên</h3></div>
+      <span id="metrics-live-status" class="live-status"><i></i> Đang lấy mẫu</span>
+    </div>
+    <div class="resource-gauges">
+      <article class="resource-gauge gauge-blue">
+        <div class="gauge-visual">
+          <svg viewBox="0 0 200 118" role="img" aria-label="Tải CPU"><path class="gauge-track" d="M18 102 A82 82 0 0 1 182 102" pathLength="100"></path><path id="gauge-cpu-arc" class="gauge-value" d="M18 102 A82 82 0 0 1 182 102" pathLength="100"></path></svg>
+          <div class="gauge-reading"><strong id="gauge-cpu-value">–</strong><span>%</span></div>
+        </div>
+        <h4>Tải CPU</h4><p id="gauge-cpu-detail">Đang lấy dữ liệu</p>
+      </article>
+      <article class="resource-gauge gauge-violet">
+        <div class="gauge-visual">
+          <svg viewBox="0 0 200 118" role="img" aria-label="RAM đang sử dụng"><path class="gauge-track" d="M18 102 A82 82 0 0 1 182 102" pathLength="100"></path><path id="gauge-memory-arc" class="gauge-value" d="M18 102 A82 82 0 0 1 182 102" pathLength="100"></path></svg>
+          <div class="gauge-reading"><strong id="gauge-memory-value">–</strong><span>%</span></div>
+        </div>
+        <h4>RAM sử dụng</h4><p id="gauge-memory-detail">Đang lấy dữ liệu</p>
+      </article>
+      <article class="resource-gauge gauge-amber">
+        <div class="gauge-visual">
+          <svg viewBox="0 0 200 118" role="img" aria-label="Tải đĩa"><path class="gauge-track" d="M18 102 A82 82 0 0 1 182 102" pathLength="100"></path><path id="gauge-disk-load-arc" class="gauge-value" d="M18 102 A82 82 0 0 1 182 102" pathLength="100"></path></svg>
+          <div class="gauge-reading"><strong id="gauge-disk-load-value">–</strong><span>%</span></div>
+        </div>
+        <h4>Tải I/O disk</h4><p id="gauge-disk-load-detail">Đang lấy dữ liệu</p>
+      </article>
+      <article class="resource-gauge gauge-green">
+        <div class="gauge-visual">
+          <svg viewBox="0 0 200 118" role="img" aria-label="Dung lượng đĩa đang sử dụng"><path class="gauge-track" d="M18 102 A82 82 0 0 1 182 102" pathLength="100"></path><path id="gauge-disk-use-arc" class="gauge-value" d="M18 102 A82 82 0 0 1 182 102" pathLength="100"></path></svg>
+          <div class="gauge-reading"><strong id="gauge-disk-use-value">–</strong><span>%</span></div>
+        </div>
+        <h4>Disk sử dụng</h4><p id="gauge-disk-use-detail">Đang lấy dữ liệu</p>
+      </article>
+    </div>
+  </article>
+
+  <article class="panel history-panel">
+    <div class="panel-heading chart-heading">
+      <div><p class="eyebrow">3-HOUR HISTORY</p><h3>Biểu đồ tải hệ thống</h3></div>
+      <span class="chart-window">3 giờ gần nhất · cuộn để zoom</span>
+    </div>
+    <div class="chart-legend" aria-hidden="true"><span class="legend-blue">CPU</span><span class="legend-violet">RAM</span><span class="legend-amber">Disk I/O</span></div>
+    <div class="history-chart-stage" data-metric-chart="resource">
+      <svg id="resource-history-chart" class="history-chart" viewBox="0 0 720 230" role="img" tabindex="0" aria-label="Lịch sử 3 giờ phần trăm tải CPU, RAM và disk; cuộn chuột để phóng to hoặc thu nhỏ"></svg>
+      <div id="resource-chart-tooltip" class="history-chart-tooltip hidden" role="status"></div>
+    </div>
+    <div class="chart-time-range"><span id="resource-chart-start">Bắt đầu</span><button type="button" data-metric-chart-reset>Đặt lại 3 giờ</button><span id="resource-chart-end">Bây giờ</span></div>
+  </article>
+</section>
+
+<section class="network-dashboard" aria-labelledby="network-dashboard-title">
+  <article class="panel network-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">NETWORK</p><h3 id="network-dashboard-title">Lưu lượng mạng</h3></div>
+      <span id="network-interface-count" class="chart-window">0 interface</span>
+    </div>
+    <div class="network-speeds">
+      <div class="network-speed download"><span class="network-direction">↓</span><div><small>DOWNLOAD</small><strong id="network-download-rate">–</strong></div></div>
+      <div class="network-speed upload"><span class="network-direction">↑</span><div><small>UPLOAD</small><strong id="network-upload-rate">–</strong></div></div>
+    </div>
+    <dl class="network-totals">
+      <div><dt>Đã nhận</dt><dd id="network-received-total">–</dd></div>
+      <div><dt>Đã gửi</dt><dd id="network-sent-total">–</dd></div>
+      <div><dt>Thời gian hoạt động</dt><dd id="system-uptime">–</dd></div>
+    </dl>
+    <div><span class="interface-label">INTERFACES</span><div id="network-interfaces" class="interface-list"><span class="interface-chip">Đang kiểm tra…</span></div></div>
+  </article>
+
+  <article class="panel network-chart-panel">
+    <div class="panel-heading chart-heading">
+      <div><p class="eyebrow">THROUGHPUT</p><h3>Tốc độ nhận / gửi</h3></div>
+      <span id="metrics-updated-at" class="chart-window">Chưa cập nhật</span>
+    </div>
+    <div class="chart-legend" aria-hidden="true"><span class="legend-green">Download</span><span class="legend-blue">Upload</span></div>
+    <div class="history-chart-stage" data-metric-chart="network">
+      <svg id="network-history-chart" class="history-chart network-history-chart" viewBox="0 0 720 230" role="img" tabindex="0" aria-label="Lịch sử 3 giờ tốc độ download và upload; cuộn chuột để phóng to hoặc thu nhỏ"></svg>
+      <div id="network-chart-tooltip" class="history-chart-tooltip hidden" role="status"></div>
+    </div>
+    <div class="chart-time-range"><span id="network-chart-start">Bắt đầu</span><button type="button" data-metric-chart-reset>Đặt lại 3 giờ</button><span id="network-chart-end">Bây giờ</span></div>
+  </article>
+</section>
+
+<div class="panel-grid dashboard-grid">
+  <article class="panel engine-panel"><div class="panel-heading"><div><p class="eyebrow">DOCKER ENGINE</p><h3>Thông tin máy chủ</h3></div><span class="engine-dot"></span></div><dl id="engine-details" class="details-list"><div><dt>Trạng thái</dt><dd>Đang kiểm tra</dd></div></dl></article>
+  <article class="panel quick-panel"><div class="panel-heading"><div><p class="eyebrow">QUICK GUIDE</p><h3>Quyền truy cập</h3></div></div><div id="role-summary" class="role-summary"></div><p class="muted small">Thao tác container chỉ khả dụng cho admin và operator. Chế độ chỉ đọc sẽ chặn mọi thay đổi.</p></article>
+</div>

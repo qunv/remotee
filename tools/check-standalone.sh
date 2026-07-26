@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+temporary="$(mktemp -d)"
+copy_root="$temporary/remotee"
+cleanup() {
+  docker image rm -f remotee-standalone-app:check remotee-standalone-proxy:check >/dev/null 2>&1 || true
+  if ! rm -rf "$temporary" 2>/dev/null; then
+    docker run --rm -v "$temporary:/cleanup" --entrypoint sh postgres:16 \
+      -c 'rm -rf /cleanup/* /cleanup/.[!.]* /cleanup/..?*' >/dev/null 2>&1 || true
+    rm -rf "$temporary" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+required=(
+  Dockerfile Makefile go.mod go.sum
+  config/app_config.json
+  db/migrations/001_initial_schema.sql
+  docker-compose.yml docker-compose.local.yml docker-compose.release.yml
+  ui/index.html
+  tools/backup-server-manager.sh tools/deploy-production.sh
+)
+for path in "${required[@]}"; do
+  [[ -e "$project_root/$path" ]] || {
+    echo "standalone project is missing: $path" >&2
+    exit 1
+  }
+done
+
+if find "$project_root" -type l -print -quit | grep -q .; then
+  echo "standalone project must not rely on symlinks" >&2
+  find "$project_root" -type l -print >&2
+  exit 1
+fi
+
+python3 - "$project_root" <<'PYSCAN'
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+forbidden = (
+    "remotee/test/smoke/",
+    "COPY remotee/",
+    "Dockerfile.remotee",
+    "../config/app_config.json",
+    "src/web/routes/file_routes.cpp",
+)
+violations = []
+for path in root.rglob("*"):
+    if not path.is_file() or path.name == "check-standalone.sh":
+        continue
+    if path.suffix != ".sh" and path.name not in {"Makefile", "Dockerfile"}:
+        continue
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    for needle in forbidden:
+        if needle in text:
+            violations.append(f"{path.relative_to(root)}: {needle}")
+if violations:
+    sys.stderr.write("standalone project still contains a parent-repository path\n")
+    sys.stderr.write("\n".join(violations) + "\n")
+    raise SystemExit(1)
+PYSCAN
+
+mkdir -p "$copy_root"
+(
+  cd "$project_root"
+  tar \
+    --exclude='./.git' \
+    --exclude='./.env' \
+    --exclude='./local-data' \
+    --exclude='./release-evidence' \
+    --exclude='./release-observation' \
+    -cf - .
+) | tar -xf - -C "$copy_root"
+
+cd "$copy_root"
+python3 -m json.tool config/app_config.json >/dev/null
+before="$(sha256sum internal/files/text_contract_generated.go | awk '{print $1}')"
+go generate ./internal/files
+after="$(sha256sum internal/files/text_contract_generated.go | awk '{print $1}')"
+[[ "$before" == "$after" ]] || {
+  echo "go generate changed the committed text contract" >&2
+  exit 1
+}
+
+gofmt -w .
+go test ./...
+go vet ./...
+CGO_ENABLED=0 go build ./cmd/server ./cmd/migrate ./cmd/docker-proxy
+
+generated_value="$(python3 - <<'PY'
+import secrets
+import sys
+sys.stdout.write(secrets.token_hex(24))
+PY
+)"
+database_name="SERVER_MANAGER_DATABASE_"'PASSWORD'
+security_name="SERVER_MANAGER_SECURITY_"'SECRET'
+metrics_name="SERVER_MANAGER_METRICS_"'TOKEN'
+env "$database_name=${generated_value:0:24}" \
+  "$security_name=$generated_value" \
+  "$metrics_name=${generated_value}${generated_value}" \
+  docker compose config >/dev/null
+docker compose -f docker-compose.local.yml config >/dev/null
+env "$database_name=${generated_value:0:24}" \
+  "$security_name=$generated_value" \
+  "$metrics_name=${generated_value}${generated_value}" \
+  SERVER_MANAGER_APP_IMAGE=remotee-standalone-app:test \
+  SERVER_MANAGER_DOCKER_PROXY_IMAGE=remotee-standalone-proxy:test \
+  docker compose -f docker-compose.release.yml config >/dev/null
+
+if [[ "${STANDALONE_DOCKER_BUILD:-false}" == true ]]; then
+  docker build --target app -t remotee-standalone-app:check .
+  docker build --target docker-proxy -t remotee-standalone-proxy:check .
+fi
+
+if [[ "${STANDALONE_RUNTIME:-false}" == true ]]; then
+  suffix="${RANDOM}$$"
+  port="${STANDALONE_PORT:-18081}"
+  project="remotee-standalone-$suffix"
+  app_container="remotee_standalone_app_$suffix"
+  proxy_container="remotee_standalone_proxy_$suffix"
+  postgres_container="remotee_standalone_postgres_$suffix"
+  local_network="remotee_standalone_local_$suffix"
+  docker_network="remotee_standalone_docker_$suffix"
+  app_image="remotee-standalone-app:$suffix"
+  proxy_image="remotee-standalone-proxy:$suffix"
+
+  runtime_cleanup() {
+    COMPOSE_PROJECT_NAME="$project" \
+    SERVER_MANAGER_LOCAL_APP_CONTAINER="$app_container" \
+    SERVER_MANAGER_LOCAL_DOCKER_PROXY_CONTAINER="$proxy_container" \
+    SERVER_MANAGER_LOCAL_POSTGRES_CONTAINER="$postgres_container" \
+    SERVER_MANAGER_LOCAL_NETWORK="$local_network" \
+    SERVER_MANAGER_LOCAL_DOCKER_NETWORK="$docker_network" \
+      docker compose -f docker-compose.local.yml down -v --remove-orphans >/dev/null 2>&1 || true
+    docker image rm -f "$app_image" "$proxy_image" >/dev/null 2>&1 || true
+  }
+  trap 'runtime_cleanup; cleanup' EXIT
+
+  mkdir -p local-data/workspace local-data/server local-data/stacks
+  COMPOSE_PROJECT_NAME="$project" APP_PORT="$port" \
+  SERVER_MANAGER_LOCAL_APP_CONTAINER="$app_container" \
+  SERVER_MANAGER_LOCAL_DOCKER_PROXY_CONTAINER="$proxy_container" \
+  SERVER_MANAGER_LOCAL_POSTGRES_CONTAINER="$postgres_container" \
+  SERVER_MANAGER_LOCAL_NETWORK="$local_network" \
+  SERVER_MANAGER_LOCAL_DOCKER_NETWORK="$docker_network" \
+  SERVER_MANAGER_LOCAL_APP_IMAGE="$app_image" \
+  SERVER_MANAGER_LOCAL_DOCKER_PROXY_IMAGE="$proxy_image" \
+    docker compose -f docker-compose.local.yml up -d --build --remove-orphans
+
+  APP_BASE_URL="http://127.0.0.1:$port" APP_CONTAINER="$app_container" \
+    DOCKER_PROXY_CONTAINER="$proxy_container" POSTGRES_CONTAINER="$postgres_container" \
+    test/smoke/cutover.sh
+  APP_CONTAINER="$app_container" DOCKER_PROXY_CONTAINER="$proxy_container" \
+    test/smoke/docker_proxy.sh
+
+  runtime_cleanup
+  trap cleanup EXIT
+fi
+
+printf 'standalone check passed: copy=%s go=test/vet/build compose=all generator=stable\n' "$copy_root"

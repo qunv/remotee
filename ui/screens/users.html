@@ -1,0 +1,9 @@
+<div class="section-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h3>Người dùng</h3><p class="muted">Tạo tài khoản, phân vai và cấp quyền vào từng site.</p></div><button id="add-user-button" class="button button-primary">+ Thêm người dùng</button></div>
+<section class="access-overview" aria-label="Tổng quan phân quyền">
+  <article><span class="access-icon icon-blue">♙</span><div><strong id="user-total">–</strong><small>Tổng tài khoản</small></div></article>
+  <article><span class="access-icon icon-violet">★</span><div><strong id="user-admin-count">–</strong><small>Quản trị viên</small></div></article>
+  <article><span class="access-icon icon-green">✓</span><div><strong id="user-active-count">–</strong><small>Đang hoạt động</small></div></article>
+  <p><strong>Nguyên tắc quyền</strong> Admin quản lý access và có quyền mọi site; operator vận hành Docker, viewer chỉ có thể quan sát.</p>
+</section>
+<div class="panel table-panel users-table-panel"><div class="table-wrap"><table><thead><tr><th>Người dùng</th><th>Vai trò</th><th>Site được cấp</th><th>Trạng thái</th><th>Khởi tạo</th><th class="actions-column">Thao tác</th></tr></thead><tbody id="users-table"><tr><td colspan="6" class="empty-state">Đang tải người dùng…</td></tr></tbody></table></div></div>
+<section class="site-directory" aria-labelledby="sites-heading"><div class="site-directory-heading"><div><p class="eyebrow">SITE DIRECTORY</p><h3 id="sites-heading">Site được quản lý</h3><p class="muted">Khai báo site một lần, rồi cấp quyền trực tiếp trong hồ sơ người dùng.</p></div><button id="add-site-button" class="button button-secondary">+ Thêm site</button></div><div id="sites-list" class="site-list"><p class="empty-state">Đang tải site…</p></div></section>

@@ -1,0 +1,56 @@
+<div class="chat-page-toolbar">
+  <div class="chat-page-summary">
+    <span class="chat-page-summary-icon" aria-hidden="true">✦</span>
+    <div><strong>Trung tâm hội thoại</strong><span>Nhắn tin, làm việc nhóm và chia sẻ tệp trong cùng một không gian.</span></div>
+  </div>
+  <button id="new-chat-button" class="button button-primary chat-new-button" type="button"><span aria-hidden="true">＋</span><span>Cuộc trò chuyện mới</span></button>
+</div>
+
+<section class="chat-workspace">
+  <aside class="chat-sidebar" aria-label="Danh sách cuộc trò chuyện">
+    <div class="chat-sidebar-heading">
+      <div class="chat-sidebar-title"><span class="chat-sidebar-title-icon" aria-hidden="true">◫</span><div><strong>Hộp thư</strong><small>Tất cả cuộc trò chuyện</small></div></div>
+      <span id="chat-unread-total" class="chat-unread-total hidden">0</span>
+    </div>
+    <label class="chat-search"><span aria-hidden="true">⌕</span><input id="chat-search" type="search" placeholder="Tìm tên hoặc nội dung gần nhất" autocomplete="off" /></label>
+    <div id="chat-conversation-list" class="chat-conversation-list"><div class="chat-list-empty">Đang tải…</div></div>
+  </aside>
+
+  <div id="chat-panel" class="chat-panel">
+    <header class="chat-panel-heading">
+      <button class="chat-mobile-back" type="button" data-chat-mobile-back aria-label="Quay lại danh sách cuộc trò chuyện">←</button>
+      <span id="chat-header-avatar" class="chat-avatar chat-header-avatar">?</span>
+      <div class="chat-panel-heading-copy"><h4 id="chat-header-name">Chọn một cuộc trò chuyện</h4><p id="chat-header-members">Tin nhắn được hiển thị tại đây</p></div>
+    </header>
+    <div id="chat-message-list" class="chat-message-list" aria-live="polite">
+      <div class="chat-welcome"><span>✦</span><strong>Bắt đầu trao đổi</strong><p>Chọn một cuộc trò chuyện hoặc tạo hội thoại mới để bắt đầu.</p></div>
+    </div>
+    <div id="chat-typing-indicator" class="chat-typing-indicator hidden" role="status" aria-live="polite"></div>
+    <form id="chat-composer" class="chat-composer">
+      <div id="chat-pending-files" class="chat-pending-files hidden"></div>
+      <div class="chat-composer-box">
+        <textarea id="chat-message-input" rows="1" maxlength="4000" placeholder="Viết tin nhắn…" disabled></textarea>
+        <div class="chat-composer-actions">
+          <div class="chat-composer-tools">
+            <button id="chat-attach-button" class="chat-tool-button" type="button" title="Chọn ảnh, video hoặc tệp từ thiết bị" disabled><span class="chat-tool-icon" aria-hidden="true">＋</span><span>Tệp máy</span></button>
+            <button id="chat-samba-button" class="chat-tool-button" type="button" title="Chọn tệp từ Samba" disabled><span class="chat-tool-icon" aria-hidden="true">▤</span><span>Tệp Samba</span></button>
+            <input id="chat-file-input" class="hidden" type="file" multiple />
+          </div>
+          <span class="chat-composer-hint">Enter để gửi · Shift + Enter xuống dòng</span>
+          <button id="chat-send-button" class="button button-primary chat-send-button" type="submit" disabled><span class="chat-send-label">Gửi</span><span aria-hidden="true">➤</span></button>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+<div id="new-chat-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="new-chat-title">
+  <form id="new-chat-form" class="modal-card chat-modal-card">
+    <div class="modal-heading"><div><p class="eyebrow">NEW CONVERSATION</p><h3 id="new-chat-title">Tạo cuộc trò chuyện</h3></div><button class="icon-button" type="button" data-close-chat-modal aria-label="Đóng">×</button></div>
+    <p class="field-help">Chọn một người để nhắn riêng, hoặc chọn từ hai người để tạo nhóm.</p>
+    <label id="chat-group-name-label" class="hidden">Tên nhóm<input id="chat-group-name" maxlength="100" placeholder="Ví dụ: Nhóm vận hành" /></label>
+    <label class="chat-member-search">Tìm người dùng<input id="chat-user-search" type="search" placeholder="Tên hoặc tài khoản" autocomplete="off" /></label>
+    <div id="chat-user-options" class="chat-user-options"></div>
+    <div class="modal-actions"><button class="button button-secondary" type="button" data-close-chat-modal>Huỷ</button><button id="create-chat-button" class="button button-primary" type="submit">Bắt đầu</button></div>
+  </form>
+</div>

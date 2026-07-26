@@ -1,0 +1,9 @@
+.git
+.env
+build
+.cache
+*.log
+local-data
+release-evidence
+release-observation
+releases

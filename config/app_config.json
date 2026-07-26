@@ -1,0 +1,46 @@
+{
+  "server": {
+    "listenPort": 80,
+    "sessionLifetimeSeconds": 2592000
+  },
+  "database": {
+    "host": "postgres",
+    "port": 5432,
+    "name": "benzen-database",
+    "user": "tuandvm",
+    "password": "change-me",
+    "postgres_data": "/var/lib/postgresql/data"
+  },
+  "files": {
+    "root": "/home/ubuntu/Workspace",
+    "removableRoots": [
+      "/host/media",
+      "/host/run-media",
+      "/host/mnt"
+    ],
+    "maxUploadBytes": 268435456,
+    "indexRefreshSeconds": 21600,
+    "indexBatchSize": 5000,
+    "indexIgnoredNames": [
+      ".git",
+      ".private-drive",
+      ".server-manager-chat",
+      "node_modules",
+      "build-vscode"
+    ]
+  },
+  "docker": {
+    "socket": "/var/run/docker.sock",
+    "readOnly": false,
+    "stackRoot": "/opt/server-manager/stacks",
+    "composeImportRoots": [
+      "/home/ubuntu/Server",
+      "/home/ubuntu/Workspace",
+      "/opt/server-manager/stacks"
+    ]
+  },
+  "security": {
+    "reauthenticationWindowSeconds": 300,
+    "secretKey": "server-manager-security-change-me"
+  }
+}

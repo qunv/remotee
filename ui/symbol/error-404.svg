@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 480" role="img" aria-labelledby="title description">
+  <title id="title">Không tìm thấy trang</title>
+  <desc id="description">Minh hoạ máy chủ, thư mục và kính lúp cho trạng thái lỗi 404.</desc>
+  <defs>
+    <linearGradient id="panel" x1="84" y1="48" x2="618" y2="432" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1d3565"/>
+      <stop offset="1" stop-color="#101b31"/>
+    </linearGradient>
+    <linearGradient id="primary" x1="214" y1="128" x2="512" y2="378" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#71a0ff"/>
+      <stop offset="0.5" stop-color="#4678f4"/>
+      <stop offset="1" stop-color="#8059e8"/>
+    </linearGradient>
+    <linearGradient id="folder" x1="214" y1="225" x2="471" y2="380" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6f9cff"/>
+      <stop offset="1" stop-color="#426de2"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(364 232) rotate(90) scale(214 300)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5e89ff" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#5e89ff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="90" y="48" width="552" height="412" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="22" stdDeviation="22" flood-color="#030817" flood-opacity="0.42"/>
+    </filter>
+    <filter id="softShadow" x="164" y="178" width="408" height="252" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#060c1d" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+
+  <ellipse cx="360" cy="414" rx="236" ry="34" fill="#061025" opacity="0.34"/>
+  <circle cx="360" cy="238" r="222" fill="url(#glow)"/>
+
+  <g opacity="0.62">
+    <circle cx="112" cy="132" r="5" fill="#8facff"/>
+    <circle cx="620" cy="106" r="4" fill="#9b81ff"/>
+    <circle cx="641" cy="337" r="6" fill="#6e97ff"/>
+    <circle cx="86" cy="349" r="4" fill="#8769ed"/>
+    <path d="M100 185h72M548 169h70M77 291h94M556 279h87" stroke="#8eabec" stroke-opacity="0.24" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 10"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="116" y="74" width="488" height="324" rx="42" fill="url(#panel)"/>
+    <rect x="117" y="75" width="486" height="322" rx="41" stroke="#9db7ef" stroke-opacity="0.2" stroke-width="2"/>
+  </g>
+
+  <path d="M156 116h408" stroke="#b8c9f0" stroke-opacity="0.13" stroke-width="2"/>
+  <circle cx="156" cy="96" r="5" fill="#ff7286"/>
+  <circle cx="174" cy="96" r="5" fill="#f7bf5b"/>
+  <circle cx="192" cy="96" r="5" fill="#5be0b2"/>
+
+  <g opacity="0.9">
+    <rect x="151" y="140" width="90" height="18" rx="9" fill="#89a9eb" fill-opacity="0.12"/>
+    <rect x="151" y="170" width="64" height="10" rx="5" fill="#89a9eb" fill-opacity="0.1"/>
+    <rect x="151" y="189" width="103" height="10" rx="5" fill="#89a9eb" fill-opacity="0.08"/>
+    <rect x="479" y="143" width="82" height="62" rx="14" fill="#8ba8e8" fill-opacity="0.08" stroke="#a7bfef" stroke-opacity="0.12"/>
+    <circle cx="501" cy="164" r="5" fill="#5be0b2"/>
+    <rect x="515" y="159" width="28" height="9" rx="4.5" fill="#a9bce6" fill-opacity="0.24"/>
+    <circle cx="501" cy="185" r="5" fill="#719cff"/>
+    <rect x="515" y="180" width="34" height="9" rx="4.5" fill="#a9bce6" fill-opacity="0.17"/>
+  </g>
+
+  <text x="360" y="232" fill="url(#primary)" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="128" font-weight="850" letter-spacing="-10" text-anchor="middle">404</text>
+
+  <g filter="url(#softShadow)">
+    <path d="M214 277c0-14.36 11.64-26 26-26h76l22 22h132c14.36 0 26 11.64 26 26v55c0 17.67-14.33 32-32 32H246c-17.67 0-32-14.33-32-32v-77Z" fill="url(#folder)"/>
+    <path d="M214 302h282v52c0 17.67-14.33 32-32 32H246c-17.67 0-32-14.33-32-32v-52Z" fill="#527eed"/>
+    <path d="M214 302h282" stroke="#c9d8ff" stroke-opacity="0.42" stroke-width="3"/>
+  </g>
+
+  <g transform="translate(429 267) rotate(9)">
+    <circle cx="47" cy="47" r="38" fill="#101b31" stroke="#e6edff" stroke-width="9"/>
+    <circle cx="47" cy="47" r="24" fill="#6d91f5" fill-opacity="0.12"/>
+    <path d="m75 75 32 32" stroke="#e6edff" stroke-width="12" stroke-linecap="round"/>
+    <path d="M31 47h32" stroke="#91afff" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <g transform="translate(165 318)">
+    <rect width="58" height="42" rx="11" fill="#101b31" stroke="#88a8ef" stroke-opacity="0.48" stroke-width="2"/>
+    <circle cx="14" cy="14" r="4" fill="#5be0b2"/>
+    <path d="M25 14h20M13 29h32" stroke="#a9bfef" stroke-width="4" stroke-linecap="round" opacity="0.64"/>
+  </g>
+
+  <path d="M278 411c23 10 51 15 82 15 33 0 63-6 87-17" stroke="#8daaf0" stroke-opacity="0.25" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 10"/>
+</svg>
