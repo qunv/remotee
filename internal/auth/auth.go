@@ -105,19 +105,39 @@ func (s *Service) adminIPAllowed(ctx context.Context, ip string) (bool, error) {
 	err := s.pool.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM admin_ip_allowlist WHERE enabled=TRUE) OR EXISTS(SELECT 1 FROM admin_ip_allowlist WHERE enabled=TRUE AND $1::inet <<= cidr)`, ip).Scan(&allowed)
 	return allowed, err
 }
-func (s *Service) createSession(ctx context.Context, p access.Principal, ip, ua string) (string, bool, error) {
-	key, err := cryptox.UUIDString()
+
+type sessionCredential struct {
+	ID        string
+	Token     string
+	TokenHash string
+}
+
+func newSessionCredential() (sessionCredential, error) {
+	id, err := cryptox.UUIDString()
 	if err != nil {
-		return "", false, err
+		return sessionCredential{}, err
+	}
+	token, err := cryptox.RandomToken(48)
+	if err != nil {
+		return sessionCredential{}, err
+	}
+	return sessionCredential{ID: id, Token: token, TokenHash: cryptox.SHA256Hex(token)}, nil
+}
+
+func (s *Service) createSession(ctx context.Context, p access.Principal, ip, ua string) (sessionCredential, bool, error) {
+	credential, err := newSessionCredential()
+	if err != nil {
+		return sessionCredential{}, false, err
 	}
 	var newDevice bool
-	err = s.pool.QueryRow(ctx, `WITH known AS (SELECT EXISTS(SELECT 1 FROM account_sessions WHERE user_id=$1 AND ip_address=$3::inet AND user_agent=$4 AND created_at>=NOW()-INTERVAL '90 days') value), inserted AS (INSERT INTO account_sessions(session_key,user_id,ip_address,user_agent,device_name,expires_at) VALUES($2::uuid,$1,$3::inet,$4,$5,NOW()+($6::bigint*INTERVAL '1 second')) RETURNING session_key), notice AS (INSERT INTO security_notifications(user_id,kind,title,message,details) SELECT $1,'new_login','Đăng nhập mới','Tài khoản vừa đăng nhập từ '||$5||' ('||$3||').',jsonb_build_object('ipAddress',$3,'deviceName',$5,'sessionKey',$2) FROM known WHERE NOT known.value RETURNING id) SELECT NOT known.value FROM known,inserted`, p.ID, key, ip, ua, deviceName(ua), s.cfg.Server.SessionLifetimeSeconds).Scan(&newDevice)
-	return key, newDevice, err
+	err = s.pool.QueryRow(ctx, `WITH known AS (SELECT EXISTS(SELECT 1 FROM account_sessions WHERE user_id=$1 AND ip_address=$4::inet AND user_agent=$5 AND created_at>=NOW()-INTERVAL '90 days') value), inserted AS (INSERT INTO account_sessions(session_key,token_hash,user_id,ip_address,user_agent,device_name,expires_at) VALUES($2::uuid,$3,$1,$4::inet,$5,$6,NOW()+($7::bigint*INTERVAL '1 second')) RETURNING session_key), notice AS (INSERT INTO security_notifications(user_id,kind,title,message,details) SELECT $1,'new_login','Đăng nhập mới','Tài khoản vừa đăng nhập từ '||$6||' ('||$4||').',jsonb_build_object('ipAddress',$4,'deviceName',$6) FROM known WHERE NOT known.value RETURNING id) SELECT NOT known.value FROM known,inserted`, p.ID, credential.ID, credential.TokenHash, ip, ua, deviceName(ua), s.cfg.Server.SessionLifetimeSeconds).Scan(&newDevice)
+	return credential, newDevice, err
 }
-func (s *Service) resolveSession(ctx context.Context, key string) (access.Principal, error) {
+func (s *Service) resolveSession(ctx context.Context, token string) (access.Principal, error) {
 	var p access.Principal
 	var role string
-	err := s.pool.QueryRow(ctx, `UPDATE account_sessions sess SET last_seen_at=CASE WHEN sess.last_seen_at<NOW()-INTERVAL '30 seconds' THEN NOW() ELSE sess.last_seen_at END FROM app_users u WHERE sess.session_key=$1::uuid AND sess.user_id=u.id AND sess.revoked_at IS NULL AND sess.expires_at>NOW() AND u.active=TRUE RETURNING u.id,u.username,u.display_name,u.role::text,sess.session_key::text`, key).Scan(&p.ID, &p.Username, &p.DisplayName, &role, &p.SessionKey)
+	tokenHash := cryptox.SHA256Hex(token)
+	err := s.pool.QueryRow(ctx, `UPDATE account_sessions sess SET last_seen_at=CASE WHEN sess.last_seen_at<NOW()-INTERVAL '30 seconds' THEN NOW() ELSE sess.last_seen_at END FROM app_users u WHERE sess.token_hash=$1 AND sess.user_id=u.id AND sess.revoked_at IS NULL AND sess.expires_at>NOW() AND u.active=TRUE RETURNING u.id,u.username,u.display_name,u.role::text,sess.session_key::text`, tokenHash).Scan(&p.ID, &p.Username, &p.DisplayName, &role, &p.SessionID)
 	if err != nil {
 		return p, err
 	}
@@ -193,9 +213,9 @@ func dangerous(r *http.Request) bool {
 	}
 	return strings.HasPrefix(p, "/api/file-shares") && r.Method == http.MethodDelete
 }
-func (s *Service) recentlyReauthenticated(ctx context.Context, key string) (bool, error) {
+func (s *Service) recentlyReauthenticated(ctx context.Context, sessionID string) (bool, error) {
 	var ok bool
-	err := s.pool.QueryRow(ctx, `SELECT reauthenticated_at IS NOT NULL AND reauthenticated_at>=NOW()-($2::bigint*INTERVAL '1 second') FROM account_sessions WHERE session_key=$1::uuid`, key, int64(s.cfg.Security.ReauthenticationWindow().Seconds())).Scan(&ok)
+	err := s.pool.QueryRow(ctx, `SELECT reauthenticated_at IS NOT NULL AND reauthenticated_at>=NOW()-($2::bigint*INTERVAL '1 second') FROM account_sessions WHERE session_key=$1::uuid`, sessionID, int64(s.cfg.Security.ReauthenticationWindow().Seconds())).Scan(&ok)
 	return ok, err
 }
 
@@ -253,7 +273,7 @@ func (s *Service) ResolveRequest(r *http.Request, admin bool, enforceDangerous b
 		return principal, httpx.Forbidden("Chức năng này chỉ dành cho quản trị viên.")
 	}
 	if enforceDangerous && !principal.APIToken && dangerous(r) {
-		ok, checkErr := s.recentlyReauthenticated(r.Context(), principal.SessionKey)
+		ok, checkErr := s.recentlyReauthenticated(r.Context(), principal.SessionID)
 		if checkErr != nil {
 			return principal, httpx.ServiceUnavailable("Không thể xác minh trạng thái bảo mật.", checkErr)
 		}
@@ -344,19 +364,19 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) error {
 			return httpx.Forbidden("Địa chỉ IP hiện tại không nằm trong allowlist quản trị viên.")
 		}
 	}
-	key, newDevice, err := s.createSession(r.Context(), p, ip, r.UserAgent())
+	credential, newDevice, err := s.createSession(r.Context(), p, ip, r.UserAgent())
 	if err != nil {
 		return httpx.ServiceUnavailable("Không thể tạo phiên đăng nhập an toàn.", err)
 	}
-	http.SetCookie(w, s.sessionCookie(key, s.cfg.Server.SessionLifetimeSeconds, time.Now().Add(s.cfg.Server.SessionLifetime())))
-	p.SessionKey = key
-	s.audit.Write(r.Context(), p.ID, "auth.login", "session", map[string]any{"sessionKey": key, "newDevice": newDevice})
+	http.SetCookie(w, s.sessionCookie(credential.Token, s.cfg.Server.SessionLifetimeSeconds, time.Now().Add(s.cfg.Server.SessionLifetime())))
+	p.SessionID = credential.ID
+	s.audit.Write(r.Context(), p.ID, "auth.login", "session", map[string]any{"newDevice": newDevice})
 	return httpx.OK(w, map[string]any{"user": s.userJSON(p), "newDevice": newDevice})
 }
 func (s *Service) logout(w http.ResponseWriter, r *http.Request) error {
 	p, _ := access.PrincipalFrom(r.Context())
-	if p.SessionKey != "" {
-		_, _ = s.pool.Exec(r.Context(), "UPDATE account_sessions SET revoked_at=COALESCE(revoked_at,NOW()) WHERE session_key=$1::uuid AND user_id=$2", p.SessionKey, p.ID)
+	if p.SessionID != "" {
+		_, _ = s.pool.Exec(r.Context(), "UPDATE account_sessions SET revoked_at=COALESCE(revoked_at,NOW()) WHERE session_key=$1::uuid AND user_id=$2", p.SessionID, p.ID)
 	}
 	http.SetCookie(w, s.sessionCookie("", -1, time.Unix(1, 0)))
 	s.audit.Write(r.Context(), p.ID, "auth.logout", "session", nil)
@@ -371,23 +391,23 @@ func (s *Service) VerifyPassword(ctx context.Context, userID int64, password str
 	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM app_users WHERE id=$1 AND active=TRUE AND password_hash=crypt($2,password_hash))`, userID, password).Scan(&valid)
 	return valid, err
 }
-func (s *Service) MarkReauthenticated(ctx context.Context, key string) error {
-	_, err := s.pool.Exec(ctx, "UPDATE account_sessions SET reauthenticated_at=NOW() WHERE session_key=$1::uuid AND revoked_at IS NULL AND expires_at>NOW()", key)
+func (s *Service) MarkReauthenticated(ctx context.Context, sessionID string) error {
+	_, err := s.pool.Exec(ctx, "UPDATE account_sessions SET reauthenticated_at=NOW() WHERE session_key=$1::uuid AND revoked_at IS NULL AND expires_at>NOW()", sessionID)
 	return err
 }
 func (s *Service) RotateSession(ctx context.Context, tx pgx.Tx, principal access.Principal) (*http.Cookie, error) {
-	if principal.SessionKey == "" {
-		return nil, fmt.Errorf("session key is empty")
+	if principal.SessionID == "" {
+		return nil, fmt.Errorf("session id is empty")
 	}
-	newKey, err := cryptox.UUIDString()
+	credential, err := newSessionCredential()
 	if err != nil {
 		return nil, err
 	}
 	tag, err := tx.Exec(ctx, `
-INSERT INTO account_sessions(session_key,user_id,ip_address,user_agent,device_name,created_at,last_seen_at,expires_at,reauthenticated_at)
-SELECT $2::uuid,user_id,ip_address,user_agent,device_name,created_at,NOW(),expires_at,reauthenticated_at
+INSERT INTO account_sessions(session_key,token_hash,user_id,ip_address,user_agent,device_name,created_at,last_seen_at,expires_at,reauthenticated_at)
+SELECT $2::uuid,$3,user_id,ip_address,user_agent,device_name,created_at,NOW(),expires_at,reauthenticated_at
 FROM account_sessions
-WHERE session_key=$1::uuid AND user_id=$3 AND revoked_at IS NULL AND expires_at>NOW()`, principal.SessionKey, newKey, principal.ID)
+WHERE session_key=$1::uuid AND user_id=$4 AND revoked_at IS NULL AND expires_at>NOW()`, principal.SessionID, credential.ID, credential.TokenHash, principal.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -398,13 +418,13 @@ WHERE session_key=$1::uuid AND user_id=$3 AND revoked_at IS NULL AND expires_at>
 INSERT INTO share_unlock_sessions(session_key,share_token,unlocked_at,expires_at)
 SELECT $2::uuid,share_token,unlocked_at,expires_at
 FROM share_unlock_sessions WHERE session_key=$1::uuid AND expires_at>NOW()
-ON CONFLICT(session_key,share_token) DO NOTHING`, principal.SessionKey, newKey); err != nil {
+ON CONFLICT(session_key,share_token) DO NOTHING`, principal.SessionID, credential.ID); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE account_sessions SET revoked_at=NOW() WHERE session_key=$1::uuid`, principal.SessionKey); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE account_sessions SET revoked_at=NOW() WHERE session_key=$1::uuid`, principal.SessionID); err != nil {
 		return nil, err
 	}
-	return s.sessionCookie(newKey, s.cfg.Server.SessionLifetimeSeconds, time.Now().Add(s.cfg.Server.SessionLifetime())), nil
+	return s.sessionCookie(credential.Token, s.cfg.Server.SessionLifetimeSeconds, time.Now().Add(s.cfg.Server.SessionLifetime())), nil
 }
 
 func DecodeObject(raw string) map[string]any {

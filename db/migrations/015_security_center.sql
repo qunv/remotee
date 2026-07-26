@@ -2,6 +2,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS account_sessions (
   session_key UUID PRIMARY KEY,
+  token_hash CHAR(64) NOT NULL,
   user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
   ip_address INET NOT NULL,
   user_agent TEXT NOT NULL DEFAULT '',
@@ -12,6 +13,8 @@ CREATE TABLE IF NOT EXISTS account_sessions (
   revoked_at TIMESTAMPTZ
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS account_sessions_token_hash_idx
+  ON account_sessions(token_hash);
 CREATE INDEX IF NOT EXISTS account_sessions_user_active_idx
   ON account_sessions(user_id, last_seen_at DESC)
   WHERE revoked_at IS NULL;

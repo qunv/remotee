@@ -27,7 +27,7 @@ type Principal struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Role        Role   `json:"role"`
-	SessionKey  string `json:"-"`
+	SessionID   string `json:"-"`
 	APIToken    bool   `json:"-"`
 }
 type key struct{}

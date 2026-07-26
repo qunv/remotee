@@ -25,10 +25,10 @@ func (s *Service) reauthenticate(w http.ResponseWriter, r *http.Request) error {
 	if !valid {
 		return httpx.Unauthorized("Mật khẩu không đúng.")
 	}
-	if p.SessionKey == "" {
+	if p.SessionID == "" {
 		return httpx.BadRequest("API token không thể tạo trạng thái xác thực lại.")
 	}
-	if err := s.auth.MarkReauthenticated(r.Context(), p.SessionKey); err != nil {
+	if err := s.auth.MarkReauthenticated(r.Context(), p.SessionID); err != nil {
 		return httpx.ServiceUnavailable("Không thể cập nhật trạng thái xác thực.", err)
 	}
 	s.audit.Write(r.Context(), p.ID, "security.reauthenticate", "session", nil)
@@ -36,7 +36,7 @@ func (s *Service) reauthenticate(w http.ResponseWriter, r *http.Request) error {
 }
 
 type accountSession struct {
-	SessionKey string `json:"sessionKey"`
+	SessionID  string `json:"sessionId"`
 	IPAddress  string `json:"ipAddress"`
 	UserAgent  string `json:"userAgent"`
 	DeviceName string `json:"deviceName"`
@@ -58,10 +58,10 @@ func (s *Service) listSessions(w http.ResponseWriter, r *http.Request) error {
 	items := make([]accountSession, 0)
 	for rows.Next() {
 		var v accountSession
-		if err := rows.Scan(&v.SessionKey, &v.IPAddress, &v.UserAgent, &v.DeviceName, &v.CreatedAt, &v.LastSeenAt, &v.ExpiresAt, &v.RevokedAt); err != nil {
+		if err := rows.Scan(&v.SessionID, &v.IPAddress, &v.UserAgent, &v.DeviceName, &v.CreatedAt, &v.LastSeenAt, &v.ExpiresAt, &v.RevokedAt); err != nil {
 			return err
 		}
-		v.Current = v.SessionKey == p.SessionKey
+		v.Current = v.SessionID == p.SessionID
 		v.Active = v.RevokedAt == ""
 		items = append(items, v)
 	}
@@ -70,24 +70,42 @@ func (s *Service) listSessions(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Service) revokeSession(w http.ResponseWriter, r *http.Request) error {
 	p, _ := access.PrincipalFrom(r.Context())
-	key := strings.TrimSpace(r.URL.Query().Get("sessionKey"))
-	if key == "" || key == p.SessionKey {
+	sessionID := strings.TrimSpace(r.URL.Query().Get("sessionId"))
+	if !validSessionID(sessionID) || sessionID == p.SessionID {
 		return httpx.BadRequest("Không thể thu hồi phiên hiện tại tại đây. Hãy dùng Đăng xuất.")
 	}
-	tag, err := s.pool.Exec(r.Context(), `UPDATE account_sessions SET revoked_at=COALESCE(revoked_at,NOW()) WHERE session_key=$1::uuid AND user_id=$2 AND revoked_at IS NULL`, key, p.ID)
+	tag, err := s.pool.Exec(r.Context(), `UPDATE account_sessions SET revoked_at=COALESCE(revoked_at,NOW()) WHERE session_key=$1::uuid AND user_id=$2 AND revoked_at IS NULL`, sessionID, p.ID)
 	if err != nil {
 		return httpx.ServiceUnavailable("Không thể thu hồi phiên đăng nhập.", err)
 	}
 	if tag.RowsAffected() == 0 {
 		return httpx.NotFound("Không tìm thấy phiên.")
 	}
-	s.audit.Write(r.Context(), p.ID, "security.session.revoke", key, nil)
+	s.audit.Write(r.Context(), p.ID, "security.session.revoke", sessionID, nil)
 	return httpx.OK(w, map[string]any{"ok": true})
+}
+
+func validSessionID(value string) bool {
+	if len(value) != 36 {
+		return false
+	}
+	for index, character := range value {
+		if index == 8 || index == 13 || index == 18 || index == 23 {
+			if character != '-' {
+				return false
+			}
+			continue
+		}
+		if !((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f') || (character >= 'A' && character <= 'F')) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Service) revokeOthers(w http.ResponseWriter, r *http.Request) error {
 	p, _ := access.PrincipalFrom(r.Context())
-	tag, err := s.pool.Exec(r.Context(), `UPDATE account_sessions SET revoked_at=NOW() WHERE user_id=$1 AND session_key<>$2::uuid AND revoked_at IS NULL AND expires_at>NOW()`, p.ID, p.SessionKey)
+	tag, err := s.pool.Exec(r.Context(), `UPDATE account_sessions SET revoked_at=NOW() WHERE user_id=$1 AND session_key<>$2::uuid AND revoked_at IS NULL AND expires_at>NOW()`, p.ID, p.SessionID)
 	if err != nil {
 		return httpx.ServiceUnavailable("Không thể thu hồi các phiên khác.", err)
 	}
