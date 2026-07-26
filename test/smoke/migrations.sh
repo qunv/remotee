@@ -5,7 +5,7 @@ postgres_container="${SMOKE_POSTGRES_CONTAINER:-server_manager_local_postgres}"
 network="${SMOKE_DOCKER_NETWORK:-server_manager_local}"
 image="${SMOKE_APP_IMAGE:-server-manager-remotee:local}"
 user="${SERVER_MANAGER_DATABASE_USER:-tuandvm}"
-password="${SERVER_MANAGER_DATABASE_PASSWORD:-120110}"
+password="${SERVER_MANAGER_DATABASE_PASSWORD:?set SERVER_MANAGER_DATABASE_PASSWORD}"
 database="remotee_migration_smoke_${RANDOM}_$$"
 
 cleanup() {
@@ -18,6 +18,9 @@ docker exec "$postgres_container" createdb -U "$user" "$database"
 for migration in db/migrations/*.sql; do
   docker exec -i "$postgres_container" psql -v ON_ERROR_STOP=1 -U "$user" -d "$database" <"$migration" >/dev/null
 done
+
+seeded_users="$(docker exec "$postgres_container" psql -At -v ON_ERROR_STOP=1 -U "$user" -d "$database" -c "SELECT COUNT(*) FROM app_users")"
+test "$seeded_users" = 0
 
 run_migrator() {
   docker run --rm --network "$network" \
@@ -46,4 +49,4 @@ test "$has_reauth" = t
 test "$has_public_unlock" = t
 test "$has_session_unlock" = t
 
-printf 'migration smoke passed: database=%s remotee_migrations=%s idempotent=yes\n' "$database" "$migration_count"
+printf 'migration smoke passed: database=%s remotee_migrations=%s seeded_users=%s idempotent=yes\n' "$database" "$migration_count" "$seeded_users"

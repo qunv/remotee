@@ -49,9 +49,13 @@ Tài liệu:
 
 ```bash
 cp .env.example .env
+# Fill the blank secrets in .env with independent random values.
+# Example generator: openssl rand -hex 32
 make local-up
 make smoke
 ```
+
+`SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD` is used only when the database has no active administrator. Supply it for the first startup of a fresh database, then remove it from `.env` or the production runtime environment after the administrator has been created. Existing installations with an active admin do not require it.
 
 Để chứng minh project không đọc bất kỳ file nào từ thư mục cha:
 
@@ -92,7 +96,7 @@ make deployment-rehearsal
 
 Docker daemon và Docker socket phải hoạt động để build/run topology Go-only, nhưng chỉ container `docker-proxy` được mount socket; app kết nối qua internal TCP network. Proxy dùng allowlist và không publish cổng ra host. Compose được ép dùng Docker Engine `/build` thay vì Docker-container BuildKit driver để không phải mở `exec`, archive, `/session` hoặc `/grpc`.
 
-Office Preview cần LibreOffice, đã được cài trong `Dockerfile`. Production bật Secure cookies, yêu cầu database/security/metrics secrets mạnh, giới hạn header/body và rate limit cho login/public password surfaces. `/metrics` yêu cầu `SERVER_MANAGER_METRICS_TOKEN`; admin đọc process/build/pgx snapshot tại `/api/system/operations`. `make release-build` inject version, commit, build time và dirty state vào binary cùng OCI labels. `make production-soak-smoke` chạy sustained read load và controlled restart; `make rollback-drill-smoke` chuyển port thật sang C++ rồi trở lại Go; `make deployment-rehearsal` kiểm tra preflight → backup → migration → immutable Compose → authenticated verify trên namespace cô lập. Production publish/deploy dùng [PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md). Kết quả gần nhất nằm trong [RELEASE_VALIDATION.md](docs/RELEASE_VALIDATION.md).
+Office Preview cần LibreOffice, đã được cài trong `Dockerfile`. Production bật Secure cookies, yêu cầu database/security/metrics secrets mạnh, không seed tài khoản quản trị bằng credential cố định, giới hạn header/body và rate limit cho login/public password surfaces. `/metrics` yêu cầu `SERVER_MANAGER_METRICS_TOKEN`; admin đọc process/build/pgx snapshot tại `/api/system/operations`. `make release-build` inject version, commit, build time và dirty state vào binary cùng OCI labels. `make production-soak-smoke` chạy sustained read load và controlled restart; `make rollback-drill-smoke` chuyển port thật sang C++ rồi trở lại Go; `make deployment-rehearsal` kiểm tra preflight → backup → migration → immutable Compose → authenticated verify trên namespace cô lập. Production publish/deploy dùng [PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md). Kết quả gần nhất nằm trong [RELEASE_VALIDATION.md](docs/RELEASE_VALIDATION.md).
 
 ## Cấu trúc chính
 

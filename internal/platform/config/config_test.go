@@ -57,6 +57,9 @@ func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 	t.Setenv("SERVER_MANAGER_MAX_REQUEST_BODY_BYTES", "8388608")
 	t.Setenv("SERVER_MANAGER_DATABASE_PASSWORD", "environment-password")
 	t.Setenv("SERVER_MANAGER_SECURITY_SECRET", "environment-secret-value")
+	t.Setenv("SERVER_MANAGER_BOOTSTRAP_ADMIN_USERNAME", "first-admin")
+	t.Setenv("SERVER_MANAGER_BOOTSTRAP_ADMIN_DISPLAY_NAME", "First Administrator")
+	t.Setenv("SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD", "strong-bootstrap-password")
 	t.Setenv("SERVER_MANAGER_SECURE_COOKIES", "true")
 	t.Setenv("SERVER_MANAGER_METRICS_TOKEN", strings.Repeat("m", 32))
 	t.Setenv("SERVER_MANAGER_OFFICE_PREVIEW_BINARY", "/runtime/libreoffice")
@@ -78,6 +81,9 @@ func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 	}
 	if cfg.Security.SecretKey != "environment-secret-value" || !cfg.Security.SecureCookies || cfg.Observability.MetricsToken != strings.Repeat("m", 32) {
 		t.Fatalf("security/observability settings not overridden: security=%+v observability=%+v", cfg.Security, cfg.Observability)
+	}
+	if cfg.Bootstrap.AdminUsername != "first-admin" || cfg.Bootstrap.AdminDisplayName != "First Administrator" || cfg.Bootstrap.AdminPassword != "strong-bootstrap-password" {
+		t.Fatalf("bootstrap settings not overridden: %+v", cfg.Bootstrap)
 	}
 	if cfg.Files.OfficePreviewBinary != "/runtime/libreoffice" || cfg.Files.OfficePreviewInputLimit() != 1048576 ||
 		cfg.Files.OfficePreviewOutputLimit() != 2097152 || cfg.Files.OfficePreviewTimeout() != 45*time.Second ||
@@ -159,6 +165,39 @@ func TestProductionSecurityValidationAcceptsStrongSecrets(t *testing.T) {
 	}
 	if err := cfg.Validate("/tmp/config/app_config.json"); err != nil {
 		t.Fatalf("strong production config rejected: %v", err)
+	}
+}
+
+func TestBootstrapDefaultsAndValidation(t *testing.T) {
+	cfg := Config{
+		Server:   ServerConfig{ListenPort: 80, SessionLifetimeSeconds: 3600},
+		Database: DatabaseConfig{Host: "postgres", Port: 5432, Name: "db", User: "user", Password: "database-password"},
+		Files:    FilesConfig{Root: "/tmp/files", MaxUploadBytes: 1024},
+		Docker:   DockerConfig{Socket: "/var/run/docker.sock"},
+		Security: SecurityConfig{ReauthenticationWindowSeconds: 300, SecretKey: "0123456789abcdef"},
+	}
+	if err := cfg.Validate("/tmp/config/app_config.json"); err != nil {
+		t.Fatalf("empty optional bootstrap config rejected: %v", err)
+	}
+	if cfg.Bootstrap.AdminUsername != "admin" || cfg.Bootstrap.AdminDisplayName != "Administrator" {
+		t.Fatalf("bootstrap defaults = %+v", cfg.Bootstrap)
+	}
+	cfg.Bootstrap.AdminPassword = "1201"
+	if err := cfg.Validate("/tmp/config/app_config.json"); err == nil || !strings.Contains(err.Error(), "bootstrap.adminPassword") {
+		t.Fatalf("weak bootstrap password error = %v", err)
+	}
+}
+
+func TestConfigRequiresDatabasePassword(t *testing.T) {
+	cfg := Config{
+		Server:   ServerConfig{ListenPort: 80, SessionLifetimeSeconds: 3600},
+		Database: DatabaseConfig{Host: "postgres", Port: 5432, Name: "db", User: "user"},
+		Files:    FilesConfig{Root: "/tmp/files", MaxUploadBytes: 1024},
+		Docker:   DockerConfig{Socket: "/var/run/docker.sock"},
+		Security: SecurityConfig{ReauthenticationWindowSeconds: 300, SecretKey: "0123456789abcdef"},
+	}
+	if err := cfg.Validate("/tmp/config/app_config.json"); err == nil || !strings.Contains(err.Error(), "database.password is required") {
+		t.Fatalf("missing database password error = %v", err)
 	}
 }
 

@@ -99,11 +99,16 @@ PY
 database_name="SERVER_MANAGER_DATABASE_"'PASSWORD'
 security_name="SERVER_MANAGER_SECURITY_"'SECRET'
 metrics_name="SERVER_MANAGER_METRICS_"'TOKEN'
+bootstrap_name="SERVER_MANAGER_BOOTSTRAP_ADMIN_"'PASSWORD'
 env "$database_name=${generated_value:0:24}" \
   "$security_name=$generated_value" \
   "$metrics_name=${generated_value}${generated_value}" \
   docker compose config >/dev/null
-docker compose -f docker-compose.local.yml config >/dev/null
+env "$database_name=${generated_value:0:24}" \
+  "$security_name=$generated_value" \
+  "$bootstrap_name=${generated_value:0:24}" \
+  "$metrics_name=${generated_value}${generated_value}" \
+  docker compose -f docker-compose.local.yml config >/dev/null
 env "$database_name=${generated_value:0:24}" \
   "$security_name=$generated_value" \
   "$metrics_name=${generated_value}${generated_value}" \
@@ -135,6 +140,10 @@ if [[ "${STANDALONE_RUNTIME:-false}" == true ]]; then
     SERVER_MANAGER_LOCAL_POSTGRES_CONTAINER="$postgres_container" \
     SERVER_MANAGER_LOCAL_NETWORK="$local_network" \
     SERVER_MANAGER_LOCAL_DOCKER_NETWORK="$docker_network" \
+    SERVER_MANAGER_DATABASE_PASSWORD="${generated_value:0:24}" \
+    SERVER_MANAGER_SECURITY_SECRET="$generated_value" \
+    SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD="${generated_value:0:24}" \
+    SERVER_MANAGER_METRICS_TOKEN="${generated_value}${generated_value}" \
       docker compose -f docker-compose.local.yml down -v --remove-orphans >/dev/null 2>&1 || true
     docker image rm -f "$app_image" "$proxy_image" >/dev/null 2>&1 || true
   }
@@ -149,9 +158,14 @@ if [[ "${STANDALONE_RUNTIME:-false}" == true ]]; then
   SERVER_MANAGER_LOCAL_DOCKER_NETWORK="$docker_network" \
   SERVER_MANAGER_LOCAL_APP_IMAGE="$app_image" \
   SERVER_MANAGER_LOCAL_DOCKER_PROXY_IMAGE="$proxy_image" \
+  SERVER_MANAGER_DATABASE_PASSWORD="${generated_value:0:24}" \
+  SERVER_MANAGER_SECURITY_SECRET="$generated_value" \
+  SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD="${generated_value:0:24}" \
+  SERVER_MANAGER_METRICS_TOKEN="${generated_value}${generated_value}" \
     docker compose -f docker-compose.local.yml up -d --build --remove-orphans
 
   APP_BASE_URL="http://127.0.0.1:$port" APP_CONTAINER="$app_container" \
+    SMOKE_PASSWORD="${generated_value:0:24}" \
     DOCKER_PROXY_CONTAINER="$proxy_container" POSTGRES_CONTAINER="$postgres_container" \
     test/smoke/cutover.sh
   APP_CONTAINER="$app_container" DOCKER_PROXY_CONTAINER="$proxy_container" \

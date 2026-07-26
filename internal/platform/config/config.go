@@ -23,6 +23,7 @@ type Config struct {
 	Files         FilesConfig         `json:"files"`
 	Docker        DockerConfig        `json:"docker"`
 	Security      SecurityConfig      `json:"security"`
+	Bootstrap     BootstrapConfig     `json:"bootstrap,omitempty"`
 	Observability ObservabilityConfig `json:"observability,omitempty"`
 	UI            UIConfig            `json:"ui,omitempty"`
 }
@@ -198,6 +199,24 @@ type SecurityConfig struct {
 	RequireSecureSecrets          bool   `json:"requireSecureSecrets,omitempty"`
 }
 
+type BootstrapConfig struct {
+	AdminUsername    string `json:"adminUsername,omitempty"`
+	AdminDisplayName string `json:"adminDisplayName,omitempty"`
+	AdminPassword    string `json:"adminPassword,omitempty"`
+}
+
+func (c BootstrapConfig) Normalized() BootstrapConfig {
+	c.AdminUsername = strings.TrimSpace(c.AdminUsername)
+	c.AdminDisplayName = strings.TrimSpace(c.AdminDisplayName)
+	if c.AdminUsername == "" {
+		c.AdminUsername = "admin"
+	}
+	if c.AdminDisplayName == "" {
+		c.AdminDisplayName = "Administrator"
+	}
+	return c
+}
+
 type ObservabilityConfig struct {
 	MetricsToken string `json:"metricsToken,omitempty"`
 }
@@ -292,6 +311,9 @@ func applyEnvironment(cfg *Config) error {
 	setString("SERVER_MANAGER_DATABASE_PASSWORD", &cfg.Database.Password)
 	setString("SERVER_MANAGER_DATABASE_SSL_MODE", &cfg.Database.SSLMode)
 	setString("SERVER_MANAGER_SECURITY_SECRET", &cfg.Security.SecretKey)
+	setString("SERVER_MANAGER_BOOTSTRAP_ADMIN_USERNAME", &cfg.Bootstrap.AdminUsername)
+	setString("SERVER_MANAGER_BOOTSTRAP_ADMIN_DISPLAY_NAME", &cfg.Bootstrap.AdminDisplayName)
+	setString("SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD", &cfg.Bootstrap.AdminPassword)
 	setBool("SERVER_MANAGER_SECURE_COOKIES", &cfg.Security.SecureCookies)
 	setBool("SERVER_MANAGER_REQUIRE_SECURE_SECRETS", &cfg.Security.RequireSecureSecrets)
 	setString("SERVER_MANAGER_METRICS_TOKEN", &cfg.Observability.MetricsToken)
@@ -315,6 +337,33 @@ func applyEnvironment(cfg *Config) error {
 	}
 	setString("REMOTEE_UI_ROOT", &cfg.UI.Root)
 	return errors.Join(problems...)
+}
+
+func validBootstrapUsername(value string) bool {
+	if len(value) < 3 || len(value) > 32 {
+		return false
+	}
+	for _, character := range value {
+		if (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
+			(character >= '0' && character <= '9') || character == '_' || character == '.' || character == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func weakBootstrapPassword(value string) bool {
+	if len([]rune(value)) < 12 {
+		return true
+	}
+	normalized := strings.ToLower(strings.TrimSpace(value))
+	known := map[string]struct{}{
+		"1201": {}, "120110": {}, "password": {}, "password123": {}, "changeme": {}, "change-me": {},
+		"admin": {}, "admin123": {}, "administrator": {},
+	}
+	_, exists := known[normalized]
+	return exists
 }
 
 func (c *Config) Validate(configPath string) error {
@@ -343,6 +392,9 @@ func (c *Config) Validate(configPath string) error {
 	if strings.TrimSpace(c.Database.User) == "" {
 		problems = append(problems, fmt.Errorf("database.user is required"))
 	}
+	if c.Database.Password == "" {
+		problems = append(problems, fmt.Errorf("database.password is required"))
+	}
 	if strings.TrimSpace(c.Files.Root) == "" {
 		problems = append(problems, fmt.Errorf("files.root is required"))
 	}
@@ -368,6 +420,16 @@ func (c *Config) Validate(configPath string) error {
 	}
 	if len(c.Security.SecretKey) < 16 {
 		problems = append(problems, fmt.Errorf("security.secretKey must contain at least 16 characters"))
+	}
+	c.Bootstrap = c.Bootstrap.Normalized()
+	if !validBootstrapUsername(c.Bootstrap.AdminUsername) {
+		problems = append(problems, fmt.Errorf("bootstrap.adminUsername must contain 3..32 safe characters"))
+	}
+	if len([]rune(c.Bootstrap.AdminDisplayName)) > 80 {
+		problems = append(problems, fmt.Errorf("bootstrap.adminDisplayName must contain at most 80 characters"))
+	}
+	if c.Bootstrap.AdminPassword != "" && weakBootstrapPassword(c.Bootstrap.AdminPassword) {
+		problems = append(problems, fmt.Errorf("bootstrap.adminPassword must contain at least 12 characters and must not be a known default"))
 	}
 	if c.Security.RequireSecureSecrets {
 		password := strings.ToLower(strings.TrimSpace(c.Database.Password))

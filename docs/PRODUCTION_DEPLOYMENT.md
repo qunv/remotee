@@ -57,6 +57,10 @@ SERVER_MANAGER_DATABASE_USER=tuandvm
 SERVER_MANAGER_DATABASE_PASSWORD=<strong value>
 SERVER_MANAGER_SECURITY_SECRET=<independent random value>
 SERVER_MANAGER_METRICS_TOKEN=<independent random value>
+# Required only when the database has no active administrator:
+SERVER_MANAGER_BOOTSTRAP_ADMIN_USERNAME=admin
+SERVER_MANAGER_BOOTSTRAP_ADMIN_DISPLAY_NAME=Administrator
+SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD=<strong one-time bootstrap value>
 SERVER_MANAGER_DATABASE_NETWORK=server_manager_shared
 SERVER_MANAGER_POSTGRES_CONTAINER=server_manager_postgres
 SERVER_MANAGER_WORKSPACE_ROOT=/home/ubuntu/Workspace
@@ -69,7 +73,7 @@ SERVER_MANAGER_PRODUCTION_SMOKE_USERNAME=<smoke account>
 SERVER_MANAGER_PRODUCTION_SMOKE_PASSWORD=<smoke account password>
 ```
 
-Không lưu smoke password hoặc production secrets trong Git.
+Không lưu smoke password hoặc production secrets trong Git. Sau khi ứng dụng đã tạo administrator đầu tiên thành công, xoá `SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD` khỏi runtime environment; các lần khởi động sau không cần biến này khi database đã có admin hoạt động.
 
 ## 3. Preflight
 

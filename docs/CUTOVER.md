@@ -94,6 +94,8 @@ make production-observe
 Local:
 
 ```bash
+cp .env.example .env
+# Điền database/security/metrics/bootstrap secrets trong .env.
 docker compose -f docker-compose.local.yml up -d --build --remove-orphans
 ```
 

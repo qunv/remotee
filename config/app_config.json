@@ -8,7 +8,7 @@
     "port": 5432,
     "name": "benzen-database",
     "user": "tuandvm",
-    "password": "change-me",
+    "password": "",
     "postgres_data": "/var/lib/postgresql/data"
   },
   "files": {
@@ -41,6 +41,10 @@
   },
   "security": {
     "reauthenticationWindowSeconds": 300,
-    "secretKey": "server-manager-security-change-me"
+    "secretKey": ""
+  },
+  "bootstrap": {
+    "adminUsername": "admin",
+    "adminDisplayName": "Administrator"
   }
 }

@@ -22,7 +22,7 @@ remotee/
 └── go.mod / go.sum
 ```
 
-Go migrations `020` and `021` are embedded in `internal/platform/migrate`. A new PostgreSQL database is bootstrapped with `db/migrations/001–019`, then the application or `remotee-migrate` applies the embedded migrations.
+Go migrations `020` and `021` are embedded in `internal/platform/migrate`. A new PostgreSQL database is bootstrapped with `db/migrations/001–019`, then the application or `remotee-migrate` applies the embedded migrations. Schema migrations never seed a known administrator password; on the first application startup, `SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD` must be supplied when no active admin exists.
 
 ## Independence rules
 

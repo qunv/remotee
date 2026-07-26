@@ -41,9 +41,11 @@ PY
 database_secret_name="SERVER_MANAGER_DATABASE_"'PASSWORD'
 security_secret_name="SERVER_MANAGER_SECURITY_"'SECRET'
 metrics_secret_name="SERVER_MANAGER_METRICS_"'TOKEN'
+bootstrap_secret_name="SERVER_MANAGER_BOOTSTRAP_ADMIN_"'PASSWORD'
 set_random_secret "$database_secret_name" 20
 set_random_secret "$security_secret_name" 32
 set_random_secret "$metrics_secret_name" 32
+set_random_secret "$bootstrap_secret_name" 20
 export SERVER_MANAGER_PRODUCTION_URL="${SERVER_MANAGER_REHEARSAL_URL:-http://127.0.0.1:18080}"
 export SERVER_MANAGER_HTTP_PORT="${SERVER_MANAGER_REHEARSAL_PORT:-18080}"
 export SERVER_MANAGER_BACKUP_ROOT=/tmp/server-manager-release-backups
@@ -54,7 +56,7 @@ export SERVER_MANAGER_SERVER_ROOT="$root/local-data/server"
 export SERVER_MANAGER_STACK_ROOT="$root/local-data/stacks"
 export SERVER_MANAGER_PRODUCTION_SMOKE_USERNAME=admin
 smoke_secret_name="SERVER_MANAGER_PRODUCTION_SMOKE_"'PASSWORD'
-printf -v "$smoke_secret_name" '%s%s' 12 01
+printf -v "$smoke_secret_name" '%s' "${!bootstrap_secret_name}"
 export "$smoke_secret_name"
 export DOCKER_READ_ONLY=true
 postgres_env_file=/tmp/server-manager-release-postgres.env

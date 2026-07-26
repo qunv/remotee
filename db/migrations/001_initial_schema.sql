@@ -40,7 +40,3 @@ DROP TRIGGER IF EXISTS app_users_updated_at ON app_users;
 CREATE TRIGGER app_users_updated_at
 BEFORE UPDATE ON app_users
 FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-
-INSERT INTO app_users (username, display_name, password_hash, role, active)
-VALUES ('admin', 'Administrator', crypt('1201', gen_salt('bf')), 'admin', TRUE)
-ON CONFLICT (username) DO NOTHING;

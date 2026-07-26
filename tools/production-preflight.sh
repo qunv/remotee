@@ -94,6 +94,22 @@ docker inspect "$postgres_container" >/dev/null
 database_user="${SERVER_MANAGER_DATABASE_USER:-tuandvm}"
 database_name="${SERVER_MANAGER_DATABASE_NAME:-benzen-database}"
 docker exec "$postgres_container" pg_isready -U "$database_user" -d "$database_name" >/dev/null
+schema_present="$(docker exec "$postgres_container" psql -At -v ON_ERROR_STOP=1 -U "$database_user" -d "$database_name" -c "SELECT to_regclass('public.app_users') IS NOT NULL")"
+if [[ "$schema_present" != t ]]; then
+  echo "Database schema is missing app_users; apply db/migrations/001-019 before deployment" >&2
+  exit 1
+fi
+admin_present="$(docker exec "$postgres_container" psql -At -v ON_ERROR_STOP=1 -U "$database_user" -d "$database_name" -c "SELECT EXISTS(SELECT 1 FROM app_users WHERE role='admin' AND active=TRUE)")"
+if [[ "$admin_present" != t ]]; then
+  [[ -n "${SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD:-}" ]] || {
+    echo "Database has no active administrator; set SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD for first startup" >&2
+    exit 1
+  }
+  [[ ${#SERVER_MANAGER_BOOTSTRAP_ADMIN_PASSWORD} -ge 12 ]] || {
+    echo "Bootstrap administrator password is shorter than 12 characters" >&2
+    exit 1
+  }
+fi
 
 ensure_image() {
   local reference="$1"

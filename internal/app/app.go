@@ -11,6 +11,7 @@ import (
 
 	"github.com/qunv/server-manager/remotee/internal/audit"
 	"github.com/qunv/server-manager/remotee/internal/auth"
+	"github.com/qunv/server-manager/remotee/internal/bootstrap"
 	"github.com/qunv/server-manager/remotee/internal/chat"
 	"github.com/qunv/server-manager/remotee/internal/dockerops"
 	"github.com/qunv/server-manager/remotee/internal/files"
@@ -49,6 +50,10 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	if err := migrate.Apply(ctx, db.Pool()); err != nil {
 		return fmt.Errorf("apply remotee migrations: %w", err)
 	}
+	if err := bootstrap.EnsureAdmin(ctx, db.Pool(), cfg.Bootstrap, logger); err != nil {
+		return err
+	}
+	cfg.Bootstrap.AdminPassword = ""
 
 	native := http.NewServeMux()
 	registry := observability.New()
