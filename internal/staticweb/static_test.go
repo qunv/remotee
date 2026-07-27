@@ -13,8 +13,11 @@ import (
 func TestOperationalShellAssetsAreServed(t *testing.T) {
 	root := t.TempDir()
 	for name, content := range map[string]string{
-		"index.html":            "<!doctype html><title>Remotee</title>",
+		"index.html":            "<!doctype html><title>Remotee</title><div id=\"app-shell\"></div>",
+		"login.html":            "<!doctype html><title>Login</title><form id=\"login-form\"></form>",
 		"404.html":              "not found",
+		"login.css":             ".login-screen{display:grid}",
+		"login.js":              "document.querySelector('#login-form')",
 		"tokens.css":            ":root{--canvas:#fff}",
 		"shell.css":             ".app-shell{display:grid}",
 		"dashboard.css":         ".dashboard-operations{display:grid}",
@@ -47,11 +50,21 @@ func TestOperationalShellAssetsAreServed(t *testing.T) {
 			t.Fatalf("GET %s content type = %q", route, contentType)
 		}
 	}
-	for _, route := range []string{"/assets/tokens.css", "/assets/shell.css", "/assets/dashboard.css", "/assets/docker-operations.css", "/assets/security-access.css", "/assets/activity-storage.css", "/assets/quality.css"} {
+	for _, route := range []string{"/assets/login.css", "/assets/tokens.css", "/assets/shell.css", "/assets/dashboard.css", "/assets/docker-operations.css", "/assets/security-access.css", "/assets/activity-storage.css", "/assets/quality.css"} {
 		assertAsset(route, "text/css")
 	}
-	for _, route := range []string{"/assets/i18n-catalog.js", "/assets/i18n.js", "/assets/security-center.js", "/assets/audit-workspace.js"} {
+	for _, route := range []string{"/assets/i18n-catalog.js", "/assets/i18n.js", "/assets/login.js", "/assets/security-center.js", "/assets/audit-workspace.js"} {
 		assertAsset(route, "javascript")
+	}
+	appResponse := httptest.NewRecorder()
+	mux.ServeHTTP(appResponse, httptest.NewRequest(http.MethodGet, "/dashboard", nil))
+	if !strings.Contains(appResponse.Body.String(), `id="app-shell"`) || strings.Contains(appResponse.Body.String(), `id="login-form"`) {
+		t.Fatal("authenticated routes must serve only the operational shell")
+	}
+	loginResponse := httptest.NewRecorder()
+	mux.ServeHTTP(loginResponse, httptest.NewRequest(http.MethodGet, "/login", nil))
+	if !strings.Contains(loginResponse.Body.String(), `id="login-form"`) || strings.Contains(loginResponse.Body.String(), `id="app-shell"`) {
+		t.Fatal("login route must serve an isolated authentication document")
 	}
 }
 

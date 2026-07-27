@@ -1,5 +1,6 @@
 const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, containers: [], images: [], stacks: [], discoveredStacks: [], stackPermissions: null, stackDetail: null, dockerView: 'stacks', users: [], sites: [], members: [], profile: null, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', chatConversations: [], chatUsers: [], chatConversationId: null, chatMessages: [], chatMessageSignature: '', chatPendingFiles: [], chatPendingSamba: [], chatSelectedUserIds: [], chatSambaPath: '', chatSambaItems: [], friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, dashboardStacks: [], dashboardAudit: [], auditEvents: [], systemMetrics: null, systemMetricHistory: [], notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
 let dashboardMetricsTimer = null;
+let redirectingToLogin = false;
 let healthNotificationTimer = null;
 let systemMetricsRequestInFlight = false;
 let systemMetricHistoryRequestInFlight = false;
@@ -74,8 +75,6 @@ const screenDefinitions = {
 };
 const screenTemplates = new Map();
 const themeStorageKey = 'remotee-theme';
-const rememberLoginStorageKey = 'remotee-remember-login';
-const rememberedUsernameStorageKey = 'remotee-remembered-username';
 const transferStateStorageKey = 'remotee-transfer-state';
 const fileViewStorageKey = 'remotee-file-view';
 const clientDriveDatabaseName = 'remotee-client-drives';
@@ -285,38 +284,6 @@ function updateUiSetting(name, value, restartPolling = false, savedMessageKey = 
   applyUiSettings(restartPolling);
   if (isMounted('settings')) syncSettingsControls();
   scheduleUserPreferencesSave(savedMessageKey);
-}
-
-function restoreLoginPreference() {
-  try {
-    const rememberUsername = (window.localStorage.getItem(rememberLoginStorageKey) || readCookie(rememberLoginStorageKey)) === 'true';
-    $('#login-remember').checked = rememberUsername;
-    if (rememberUsername) $('#login-username').value = window.localStorage.getItem(rememberedUsernameStorageKey) || readCookie(rememberedUsernameStorageKey);
-  } catch (_) {
-    const rememberUsername = readCookie(rememberLoginStorageKey) === 'true';
-    $('#login-remember').checked = rememberUsername;
-    if (rememberUsername) $('#login-username').value = readCookie(rememberedUsernameStorageKey);
-  }
-}
-
-function saveLoginPreference() {
-  const username = $('#login-username').value.trim();
-  try {
-    if ($('#login-remember').checked) {
-      window.localStorage.setItem(rememberLoginStorageKey, 'true');
-      window.localStorage.setItem(rememberedUsernameStorageKey, username);
-    } else {
-      window.localStorage.removeItem(rememberLoginStorageKey);
-      window.localStorage.removeItem(rememberedUsernameStorageKey);
-    }
-  } catch (_) { /* Login preference persistence is optional. */ }
-  if ($('#login-remember').checked) {
-    writeCookie(rememberLoginStorageKey, 'true');
-    writeCookie(rememberedUsernameStorageKey, username);
-  } else {
-    deleteCookie(rememberLoginStorageKey);
-    deleteCookie(rememberedUsernameStorageKey);
-  }
 }
 
 function escapeHtml(value = '') {
@@ -1072,6 +1039,8 @@ function handlePageOverscrollTouchEnd() {
 }
 
 function showLogin() {
+  if (redirectingToLogin) return;
+  redirectingToLogin = true;
   stopArchiveStatusPolling();
   activeArchiveJob = null;
   clearTransferState();
@@ -1084,40 +1053,14 @@ function showLogin() {
   resetFriendsLoading();
   presenceRevision += 1;
   stopHealthNotificationPolling();
-  closeNotificationPanel();
-  closeFriendsQuickPanel();
-  closeFriendsSidebar();
   state.user = null;
-  state.friends = [];
-  state.incomingFriendRequests = [];
-  state.friendAcceptances = [];
-  friendActionsInFlight.clear();
-  state.activityVisible = true;
-  state.stacks = [];
-  state.discoveredStacks = [];
-  state.stackPermissions = null;
-  state.stackDetail = null;
-  state.systemMetrics = null;
-  state.systemMetricHistory = [];
-  systemMetricHistoryRequestInFlight = false;
-  metricChartViewport = { startAt: 0, endAt: 0, followLive: true };
-  state.notifications = [];
-  state.notificationConditions = {};
   state.mountedScreen = null;
   state.screenVersion += 1;
-  $('#boot-screen')?.classList.add('hidden');
-  $('#app-shell').classList.add('hidden');
-  $('#login-screen').classList.remove('hidden');
-  $('#screen-root').replaceChildren();
   const currentPath = `${window.location.pathname}${window.location.search}`;
-  if (window.location.pathname !== '/login') {
-    const next = /^\/(?:dashboard|containers|files|chat|members|users|activity|profile|settings|security)(?:\?|$)/.test(currentPath)
-      ? `?next=${encodeURIComponent(currentPath)}`
-      : '';
-    window.history.replaceState({}, '', `/login${next}`);
-  }
-  renderNotifications();
-  renderFriends();
+  const next = /^\/(?:dashboard|containers|files|chat|members|users|activity|profile|settings|security)(?:\?|$)/.test(currentPath)
+    ? `?next=${encodeURIComponent(currentPath)}`
+    : '';
+  window.location.replace(`/login${next}`);
 }
 
 async function loadAccountSettingsFromDatabase() {
@@ -1155,7 +1098,6 @@ async function showApp(user) {
 
   restoreNotifications();
   $('#boot-screen')?.classList.add('hidden');
-  $('#login-screen').classList.add('hidden');
   $('#app-shell').classList.remove('hidden');
   syncWorkspaceContext();
   closeFriendsSidebar();
@@ -6112,16 +6054,6 @@ async function deleteSite(id) {
   try { await api(`/api/sites/${id}`, { method: 'DELETE' }); toast('Đã xoá site.', 'success'); await loadAccessControl(); } catch (error) { toast(error.message); }
 }
 
-async function login(event) {
-  event.preventDefault();
-  const button = $('#login-submit'); button.disabled = true; button.textContent = 'Đang đăng nhập…';
-  try {
-    const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username: $('#login-username').value.trim(), password: $('#login-password').value }) });
-    saveLoginPreference();
-    await showApp(data.user);
-  } catch (error) { toast(error.message, 'error', { title: 'Đăng nhập thất bại' }); } finally { button.disabled = false; button.innerHTML = 'Đăng nhập <span>→</span>'; }
-}
-
 async function logout() {
   await persistVideoProgress({ force: true });
   try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) { /* Local logout is still safe. */ }
@@ -6637,10 +6569,6 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-$('#login-form').addEventListener('submit', login);
-$('#login-remember').addEventListener('change', () => {
-  if (!$('#login-remember').checked) saveLoginPreference();
-});
 $('#logout-button').addEventListener('click', logout);
 $('#refresh-button')?.addEventListener('click', refreshScreen);
 $('#friends-sidebar-button')?.addEventListener('click', (event) => {
@@ -6899,7 +6827,6 @@ window.RemoteeCommandBridge = {
 
 state.fileViewMode = preferredFileViewMode();
 applyUiSettings();
-restoreLoginPreference();
 
 (async function bootstrap() {
   try { const data = await api('/api/auth/me'); await showApp(data.user); } catch (_) { showLogin(); }

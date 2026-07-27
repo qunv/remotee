@@ -190,6 +190,7 @@ func TestEveryReferencedI18nKeyExistsInBothCatalogs(t *testing.T) {
 		}
 	}
 	collectHTML(root, "index.html")
+	collectHTML(root, "login.html")
 	entries, err := os.ReadDir(filepath.Join(root, "screens"))
 	if err != nil {
 		t.Fatalf("read UI screens: %v", err)
@@ -266,7 +267,7 @@ func TestLanguageSelectorsOfferOnlySupportedLocales(t *testing.T) {
 		root string
 		name string
 	}{
-		{root, "index.html"},
+		{root, "login.html"},
 		{filepath.Join(root, "screens"), "settings.html"},
 	} {
 		source := readUIFile(t, file.root, file.name)
@@ -289,6 +290,31 @@ func optionValues(matches [][]string) []string {
 		}
 	}
 	return values
+}
+
+func TestLoginDocumentIsIsolatedFromAuthenticatedUI(t *testing.T) {
+	root := uiRootForTest(t)
+	login := readUIFile(t, root, "login.html")
+	index := readUIFile(t, root, "index.html")
+	for _, forbidden := range []string{`id="app-shell"`, `class="modal-backdrop`, `id="chat-pip"`, `/assets/app.js`, `/assets/chat.js`, `/assets/private-drive.js`, `/assets/command-palette.js`} {
+		if strings.Contains(login, forbidden) {
+			t.Fatalf("login.html must not include authenticated UI marker %q", forbidden)
+		}
+	}
+	for _, required := range []string{`id="login-form"`, `/assets/login.css`, `/assets/login.js`} {
+		if !strings.Contains(login, required) {
+			t.Fatalf("login.html missing isolated login marker %q", required)
+		}
+	}
+	if strings.Contains(index, `id="login-form"`) || strings.Contains(index, `id="login-screen"`) {
+		t.Fatal("index.html must not embed the login document")
+	}
+	catalogIndex := strings.Index(login, "/assets/i18n-catalog.js")
+	engineIndex := strings.Index(login, "/assets/i18n.js")
+	loginScriptIndex := strings.Index(login, "/assets/login.js")
+	if catalogIndex < 0 || engineIndex <= catalogIndex || loginScriptIndex <= engineIndex {
+		t.Fatal("login i18n catalog and engine must load before login.js")
+	}
 }
 
 func TestOperationalDomainScriptsRemainSplit(t *testing.T) {

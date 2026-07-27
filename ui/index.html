@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta id="theme-color" name="theme-color" content="#f4f7fb" />
     <title>Remotee</title>
-    <link rel="icon" href="/assets/symbol/favicon.svg?v=20260714-01" type="image/svg+xml" />
-    <link rel="stylesheet" href="/assets/styles.css?v=20260715-05" />
-    <link rel="stylesheet" href="/assets/tokens.css?v=20260727-01" />
-    <link rel="stylesheet" href="/assets/shell.css?v=20260727-02" />
+    <link rel="icon" href="/assets/symbol/favicon.svg?v=20260727-04" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/styles.css?v=20260727-04" />
+    <link rel="stylesheet" href="/assets/tokens.css?v=20260727-02" />
+    <link rel="stylesheet" href="/assets/shell.css?v=20260727-03" />
     <link rel="stylesheet" href="/assets/dashboard.css?v=20260727-01" />
     <link rel="stylesheet" href="/assets/docker-operations.css?v=20260727-01" />
     <link rel="stylesheet" href="/assets/security-access.css?v=20260727-01" />
@@ -22,69 +22,10 @@
 
     <section id="boot-screen" class="login-screen" aria-live="polite" aria-busy="true">
       <div class="login-card">
-        <div class="brand brand-large"><img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" />Remotee</div>
+        <div class="brand brand-large"><img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260727-04" alt="" /><span class="brand-wordmark"><span class="brand-wordmark-main">Remotee</span><span class="brand-wordmark-tag">server ops</span></span></div>
         <span class="upload-spinner" aria-hidden="true"></span>
         <h1 data-i18n="auth.restoring">Đang khôi phục phiên đăng nhập…</h1>
         <p class="muted" data-i18n="auth.restoringDetail">Đang xác thực và mở lại trang bạn vừa sử dụng.</p>
-      </div>
-    </section>
-
-    <section id="login-screen" class="login-screen hidden">
-      <div class="login-art" aria-hidden="true">
-        <span class="grid-lines"></span>
-        <span class="orb orb-one"></span>
-        <span class="orb orb-two"></span>
-      </div>
-      <label class="login-language-picker language-picker">
-        <span data-i18n="language.name">Ngôn ngữ</span>
-        <select data-language-select aria-label="Ngôn ngữ giao diện" data-i18n-attrs="aria-label:language.interface">
-          <option value="vi" data-i18n="language.vi">Tiếng Việt</option>
-          <option value="en" data-i18n="language.en">English</option>
-        </select>
-      </label>
-      <div class="login-layout">
-        <aside class="login-intro">
-          <div class="login-intro-brand"><img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" /><span>Remotee</span></div>
-          <div class="login-intro-copy">
-            <span class="login-security-badge"><span></span><span data-i18n="auth.securityBadge">Trung tâm điều khiển bảo mật</span></span>
-            <h1><span data-i18n="auth.heroLine1">Mọi dịch vụ máy chủ.</span><br /><span data-i18n="auth.heroLine2">Một nơi quản lý.</span></h1>
-            <p data-i18n="auth.heroDetail">Theo dõi tài nguyên, vận hành container và quản lý dữ liệu nội bộ trên một nền tảng thống nhất.</p>
-          </div>
-          <div class="login-feature-grid" aria-hidden="true">
-            <div><strong>Docker</strong><span>Container &amp; images</span></div>
-            <div><strong>Samba</strong><span data-i18n="auth.filesSharing">Tệp và chia sẻ</span></div>
-            <div><strong>Realtime</strong><span data-i18n="auth.realtimeMonitoring">Giám sát hệ thống</span></div>
-          </div>
-          <p class="login-intro-footer" data-i18n="auth.infrastructurePlatform">Private infrastructure management platform</p>
-        </aside>
-
-        <form id="login-form" class="login-card">
-          <div class="login-form-heading">
-            <p class="eyebrow" data-i18n="auth.welcomeBack">WELCOME BACK</p>
-            <h2 data-i18n="auth.signInTitle">Đăng nhập hệ thống</h2>
-            <p class="muted" data-i18n="auth.signInDetail">Nhập thông tin tài khoản để tiếp tục vào bảng điều khiển.</p>
-          </div>
-          <label>
-            <span data-i18n="auth.username">Tên đăng nhập</span>
-            <span class="login-input-shell">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-user"></use></svg>
-              <input id="login-username" name="username" autocomplete="username" placeholder="Nhập tên đăng nhập" data-i18n-attrs="placeholder:auth.usernamePlaceholder" value="" required />
-            </span>
-          </label>
-          <label>
-            <span data-i18n="auth.password">Mật khẩu</span>
-            <span class="login-input-shell">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-lock"></use></svg>
-              <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" data-i18n-attrs="placeholder:auth.passwordPlaceholder" value="" required />
-            </span>
-          </label>
-          <label class="login-remember">
-            <input id="login-remember" name="remember-username" type="checkbox" />
-            <span data-i18n="auth.remember">Nhớ tên đăng nhập trên thiết bị này</span>
-          </label>
-          <button id="login-submit" class="button button-primary button-wide login-submit" type="submit"><span data-i18n="auth.signIn">Đăng nhập</span><span aria-hidden="true">→</span></button>
-          <div class="login-trust"><span>✓</span><span data-i18n="auth.trust">Kết nối được bảo vệ và phiên đăng nhập được mã hoá</span></div>
-        </form>
       </div>
     </section>
 
@@ -92,8 +33,8 @@
       <a class="skip-link" href="#screen-root" data-i18n="nav.skip">Bỏ qua điều hướng</a>
       <aside class="sidebar">
         <a class="brand brand-home-link" href="/dashboard" data-screen="dashboard" aria-label="Về trang Tổng quan">
-          <img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" />
-          <span class="brand-product-copy"><strong>Remotee</strong><small data-i18n="shell.serverOperations">Server operations</small></span>
+          <img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260727-04" alt="" />
+          <span class="brand-product-copy"><strong class="brand-product-name">Remotee</strong><small data-i18n="shell.serverOperations">Server operations</small></span>
         </a>
         <nav class="navigation" aria-label="Điều hướng chính" data-i18n-attrs="aria-label:nav.main">
           <section class="nav-group" aria-labelledby="nav-monitor-label">
