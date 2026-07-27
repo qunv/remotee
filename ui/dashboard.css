@@ -1,0 +1,88 @@
+/* Operations-first dashboard */
+.dashboard-operations { display:grid; gap:18px; }
+.operations-health { display:grid; padding:20px 22px; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:18px; border:1px solid var(--line); border-left:4px solid var(--success); border-radius:var(--radius-lg); background:var(--surface); box-shadow:var(--shadow-sm); }
+.operations-health.is-warning { border-left-color:var(--warning); }
+.operations-health.is-critical { border-left-color:var(--danger); }
+.operations-health-main { display:flex; min-width:0; align-items:flex-start; gap:14px; }
+.operations-health-icon { display:grid; width:42px; height:42px; flex:0 0 auto; border-radius:10px; color:var(--success); background:var(--success-soft); font-size:18px; font-weight:850; place-items:center; }
+.is-warning .operations-health-icon { color:var(--warning); background:var(--warning-soft); }
+.is-critical .operations-health-icon { color:var(--danger); background:var(--danger-soft); }
+.operations-health h3 { margin:1px 0 4px; color:var(--ink); font-size:20px; letter-spacing:-.025em; }
+.operations-health p { margin:0; color:var(--muted); font-size:12px; }
+.operations-health-meta { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px 18px; }
+.operations-health-meta div { display:grid; gap:2px; text-align:right; }
+.operations-health-meta strong { color:var(--ink); font-size:14px; }
+.operations-health-meta small { color:var(--muted); font-size:9px; text-transform:uppercase; letter-spacing:.07em; }
+.operations-domain-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.operations-domain-card { min-width:0; padding:16px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--surface); }
+.operations-domain-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.operations-domain-heading span { color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.operations-domain-heading i { display:block; width:8px; height:8px; margin-top:3px; border-radius:50%; background:var(--success); }
+.operations-domain-card.is-warning .operations-domain-heading i { background:var(--warning); }
+.operations-domain-card.is-critical .operations-domain-heading i { background:var(--danger); }
+.operations-domain-primary { margin-top:11px; color:var(--ink); font-size:22px; font-weight:780; letter-spacing:-.03em; }
+.operations-domain-detail { min-height:34px; margin:4px 0 0; color:var(--muted); font-size:10px; line-height:1.5; }
+.operations-domain-stats { display:flex; margin-top:12px; padding-top:11px; gap:14px; border-top:1px solid var(--line); }
+.operations-domain-stats div { min-width:0; }
+.operations-domain-stats strong,.operations-domain-stats small { display:block; }
+.operations-domain-stats strong { color:var(--ink-soft); font-size:12px; }
+.operations-domain-stats small { margin-top:2px; color:var(--muted); font-size:8px; }
+.dashboard-main-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(300px,.65fr); gap:16px; }
+.dashboard-panel { min-width:0; overflow:hidden; }
+.dashboard-panel-heading { display:flex; min-height:66px; padding:15px 17px; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); }
+.dashboard-panel-heading h3 { margin:0; color:var(--ink); font-size:15px; }
+.dashboard-panel-heading p { margin:3px 0 0; color:var(--muted); font-size:10px; }
+.dashboard-panel-heading .button { flex:0 0 auto; }
+.attention-list { display:grid; }
+.attention-item { display:grid; min-height:74px; padding:13px 16px; grid-template-columns:8px minmax(0,1fr) auto; align-items:center; gap:12px; border-bottom:1px solid var(--line); }
+.attention-item:last-child { border-bottom:0; }
+.attention-marker { width:8px; height:8px; border-radius:50%; background:var(--warning); }
+.attention-item.is-critical .attention-marker { background:var(--danger); }
+.attention-item.is-info .attention-marker { background:var(--primary); }
+.attention-copy { min-width:0; }
+.attention-copy strong,.attention-copy small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.attention-copy strong { color:var(--ink-soft); font-size:11px; }
+.attention-copy small { margin-top:4px; color:var(--muted); font-size:9px; }
+.attention-severity { color:var(--warning); font-size:9px; font-weight:800; text-transform:uppercase; }
+.attention-item.is-critical .attention-severity { color:var(--danger); }
+.attention-empty { display:grid; min-height:210px; padding:28px; align-content:center; justify-items:center; color:var(--muted); text-align:center; }
+.attention-empty span { display:grid; width:38px; height:38px; margin-bottom:8px; border-radius:50%; color:var(--success); background:var(--success-soft); place-items:center; }
+.attention-empty strong { color:var(--ink-soft); font-size:12px; }
+.attention-empty p { margin:4px 0 0; font-size:10px; }
+.workload-table { width:100%; border-collapse:collapse; }
+.workload-table th { padding:9px 13px; color:var(--muted); background:var(--surface-subtle); font-size:8px; letter-spacing:.06em; text-align:left; text-transform:uppercase; }
+.workload-table td { padding:12px 13px; border-top:1px solid var(--line); color:var(--ink-soft); font-size:10px; }
+.workload-table tr:first-child td { border-top:0; }
+.workload-name { display:grid; gap:2px; }
+.workload-name strong { color:var(--ink); font-size:11px; }
+.workload-name small { color:var(--muted); font-size:8px; font-family:"SFMono-Regular",Consolas,monospace; }
+.workload-open { padding:0; border:0; color:var(--primary); background:transparent; font-size:10px; font-weight:750; cursor:pointer; }
+.telemetry-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr); gap:16px; }
+.telemetry-panel { padding:0; }
+.telemetry-summary { display:grid; padding:14px 16px 4px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.resource-gauge.compact-gauge { padding:10px; border:1px solid var(--line); border-radius:9px; background:var(--surface-subtle); text-align:center; }
+.compact-gauge .gauge-visual { height:64px; }
+.compact-gauge .gauge-reading strong { font-size:17px; }
+.compact-gauge h4 { margin:4px 0 0; font-size:9px; }
+.compact-gauge p { display:none; }
+.telemetry-chart { padding:6px 14px 14px; }
+.telemetry-chart .history-chart-stage { min-height:210px; }
+.network-compact { display:grid; padding:16px; gap:14px; }
+.network-speeds.compact-speeds { margin:0; }
+.network-details { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.network-details div { padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--surface-subtle); }
+.network-details dt { color:var(--muted); font-size:8px; text-transform:uppercase; }
+.network-details dd { margin:4px 0 0; color:var(--ink-soft); font-size:10px; font-weight:700; }
+.recent-activity-list { display:grid; }
+.recent-activity-item { display:grid; padding:12px 15px; grid-template-columns:minmax(0,1fr) auto; gap:12px; border-bottom:1px solid var(--line); }
+.recent-activity-item:last-child { border-bottom:0; }
+.recent-activity-item strong { display:block; color:var(--ink-soft); font-size:10px; }
+.recent-activity-item small { display:block; margin-top:3px; color:var(--muted); font-size:8px; }
+.recent-activity-item time { color:var(--muted); font-size:8px; white-space:nowrap; }
+.dashboard-support-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+.engine-panel,.quick-panel { padding:16px; }
+.engine-panel .panel-heading,.quick-panel .panel-heading { padding:0 0 12px; border-bottom:1px solid var(--line); }
+.details-list { margin-top:10px; }
+@media(max-width:1180px){.operations-domain-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-main-grid,.telemetry-grid{grid-template-columns:1fr}}
+@media(max-width:760px){.operations-health{grid-template-columns:1fr}.operations-health-meta{justify-content:flex-start}.operations-health-meta div{text-align:left}.operations-domain-grid,.dashboard-support-grid{grid-template-columns:1fr}.telemetry-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.workload-table th:nth-child(4),.workload-table td:nth-child(4){display:none}}
+@media(max-width:480px){.operations-health{padding:17px}.operations-domain-grid{grid-template-columns:1fr}.dashboard-panel-heading{align-items:flex-start;flex-direction:column}.dashboard-panel-heading .button{width:100%}.network-details{grid-template-columns:1fr}.workload-table th:nth-child(3),.workload-table td:nth-child(3){display:none}}

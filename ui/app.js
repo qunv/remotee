@@ -1,4 +1,4 @@
-const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, containers: [], images: [], stacks: [], discoveredStacks: [], stackPermissions: null, stackDetail: null, dockerView: 'stacks', users: [], sites: [], members: [], profile: null, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', chatConversations: [], chatUsers: [], chatConversationId: null, chatMessages: [], chatMessageSignature: '', chatPendingFiles: [], chatPendingSamba: [], chatSelectedUserIds: [], chatSambaPath: '', chatSambaItems: [], friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, systemMetrics: null, systemMetricHistory: [], notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
+const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, containers: [], images: [], stacks: [], discoveredStacks: [], stackPermissions: null, stackDetail: null, dockerView: 'stacks', users: [], sites: [], members: [], profile: null, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', chatConversations: [], chatUsers: [], chatConversationId: null, chatMessages: [], chatMessageSignature: '', chatPendingFiles: [], chatPendingSamba: [], chatSelectedUserIds: [], chatSambaPath: '', chatSambaItems: [], friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, dashboardStacks: [], dashboardAudit: [], systemMetrics: null, systemMetricHistory: [], notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
 let dashboardMetricsTimer = null;
 let healthNotificationTimer = null;
 let systemMetricsRequestInFlight = false;
@@ -1309,7 +1309,7 @@ async function refreshScreen() {
   const screen = state.screen;
   try {
     if (screen === 'dashboard') {
-      await Promise.all([loadDashboard(), loadSystemMetricHistory()]);
+      await Promise.all([loadDashboard(), loadDashboardOperations(), loadSystemMetricHistory()]);
       if (isMounted('dashboard')) await loadSystemMetrics();
       if (isMounted('dashboard')) startDashboardMetricsPolling();
     }
@@ -1630,6 +1630,79 @@ function setDockerStatus(online, message = '') {
   markWorkspaceUpdated();
 }
 
+function dashboardActiveAlerts() {
+  return state.notifications.filter((item) => item.type === 'system' && ['critical', 'warning'].includes(item.severity) && state.notificationConditions[item.condition] === item.severity);
+}
+
+function dashboardAttentionItems() {
+  const items = [];
+  if (state.dashboard && !state.dashboard.available) items.push({ severity: 'critical', title: 'Docker Engine không khả dụng', detail: state.dashboard.message || 'Docker daemon không phản hồi.' });
+  state.dashboardStacks.forEach((stack) => {
+    if (stack.state === 'partial') items.push({ severity: 'critical', title: `${stack.name} chạy một phần`, detail: `${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0} service đang chạy`, stackId: stack.id });
+    else if (stack.state === 'stopped' && Number(stack.serviceCount) > 0) items.push({ severity: 'warning', title: `${stack.name} đang dừng`, detail: `${Number(stack.serviceCount) || 0} service không hoạt động`, stackId: stack.id });
+    if (stack.hasPendingVersion) items.push({ severity: 'warning', title: `${stack.name} có cấu hình chưa deploy`, detail: `Phiên bản hiện tại v${Number(stack.version) || 0} chưa được áp dụng`, stackId: stack.id });
+  });
+  dashboardActiveAlerts().forEach((item) => items.push({ severity: item.severity, title: item.title, detail: item.message }));
+  return items.slice(0, 8);
+}
+
+function renderDashboardOperations() {
+  if (!isMounted('dashboard')) return;
+  const docker = state.dashboard || {};
+  const alerts = dashboardActiveAlerts();
+  const attention = dashboardAttentionItems();
+  const critical = attention.some((item) => item.severity === 'critical');
+  const warning = !critical && attention.length > 0;
+  const banner = $('#operations-health-banner');
+  banner.classList.toggle('is-critical', critical);
+  banner.classList.toggle('is-warning', warning);
+  $('#operations-health-icon').textContent = critical ? '!' : warning ? '!' : '✓';
+  $('#operations-health-title').textContent = critical ? 'Hệ thống cần xử lý ngay' : warning ? 'Hệ thống đang degraded' : 'Hệ thống đang ổn định';
+  $('#operations-health-summary').textContent = critical ? 'Có sự cố ảnh hưởng Docker, workload hoặc tài nguyên máy chủ.' : warning ? 'Một số workload hoặc cấu hình cần được xem xét.' : 'Docker, workload và các chỉ số đang trong ngưỡng bình thường.';
+  $('#operations-incident-count').textContent = String(attention.length);
+  const healthyStacks = state.dashboardStacks.filter((stack) => stack.state === 'running' && !stack.hasPendingVersion).length;
+  $('#operations-workload-summary').textContent = `${healthyStacks}/${state.dashboardStacks.length}`;
+  $('#operations-access-mode').textContent = docker.readOnly ? 'Read-only' : state.user?.role === 'viewer' ? 'View only' : 'Operational';
+  $('#dashboard-workload-attention').textContent = String(state.dashboardStacks.filter((stack) => stack.state !== 'running' || stack.hasPendingVersion).length);
+
+  const workloadCard = $('#dashboard-workload-card');
+  workloadCard.classList.toggle('is-critical', state.dashboardStacks.some((stack) => stack.state === 'partial'));
+  workloadCard.classList.toggle('is-warning', !workloadCard.classList.contains('is-critical') && state.dashboardStacks.some((stack) => stack.state !== 'running' || stack.hasPendingVersion));
+  const securityCritical = alerts.filter((item) => item.severity === 'critical').length;
+  const securityWarning = alerts.filter((item) => item.severity === 'warning').length;
+  $('#dashboard-security-primary').textContent = securityCritical ? 'Action required' : securityWarning ? 'Review alerts' : 'No critical findings';
+  $('#dashboard-security-detail').textContent = `${roleLabel(state.user?.role)} · ${docker.readOnly ? 'Docker read-only' : 'Docker operations enabled'}`;
+  $('#dashboard-security-critical').textContent = String(securityCritical);
+  $('#dashboard-security-warning').textContent = String(securityWarning);
+  const securityCard = $('#dashboard-security-card');
+  securityCard.classList.toggle('is-critical', securityCritical > 0);
+  securityCard.classList.toggle('is-warning', securityCritical === 0 && securityWarning > 0);
+
+  $('#dashboard-attention-list').innerHTML = attention.length ? attention.map((item) => `<article class="attention-item ${item.severity === 'critical' ? 'is-critical' : ''}"><span class="attention-marker"></span><div class="attention-copy"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.detail || '')}</small></div>${item.stackId ? `<button class="workload-open" type="button" data-dashboard-stack-id="${item.stackId}">Review</button>` : `<span class="attention-severity">${item.severity}</span>`}</article>`).join('') : '<div class="attention-empty"><span>✓</span><strong>Không có việc cần xử lý</strong><p>Không phát hiện incident hoặc workload degraded.</p></div>';
+
+  const sortedStacks = [...state.dashboardStacks].sort((left, right) => Number(right.state !== 'running' || right.hasPendingVersion) - Number(left.state !== 'running' || left.hasPendingVersion) || String(left.name).localeCompare(String(right.name), 'vi'));
+  $('#dashboard-workload-table').innerHTML = sortedStacks.length ? sortedStacks.map((stack) => { const meta = stackStateMeta(stack.state); return `<tr><td><span class="workload-name"><strong>${escapeHtml(stack.name)}</strong><small>${escapeHtml(stack.key)}</small></span></td><td><span class="stack-runtime-pill ${meta.className}"><i></i>${meta.label}</span></td><td>${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0}</td><td>v${Number(stack.version) || 0}</td><td>${stack.hasPendingVersion ? '<span class="state-pill state-created">Pending</span>' : '<span class="muted">Current</span>'}</td><td><button class="workload-open" type="button" data-dashboard-stack-id="${stack.id}">Open</button></td></tr>`; }).join('') : '<tr><td colspan="6" class="empty-state">Chưa có ứng dụng Compose được quản lý.</td></tr>';
+
+  const activity = $('#dashboard-recent-activity');
+  if (state.user?.role !== 'admin') activity.innerHTML = '<div class="attention-empty"><span>◎</span><strong>Audit dành cho quản trị viên</strong><p>Role hiện tại không có quyền đọc nhật ký quản trị.</p></div>';
+  else activity.innerHTML = state.dashboardAudit.length ? state.dashboardAudit.slice(0, 6).map((event) => `<article class="recent-activity-item"><div><strong>${escapeHtml(event.actor)} · ${escapeHtml(event.action)}</strong><small>${escapeHtml(event.target)}</small></div><time>${escapeHtml(notificationTime(new Date(event.createdAt).getTime()))}</time></article>`).join('') : '<div class="attention-empty"><span>✓</span><strong>Chưa có thay đổi gần đây</strong></div>';
+}
+
+async function loadDashboardOperations() {
+  const requests = [api('/api/docker/stacks')];
+  if (state.user?.role === 'admin') requests.push(api('/api/audit'));
+  const results = await Promise.allSettled(requests);
+  if (!isMounted('dashboard')) return;
+  state.dashboardStacks = results[0].status === 'fulfilled' ? results[0].value.items || [] : [];
+  state.dashboardAudit = state.user?.role === 'admin' && results[1]?.status === 'fulfilled' ? results[1].value.items || [] : [];
+  renderDashboardOperations();
+}
+
+async function openDashboardStack(id) {
+  await navigate('containers');
+  if (isMounted('containers')) openStackDetail(Number(id));
+}
+
 async function loadDashboard() {
   const data = await api('/api/dashboard');
   if (!isMounted('dashboard')) return;
@@ -1644,6 +1717,7 @@ async function loadDashboard() {
     ['containers', 'running', 'images', 'cpu'].forEach((name) => $(`#metric-${name}`).textContent = '–');
     $('#metric-memory').textContent = 'Docker chưa sẵn sàng';
     $('#engine-details').innerHTML = `<div><dt>Trạng thái</dt><dd>Không kết nối được</dd></div>`;
+    renderDashboardOperations();
     return;
   }
   warning.classList.add('hidden');
@@ -1658,6 +1732,7 @@ async function loadDashboard() {
   $('#engine-details').innerHTML = [
     ['Docker version', docker.serverVersion], ['Operating system', docker.operatingSystem], ['Docker root', docker.rootDir], ['Chế độ truy cập', docker.readOnly ? 'Chỉ đọc' : 'Có thể vận hành']
   ].map(([key, value]) => `<div><dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value || '–')}</dd></div>`).join('');
+  renderDashboardOperations();
 }
 
 function stopDashboardMetricsPolling() {
@@ -2072,6 +2147,9 @@ function renderSystemMetrics(data) {
 
   const interfaces = Array.isArray(network.interfaces) ? [...network.interfaces].sort((left, right) => Number(Boolean(right.primary)) - Number(Boolean(left.primary)) || Number(right.state === 'up') - Number(left.state === 'up') || String(left.name).localeCompare(String(right.name))) : [];
   $('#network-interface-count').textContent = `${interfaces.length} interface`;
+  const primaryInterfaces = interfaces.filter((item) => item.primary);
+  $('#network-primary-summary').textContent = primaryInterfaces.map((item) => item.name).join(', ') || 'Không xác định';
+  $('#network-health-summary').textContent = primaryInterfaces.some((item) => item.state === 'up') || (!primaryInterfaces.length && interfaces.some((item) => item.state === 'up')) ? 'Healthy' : 'Degraded';
   const visibleInterfaces = interfaces.slice(0, 8);
   $('#network-interfaces').innerHTML = visibleInterfaces.length ? `${visibleInterfaces.map((item) => `<span class="interface-chip ${item.state === 'up' ? 'is-up' : ''} ${item.primary ? 'is-primary' : ''}"><i></i>${escapeHtml(item.name)}${item.primary ? '<b>Chính</b>' : ''}<small>↓ ${escapeHtml(formatRate(item.receivedBytesPerSecond))} · ↑ ${escapeHtml(formatRate(item.transmittedBytesPerSecond))}</small></span>`).join('')}${interfaces.length > visibleInterfaces.length ? `<span class="interface-chip">+${interfaces.length - visibleInterfaces.length} interface khác</span>` : ''}` : '<span class="interface-chip">Không tìm thấy interface mạng</span>';
 
@@ -2092,6 +2170,19 @@ function renderSystemMetrics(data) {
   status.classList.remove('stale');
   status.innerHTML = `<i></i> Trực tiếp · ${uiSettings.dashboardRefreshSeconds} giây`;
   $('#metrics-warning').classList.add('hidden');
+  const cpuValue = percent(cpu.usagePercent);
+  const memoryValue = percent(memory.usagePercent);
+  const diskLoadValue = percent(disk.loadPercent);
+  const diskUseValue = percent(disk.usagePercent);
+  $('#dashboard-host-detail').textContent = `CPU ${cpuValue.toFixed(1)}% · RAM ${memoryValue.toFixed(1)}% · I/O ${diskLoadValue.toFixed(1)}%`;
+  $('#metric-cpu').textContent = `${cpuValue.toFixed(1)}%`;
+  const hostPeak = Math.max(cpuValue, memoryValue, diskLoadValue);
+  $('#dashboard-host-card').classList.toggle('is-critical', hostPeak >= uiSettings.criticalThreshold);
+  $('#dashboard-host-card').classList.toggle('is-warning', hostPeak >= uiSettings.warningThreshold && hostPeak < uiSettings.criticalThreshold);
+  $('#dashboard-storage-card').classList.toggle('is-critical', diskUseValue >= uiSettings.criticalThreshold);
+  $('#dashboard-storage-card').classList.toggle('is-warning', diskUseValue >= uiSettings.warningThreshold && diskUseValue < uiSettings.criticalThreshold);
+  markWorkspaceUpdated(updatedAt);
+  renderDashboardOperations();
 }
 
 async function loadSystemMetrics() {
@@ -6117,6 +6208,8 @@ document.addEventListener('click', async (event) => {
     renderNotifications();
   }
   if (state.notificationOpen && !isNotificationInteraction) closeNotificationPanel();
+  const dashboardStack = event.target.closest('[data-dashboard-stack-id]');
+  if (dashboardStack) { event.preventDefault(); await openDashboardStack(Number(dashboardStack.dataset.dashboardStackId)); return; }
   const nav = event.target.closest('[data-screen]');
   if (nav) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

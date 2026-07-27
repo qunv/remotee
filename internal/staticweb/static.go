@@ -27,7 +27,7 @@ func Register(mux *http.ServeMux, root string) error {
 			_, _ = w.Write(index)
 		})
 	}
-	assets := map[string]string{"/assets/favicon.svg": "symbol/favicon.svg", "/assets/styles.css": "styles.css", "/assets/tokens.css": "tokens.css", "/assets/shell.css": "shell.css", "/assets/motion.css": "motion.css", "/assets/private-drive.css": "private-drive.css", "/assets/i18n.js": "i18n.js", "/assets/ui-feedback.js": "ui-feedback.js", "/assets/app.js": "app.js", "/assets/private-drive.js": "private-drive.js", "/assets/chat.js": "chat.js", "/assets/command-palette.js": "command-palette.js"}
+	assets := map[string]string{"/assets/favicon.svg": "symbol/favicon.svg", "/assets/styles.css": "styles.css", "/assets/tokens.css": "tokens.css", "/assets/shell.css": "shell.css", "/assets/dashboard.css": "dashboard.css", "/assets/motion.css": "motion.css", "/assets/private-drive.css": "private-drive.css", "/assets/i18n.js": "i18n.js", "/assets/ui-feedback.js": "ui-feedback.js", "/assets/app.js": "app.js", "/assets/private-drive.js": "private-drive.js", "/assets/chat.js": "chat.js", "/assets/command-palette.js": "command-palette.js"}
 	for route, name := range assets {
 		file := filepath.Join(root, name)
 		mux.HandleFunc("GET "+route, func(w http.ResponseWriter, r *http.Request) { serve(w, r, file) })
