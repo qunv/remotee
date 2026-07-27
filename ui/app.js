@@ -2210,6 +2210,7 @@ async function loadSystemMetrics() {
 
 const stackKeepSecretMarker = '__REMOTEE_KEEP_SECRET__';
 const dockerViewStorageKey = 'remotee-docker-view';
+let stackHealthFilter = 'all';
 
 function setDockerView(view, persist = true) {
   const next = ['stacks', 'containers', 'images'].includes(view) ? view : 'stacks';
@@ -2235,32 +2236,56 @@ function stackActionButton(stack, action, label, tone = 'button-secondary') {
   return `<button class="button button-small ${tone}" type="button" data-stack-action="${action}" data-stack-id="${stack.id}">${label}</button>`;
 }
 
+function stackMatchesHealthFilter(stack) {
+  if (stackHealthFilter === 'attention') return stack.state === 'partial' || stack.state === 'stopped' || stack.state === 'not-created' || stack.hasPendingVersion;
+  if (stackHealthFilter === 'running') return stack.state === 'running';
+  if (stackHealthFilter === 'stopped') return stack.state === 'stopped' || stack.state === 'not-created';
+  if (stackHealthFilter === 'pending') return Boolean(stack.hasPendingVersion);
+  return true;
+}
+
+function setStackHealthFilter(filter) {
+  stackHealthFilter = ['all', 'attention', 'running', 'stopped', 'pending'].includes(filter) ? filter : 'all';
+  $$('[data-stack-filter]').forEach((button) => button.classList.toggle('is-active', button.dataset.stackFilter === stackHealthFilter));
+  renderStacks();
+}
+
 function renderStacks() {
   const grid = $('#stacks-grid');
   if (!grid || !isMounted('containers')) return;
   const query = ($('#stack-search')?.value || '').trim().toLowerCase();
-  const stacks = state.stacks.filter((stack) => [stack.name, stack.key, stack.description].some((value) => String(value || '').toLowerCase().includes(query)));
+  const stacks = state.stacks.filter((stack) => stackMatchesHealthFilter(stack)
+    && [stack.name, stack.key, stack.description].some((value) => String(value || '').toLowerCase().includes(query)));
   const canOperate = state.stackPermissions?.canOperate && !state.stackPermissions?.readOnly && state.stackPermissions?.composeAvailable;
   $('#add-stack-button')?.classList.toggle('hidden', !canOperate);
   $('#stack-count').textContent = state.stacks.length;
-  $('#stack-running-count').textContent = state.stacks.filter((stack) => stack.state === 'running').length;
+  $('#stack-running-count').textContent = state.stacks.filter((stack) => stack.state === 'running' && !stack.hasPendingVersion).length;
   $('#stack-service-count').textContent = state.stacks.reduce((total, stack) => total + (Number(stack.serviceCount) || 0), 0);
+  const filterSummary = $('#stack-filter-summary');
+  if (filterSummary) filterSummary.textContent = query || stackHealthFilter !== 'all'
+    ? `${stacks.length} / ${state.stacks.length} application`
+    : `${state.stacks.length} application được quản lý`;
   grid.innerHTML = stacks.length ? stacks.map((stack) => {
     const status = stackStateMeta(stack.state);
-    const pending = stack.hasPendingVersion ? '<span class="stack-pending-version">Có cấu hình chưa deploy</span>' : '';
-    let actions = `<button class="button button-small button-primary" type="button" data-stack-open="${stack.id}">Chi tiết</button>`;
+    const pending = stack.hasPendingVersion ? '<span class="stack-pending-version">Pending deploy</span>' : '';
+    let actions = `<button class="button button-small button-primary" type="button" data-stack-open="${stack.id}">Open</button>`;
     if (canOperate) {
-      if (stack.state === 'running' || stack.state === 'partial') actions = `${stackActionButton(stack, 'stop', 'Dừng', 'button-danger')}${stackActionButton(stack, 'restart', 'Restart')}${actions}`;
-      else actions = `${stackActionButton(stack, 'start', 'Khởi động', 'button-primary')}${actions}`;
+      if (stack.state === 'running' || stack.state === 'partial') {
+        actions = `${stackActionButton(stack, 'restart', 'Restart')}${actions}`;
+      } else {
+        actions = `${stackActionButton(stack, 'start', 'Start', 'button-primary')}<button class="button button-small button-secondary" type="button" data-stack-open="${stack.id}">Open</button>`;
+      }
     }
-    return `<article class="stack-card panel">
-      <div class="stack-card-heading"><div class="stack-card-icon">▦</div><div class="stack-card-title"><div><h4>${escapeHtml(stack.name)}</h4><span class="stack-runtime-pill ${status.className}"><i></i>${status.label}</span></div><p>${escapeHtml(stack.key)}</p></div></div>
-      <p class="stack-card-description">${escapeHtml(stack.description || 'Chưa có mô tả cho ứng dụng này.')}</p>
-      <div class="stack-card-metrics"><div><strong>${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0}</strong><small>service chạy</small></div><div><strong>${Number(stack.containerCount) || 0}</strong><small>container</small></div><div><strong>v${Number(stack.version) || 0}</strong><small>cấu hình</small></div></div>
-      <div class="stack-card-version">${pending}<span>Cập nhật ${escapeHtml(dateTime(stack.updatedAt))}</span></div>
-      <div class="stack-card-actions">${actions}</div>
+    const rowClass = stack.state === 'partial' ? 'is-critical' : stack.state !== 'running' || stack.hasPendingVersion ? 'is-attention' : '';
+    return `<article class="stack-operation-row ${rowClass}">
+      <div class="stack-operation-identity"><span class="stack-operation-icon" aria-hidden="true">▦</span><div class="stack-operation-copy"><strong>${escapeHtml(stack.name)}</strong><small>${escapeHtml(stack.key)}</small><p>${escapeHtml(stack.description || 'Chưa có mô tả cho application này.')}</p></div></div>
+      <div class="stack-operation-cell"><span class="stack-runtime-pill ${status.className}"><i></i>${status.label}</span><small>${Number(stack.containerCount) || 0} container</small></div>
+      <div class="stack-operation-cell"><strong>${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0}</strong><small>service running</small></div>
+      <div class="stack-operation-version"><strong>v${Number(stack.version) || 0}</strong>${pending}</div>
+      <div class="stack-operation-cell"><strong>${escapeHtml(dateTime(stack.updatedAt))}</strong><small>Last updated</small></div>
+      <div class="stack-operation-actions">${actions}</div>
     </article>`;
-  }).join('') : `<div class="stack-empty panel"><span>▦</span><strong>${query ? 'Không tìm thấy stack phù hợp' : 'Chưa có ứng dụng Compose nào'}</strong><p>${query ? 'Thử từ khoá khác.' : canOperate ? 'Tạo stack bằng compose.yaml hoặc trình tạo giao diện.' : 'Tài khoản hiện tại chỉ có quyền xem.'}</p></div>`;
+  }).join('') : `<div class="stack-empty"><span>▦</span><strong>${query || stackHealthFilter !== 'all' ? 'Không tìm thấy application phù hợp' : 'Chưa có ứng dụng Compose nào'}</strong><p>${query || stackHealthFilter !== 'all' ? 'Thử thay đổi bộ lọc hoặc từ khoá.' : canOperate ? 'Tạo stack bằng compose.yaml hoặc import project đang chạy.' : 'Tài khoản hiện tại chỉ có quyền xem.'}</p></div>`;
 
   const discoveredSection = $('#discovered-stacks-section');
   const discoveredGrid = $('#discovered-stacks-grid');
@@ -2282,7 +2307,7 @@ function renderStacks() {
         <div><strong>${Number(stack.serviceCount) || 0}</strong><small>service</small></div>
         <div><strong>${Number(stack.containerCount) || 0}</strong><small>container</small></div>
       </div>
-      <div class="discovered-stack-actions">${canOperate && importable ? `<button class="button button-primary button-small" type="button" data-stack-import-project="${escapeHtml(stack.key)}">Quản lý ứng dụng</button>` : canOperate ? '<span class="muted">Không đọc được compose.yaml</span>' : '<span class="muted">Chỉ xem</span>'}</div>
+      <div class="discovered-stack-actions">${canOperate && importable ? `<button class="button button-primary button-small" type="button" data-stack-import-project="${escapeHtml(stack.key)}">Quản lý application</button>` : canOperate ? '<span class="muted">Không đọc được compose.yaml</span>' : '<span class="muted">Chỉ xem</span>'}</div>
     </article>`;
   }).join('');
 }
@@ -2426,7 +2451,7 @@ async function openStackEditor(stackId = null, discoveredKey = '') {
 }
 
 function closeStackEditor() { $('#stack-editor-modal').classList.add('hidden'); }
-function closeStackDetail() { $('#stack-detail-modal').classList.add('hidden'); state.stackDetail = null; }
+function closeStackDetail() { $('#stack-detail-modal').classList.add('hidden'); document.body.classList.remove('stack-detail-open'); state.stackDetail = null; }
 
 async function saveStack(event) {
   event.preventDefault();
@@ -2522,7 +2547,19 @@ function renderStackDetail(detail) {
   $('#stack-detail-title').textContent = detail.name;
   $('#stack-detail-subtitle').textContent = `${detail.key} · phiên bản v${detail.version}${detail.hasPendingVersion ? ' · chưa deploy phiên bản hiện tại' : ''}`;
   const canOperate = state.stackPermissions?.canOperate && !state.stackPermissions?.readOnly;
-  $('#stack-detail-actions').innerHTML = canOperate ? `${stackDetailAction(detail.id, 'start', '▶ Start')}${stackDetailAction(detail.id, 'stop', '■ Stop', 'button-danger')}${stackDetailAction(detail.id, 'restart', '↻ Restart')}${stackDetailAction(detail.id, 'rebuild', '⟳ Rebuild')}${stackDetailAction(detail.id, 'redeploy', '⇩ Pull & redeploy', 'button-primary')}<button class="button button-secondary" type="button" data-stack-edit="${detail.id}">✎ Sửa cấu hình</button>` : '<span class="muted">Tài khoản hiện tại chỉ có quyền xem stack.</span>';
+  const runtimeStates = (detail.services || []).map((item) => String(item.State || item.state || '').toLowerCase());
+  const hasRunningService = runtimeStates.includes('running');
+  if (canOperate) {
+    const primaryAction = detail.hasPendingVersion
+      ? stackDetailAction(detail.id, 'redeploy', 'Deploy pending version', 'button-primary')
+      : hasRunningService
+        ? stackDetailAction(detail.id, 'restart', 'Restart application', 'button-primary')
+        : stackDetailAction(detail.id, 'start', 'Start application', 'button-primary');
+    const stopAction = hasRunningService ? stackDetailAction(detail.id, 'stop', 'Stop', 'button-danger') : '';
+    $('#stack-detail-actions').innerHTML = `${primaryAction}<button class="button button-secondary" type="button" data-stack-detail-tab="logs">View logs</button><button class="button button-secondary" type="button" data-stack-edit="${detail.id}">Edit configuration</button>${stackDetailAction(detail.id, 'rebuild', 'Rebuild')}${stopAction}`;
+  } else {
+    $('#stack-detail-actions').innerHTML = '<span class="muted">Tài khoản hiện tại chỉ có quyền xem application.</span>';
+  }
   $('#stack-delete-button').classList.toggle('hidden', !canOperate);
   $('#stack-delete-button').dataset.stackId = detail.id;
 
@@ -2546,6 +2583,7 @@ function renderStackDetail(detail) {
 
 async function openStackDetail(id) {
   $('#stack-detail-modal').classList.remove('hidden');
+  document.body.classList.add('stack-detail-open');
   $('#stack-detail-loading').classList.remove('hidden');
   $('#stack-detail-content').classList.add('hidden');
   $('#stack-detail-title').textContent = 'Docker stack';
@@ -6333,6 +6371,8 @@ document.addEventListener('click', async (event) => {
   if (event.target.closest('#revoke-share-link-button')) revokeShareLink();
   const dockerView = event.target.closest('[data-docker-view]');
   if (dockerView) setDockerView(dockerView.dataset.dockerView);
+  const stackFilter = event.target.closest('[data-stack-filter]');
+  if (stackFilter) setStackHealthFilter(stackFilter.dataset.stackFilter);
   if (event.target.closest('#add-stack-button')) openStackEditor();
   const stackOpen = event.target.closest('[data-stack-open]');
   if (stackOpen) openStackDetail(Number(stackOpen.dataset.stackOpen));

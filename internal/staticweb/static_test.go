@@ -13,11 +13,12 @@ import (
 func TestOperationalShellAssetsAreServed(t *testing.T) {
 	root := t.TempDir()
 	for name, content := range map[string]string{
-		"index.html":    "<!doctype html><title>Remotee</title>",
-		"404.html":      "not found",
-		"tokens.css":    ":root{--canvas:#fff}",
-		"shell.css":     ".app-shell{display:grid}",
-		"dashboard.css": ".dashboard-operations{display:grid}",
+		"index.html":            "<!doctype html><title>Remotee</title>",
+		"404.html":              "not found",
+		"tokens.css":            ":root{--canvas:#fff}",
+		"shell.css":             ".app-shell{display:grid}",
+		"dashboard.css":         ".dashboard-operations{display:grid}",
+		"docker-operations.css": ".docker-workspace-shell{display:grid}",
 	} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o600); err != nil {
 			t.Fatalf("write %s: %v", name, err)
@@ -27,7 +28,7 @@ func TestOperationalShellAssetsAreServed(t *testing.T) {
 	if err := Register(mux, root); err != nil {
 		t.Fatalf("register static UI: %v", err)
 	}
-	for _, route := range []string{"/assets/tokens.css", "/assets/shell.css", "/assets/dashboard.css"} {
+	for _, route := range []string{"/assets/tokens.css", "/assets/shell.css", "/assets/dashboard.css", "/assets/docker-operations.css"} {
 		request := httptest.NewRequest(http.MethodGet, route, nil)
 		response := httptest.NewRecorder()
 		mux.ServeHTTP(response, request)

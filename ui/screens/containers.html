@@ -1,73 +1,70 @@
-<div class="docker-workspace-shell">
-<div class="section-heading docker-page-heading">
-  <div>
-    <p class="eyebrow">DOCKER WORKSPACE</p>
-    <h3>Docker</h3>
-    <p class="muted">Quản lý ứng dụng Compose, container riêng lẻ và image trong cùng một workspace.</p>
-  </div>
-  <div class="heading-actions"><div id="container-mode" class="mode-label">Đang tải</div></div>
-</div>
+<section class="docker-workspace-shell">
+  <header class="docker-operations-header">
+    <div><p class="eyebrow">INFRASTRUCTURE</p><h3>Docker operations</h3><p class="muted">Theo dõi ứng dụng Compose, workload riêng lẻ và image với trạng thái runtime, phiên bản và quyền vận hành rõ ràng.</p></div>
+    <div class="docker-context"><div id="container-mode" class="mode-label">Đang tải</div></div>
+  </header>
 
-<nav class="docker-view-tabs" aria-label="Chế độ quản lý Docker">
-  <button class="is-active" type="button" data-docker-view="stacks"><span>▦</span> Ứng dụng / Stacks</button>
-  <button type="button" data-docker-view="containers"><span>◫</span> Containers</button>
-  <button type="button" data-docker-view="images"><span>▧</span> Images</button>
-</nav>
+  <nav class="docker-view-tabs" aria-label="Chế độ quản lý Docker">
+    <button class="is-active" type="button" data-docker-view="stacks"><span>▦</span> Applications</button>
+    <button type="button" data-docker-view="containers"><span>◫</span> Containers</button>
+    <button type="button" data-docker-view="images"><span>▧</span> Images</button>
+  </nav>
 
-<section id="docker-stacks-view" class="docker-view-panel">
-  <div class="stack-intro-panel panel">
-    <div class="stack-intro-copy">
-      <span class="stack-intro-icon">▦</span>
-      <div><p class="eyebrow">COMPOSE APPLICATIONS</p><h3>Vận hành theo ứng dụng, không theo từng container</h3><p>Gom PostgreSQL + pgAdmin, web + API + Redis hoặc toàn bộ hệ thống nhiều service thành một stack có cấu hình, log, sơ đồ và lịch sử phiên bản riêng.</p></div>
+  <section id="docker-stacks-view" class="docker-view-panel">
+    <div class="docker-application-summary">
+      <div class="docker-summary-copy"><span class="docker-summary-icon" aria-hidden="true">▦</span><div><h3>Compose applications</h3><p>Ưu tiên workload degraded, cấu hình pending và thao tác có ảnh hưởng đến toàn bộ ứng dụng.</p></div></div>
+      <button id="add-stack-button" class="button button-primary hidden" type="button">＋ Tạo / Import stack</button>
     </div>
-    <button id="add-stack-button" class="button button-primary hidden" type="button">＋ Tạo / Import stack</button>
-  </div>
 
-  <div id="compose-warning" class="notice hidden"></div>
-  <div class="stack-toolbar">
-    <div class="stack-overview-metrics">
-      <div><strong id="stack-count">0</strong><small>stack được quản lý</small></div>
-      <div><strong id="stack-running-count">0</strong><small>đang hoạt động</small></div>
-      <div><strong id="stack-service-count">0</strong><small>service cấu hình</small></div>
+    <div id="compose-warning" class="notice hidden"></div>
+    <div class="stack-toolbar operations-toolbar">
+      <div class="stack-overview-metrics">
+        <div><strong id="stack-count">0</strong><small>Applications</small></div>
+        <div><strong id="stack-running-count">0</strong><small>Healthy</small></div>
+        <div><strong id="stack-service-count">0</strong><small>Services</small></div>
+      </div>
+      <div class="stack-control-row">
+        <div class="stack-filter-bar" role="group" aria-label="Lọc ứng dụng theo trạng thái">
+          <button class="is-active" type="button" data-stack-filter="all">Tất cả</button>
+          <button type="button" data-stack-filter="attention">Cần chú ý</button>
+          <button type="button" data-stack-filter="running">Đang chạy</button>
+          <button type="button" data-stack-filter="stopped">Đã dừng</button>
+          <button type="button" data-stack-filter="pending">Chưa deploy</button>
+        </div>
+        <label class="search-control"><span>⌕</span><input id="stack-search" type="search" placeholder="Tìm application, project hoặc mô tả" autocomplete="off" /></label>
+      </div>
     </div>
-    <label class="search-control"><span>⌕</span><input id="stack-search" type="search" placeholder="Tìm theo ứng dụng, project hoặc service" autocomplete="off" /></label>
-  </div>
-  <div class="stack-stage-grid">
-    <main class="managed-stacks-stage" aria-label="Ứng dụng Compose được quản lý">
-      <div class="stack-stage-heading"><div><p class="eyebrow">MANAGED APPLICATIONS</p><h3>Ứng dụng được quản lý</h3></div><span class="stack-stage-hint">Cấu hình, deploy và theo dõi theo phiên bản</span></div>
-      <div id="stacks-grid" class="stacks-grid"><div class="stack-empty panel">Đang tải Docker stacks…</div></div>
+
+    <main class="managed-stacks-stage operations-stage" aria-label="Ứng dụng Compose được quản lý">
+      <div class="stack-stage-heading"><div><p class="eyebrow">MANAGED APPLICATIONS</p><h3>Runtime và phiên bản</h3></div><span id="stack-filter-summary" class="stack-stage-hint">Đang tải applications…</span></div>
+      <div id="stacks-grid" class="stacks-grid operations-stack-list"><div class="stack-empty">Đang tải Docker stacks…</div></div>
     </main>
 
     <section id="discovered-stacks-section" class="discovered-stacks-section hidden" aria-labelledby="discovered-stacks-title">
       <header class="discovered-stacks-banner">
         <span class="discovered-stacks-banner-icon" aria-hidden="true">⌁</span>
-        <div><p class="eyebrow">DISCOVERED COMPOSE</p><h3 id="discovered-stacks-title">Compose được phát hiện</h3><p>Các project Docker Compose đang chạy nhưng chưa được lưu cấu hình và quản lý phiên bản trong Remotee.</p></div>
+        <div><p class="eyebrow">DISCOVERED COMPOSE</p><h3 id="discovered-stacks-title">Compose chưa được quản lý</h3><p>Các project đang chạy nhưng chưa có cấu hình và lịch sử phiên bản trong Remotee.</p></div>
         <span id="discovered-stack-count" class="discovered-stack-count">0 project</span>
       </header>
       <div id="discovered-stacks-grid" class="discovered-stack-list"></div>
     </section>
-  </div>
-</section>
+  </section>
 
-<section id="docker-containers-view" class="docker-view-panel hidden">
-  <div class="section-heading containers-heading"><div><p class="eyebrow">INDIVIDUAL WORKLOADS</p><h3>Containers</h3><p class="muted">Theo dõi và điều khiển workload riêng lẻ trực tiếp từ Docker Engine.</p></div><button id="add-container-button" class="button button-primary hidden" type="button">+ Tạo container</button></div>
-  <section class="containers-workspace">
-    <div class="container-toolbar">
-      <div class="container-count"><span class="workspace-icon">◫</span><div><strong id="container-count">Đang tải</strong><small>workload được phát hiện</small></div></div>
-      <label class="search-control"><span>⌕</span><input id="container-search" type="search" placeholder="Tìm theo container, stack hoặc image" autocomplete="off" /></label>
+  <section id="docker-containers-view" class="docker-view-panel hidden docker-data-section">
+    <header class="docker-data-header"><div><p class="eyebrow">INDIVIDUAL WORKLOADS</p><h3>Containers</h3><p>Điều tra runtime riêng lẻ; ưu tiên thao tác cấp application khi workload thuộc Compose.</p></div><button id="add-container-button" class="button button-primary hidden" type="button">+ Tạo container</button></header>
+    <div class="container-toolbar operations-table-toolbar">
+      <div class="container-count"><span class="workspace-icon">◫</span><div><strong id="container-count">Đang tải</strong><small>Workloads</small></div></div>
+      <label class="search-control"><span>⌕</span><input id="container-search" type="search" placeholder="Tìm container, application hoặc image" autocomplete="off" /></label>
     </div>
-    <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Ứng dụng</th><th>Image</th><th>State</th><th>Ports</th><th>Status</th><th class="actions-column">Thao tác</th></tr></thead><tbody id="containers-table"><tr><td colspan="7" class="empty-state">Đang tải containers…</td></tr></tbody></table></div></div>
+    <div class="panel table-panel operations-table-panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Application</th><th>Image</th><th>State</th><th>Ports</th><th>Status</th><th class="actions-column">Actions</th></tr></thead><tbody id="containers-table"><tr><td colspan="7" class="empty-state">Đang tải containers…</td></tr></tbody></table></div></div>
+  </section>
+
+  <section id="docker-images-view" class="docker-view-panel hidden docker-data-section" aria-labelledby="images-heading">
+    <header class="docker-data-header"><div><p class="eyebrow">IMAGE INVENTORY</p><h3 id="images-heading">Docker images</h3><p>Theo dõi tag, dung lượng và mức độ sử dụng trước khi cập nhật hoặc xoá.</p></div><button id="add-image-button" class="button button-primary" type="button">+ Thêm image</button></header>
+    <div class="container-toolbar operations-table-toolbar">
+      <div class="container-count"><span class="workspace-icon image-icon">▧</span><div><strong id="image-count">Đang tải</strong><small>Images</small></div></div>
+      <label class="search-control"><span>⌕</span><input id="image-search" type="search" placeholder="Tìm image, repository hoặc tag" autocomplete="off" /></label>
+    </div>
+    <div class="panel table-panel operations-table-panel"><div class="table-wrap"><table><thead><tr><th>Image / tag</th><th>Image ID</th><th>Size</th><th>Containers</th><th>State</th><th class="actions-column">Actions</th></tr></thead><tbody id="images-table"><tr><td colspan="6" class="empty-state">Đang tải images…</td></tr></tbody></table></div></div>
   </section>
 </section>
-
-<section id="docker-images-view" class="docker-view-panel hidden" aria-labelledby="images-heading">
-  <div class="section-heading images-heading"><div><p class="eyebrow">IMAGE REGISTRY</p><h3 id="images-heading">Docker images</h3><p class="muted">Tải image mới, cập nhật tag và xoá image không còn cần thiết.</p></div><button id="add-image-button" class="button button-primary" type="button">+ Thêm image</button></div>
-  <div class="containers-workspace">
-    <div class="container-toolbar">
-      <div class="container-count"><span class="workspace-icon image-icon">▧</span><div><strong id="image-count">Đang tải</strong><small>image được phát hiện</small></div></div>
-      <label class="search-control"><span>⌕</span><input id="image-search" type="search" placeholder="Tìm theo image hoặc tag" autocomplete="off" /></label>
-    </div>
-    <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>Image / tag</th><th>Image ID</th><th>Size</th><th>Containers</th><th>Trạng thái</th><th class="actions-column">Thao tác</th></tr></thead><tbody id="images-table"><tr><td colspan="6" class="empty-state">Đang tải images…</td></tr></tbody></table></div></div>
-  </div>
-</section>
-</div>
