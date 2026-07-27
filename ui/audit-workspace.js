@@ -1,0 +1,72 @@
+/* Remotee Audit workspace domain. Loaded after app.js. */
+
+function auditCategory(action = '') {
+  const value = String(action).toLowerCase();
+  if (/(docker|stack|container|image|deploy|restart|rebuild|compose)/.test(value)) return 'infrastructure';
+  if (/(user|site|role|session|token|security|allowlist|vault|password|auth|login)/.test(value)) return 'access';
+  if (/(file|folder|share|upload|archive|drive|trash)/.test(value)) return 'storage';
+  return 'system';
+}
+
+function auditCategoryLabel(category) {
+  return category === 'infrastructure' ? 'Infrastructure' : category === 'access' ? 'Access & Security' : category === 'storage' ? 'Storage' : 'System';
+}
+
+function filteredAuditEvents() {
+  const query = ($('#audit-search')?.value || '').trim().toLowerCase();
+  const category = $('#audit-category-filter')?.value || 'all';
+  const actor = $('#audit-actor-filter')?.value || 'all';
+  return state.auditEvents.filter((event) => {
+    const matchesQuery = !query || [event.actor, event.action, event.target, JSON.stringify(event.details || {})].some((value) => String(value || '').toLowerCase().includes(query));
+    return matchesQuery && (category === 'all' || auditCategory(event.action) === category) && (actor === 'all' || event.actor === actor);
+  });
+}
+
+function renderAudit() {
+  if (!isMounted('activity')) return;
+  const events = filteredAuditEvents();
+  const categories = new Set(state.auditEvents.map((event) => auditCategory(event.action)));
+  $('#audit-count').textContent = String(state.auditEvents.length);
+  $('#audit-visible-count').textContent = String(events.length);
+  $('#audit-actor-count').textContent = String(new Set(state.auditEvents.map((event) => event.actor)).size);
+  $('#audit-category-count').textContent = String(categories.size);
+  $('#audit-table-body').innerHTML = events.length ? events.map((event) => {
+    const category = auditCategory(event.action);
+    return `<tr><td>${escapeHtml(dateTime(event.createdAt))}</td><td>${escapeHtml(event.actor)}</td><td><span class="audit-category ${category}">${auditCategoryLabel(category)}</span></td><td><span class="audit-table-action">${escapeHtml(event.action)}</span></td><td><span class="audit-target" title="${escapeHtml(event.target)}">${escapeHtml(event.target)}</span></td><td><button class="audit-open-button" type="button" data-audit-event-id="${event.id}">Inspect</button></td></tr>`;
+  }).join('') : '<tr><td colspan="6" class="empty-state">Không có event phù hợp với bộ lọc.</td></tr>';
+}
+
+function closeAuditDetail() {
+  $('#audit-detail-backdrop')?.classList.remove('is-open');
+  const drawer = $('#audit-detail-drawer');
+  drawer?.classList.remove('is-open');
+  drawer?.setAttribute('aria-hidden', 'true');
+}
+
+function openAuditDetail(id) {
+  const event = state.auditEvents.find((item) => Number(item.id) === Number(id));
+  if (!event || !isMounted('activity')) return;
+  const category = auditCategory(event.action);
+  $('#audit-detail-title').textContent = event.action;
+  $('#audit-detail-metadata').innerHTML = [
+    ['Actor', event.actor], ['Category', auditCategoryLabel(category)], ['Target', event.target], ['Created at', dateTime(event.createdAt)], ['Event ID', String(event.id)]
+  ].map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || '–')}</dd></div>`).join('');
+  const json = JSON.stringify(event.details || {}, null, 2);
+  $('#audit-detail-json').textContent = json;
+  $('#audit-detail-drawer').dataset.auditEventId = String(event.id);
+  $('#audit-detail-backdrop').classList.add('is-open');
+  $('#audit-detail-drawer').classList.add('is-open');
+  $('#audit-detail-drawer').setAttribute('aria-hidden', 'false');
+}
+
+async function loadAudit() {
+  const data = await api('/api/audit');
+  if (!isMounted('activity')) return;
+  state.auditEvents = data.items || [];
+  const actorFilter = $('#audit-actor-filter');
+  const selected = actorFilter.value || 'all';
+  const actors = [...new Set(state.auditEvents.map((event) => event.actor))].sort((left, right) => left.localeCompare(right, 'vi'));
+  actorFilter.innerHTML = '<option value="all">Tất cả actors</option>' + actors.map((actor) => `<option value="${escapeHtml(actor)}">${escapeHtml(actor)}</option>`).join('');
+  actorFilter.value = actors.includes(selected) ? selected : 'all';
+  renderAudit();
+}

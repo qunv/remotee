@@ -21,6 +21,8 @@ func TestOperationalShellAssetsAreServed(t *testing.T) {
 		"docker-operations.css": ".docker-workspace-shell{display:grid}",
 		"security-access.css":   ".security-workspace{display:grid}",
 		"activity-storage.css":  ".audit-workspace{display:grid}",
+		"security-center.js":    "function loadSecurityCenter(){}",
+		"audit-workspace.js":    "function loadAudit(){}",
 	} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o600); err != nil {
 			t.Fatalf("write %s: %v", name, err)
@@ -30,16 +32,23 @@ func TestOperationalShellAssetsAreServed(t *testing.T) {
 	if err := Register(mux, root); err != nil {
 		t.Fatalf("register static UI: %v", err)
 	}
-	for _, route := range []string{"/assets/tokens.css", "/assets/shell.css", "/assets/dashboard.css", "/assets/docker-operations.css", "/assets/security-access.css", "/assets/activity-storage.css"} {
+	assertAsset := func(route, mediaType string) {
+		t.Helper()
 		request := httptest.NewRequest(http.MethodGet, route, nil)
 		response := httptest.NewRecorder()
 		mux.ServeHTTP(response, request)
 		if response.Code != http.StatusOK {
 			t.Fatalf("GET %s status = %d", route, response.Code)
 		}
-		if contentType := response.Header().Get("Content-Type"); !strings.Contains(contentType, "text/css") {
+		if contentType := response.Header().Get("Content-Type"); !strings.Contains(contentType, mediaType) {
 			t.Fatalf("GET %s content type = %q", route, contentType)
 		}
+	}
+	for _, route := range []string{"/assets/tokens.css", "/assets/shell.css", "/assets/dashboard.css", "/assets/docker-operations.css", "/assets/security-access.css", "/assets/activity-storage.css"} {
+		assertAsset(route, "text/css")
+	}
+	for _, route := range []string{"/assets/security-center.js", "/assets/audit-workspace.js"} {
+		assertAsset(route, "javascript")
 	}
 }
 
