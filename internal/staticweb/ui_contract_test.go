@@ -10,7 +10,12 @@ import (
 	"testing"
 )
 
-var htmlIDPattern = regexp.MustCompile(`\bid="([^"]+)"`)
+var (
+	htmlIDPattern         = regexp.MustCompile(`\bid="([^"]+)"`)
+	i18nTextKeyPattern    = regexp.MustCompile(`data-i18n="([^"]+)"`)
+	i18nAttrsPattern      = regexp.MustCompile(`data-i18n-attrs="([^"]+)"`)
+	i18nJavaScriptPattern = regexp.MustCompile(`(?:tr|translate|chatTr)\(\s*['"]([A-Za-z0-9_.-]+)['"]`)
+)
 
 func uiRootForTest(t *testing.T) string {
 	t.Helper()
@@ -32,7 +37,7 @@ func readUIFile(t *testing.T, root, name string) string {
 
 func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"dashboard.html", "containers.html", "security.html", "users.html", "activity.html", "files.html", "settings.html"} {
+	for _, name := range []string{"dashboard.html", "containers.html", "security.html", "users.html", "activity.html", "files.html", "settings.html", "chat.html", "members.html", "profile.html"} {
 		source := readUIFile(t, filepath.Join(root, "screens"), name)
 		seen := map[string]bool{}
 		for _, match := range htmlIDPattern.FindAllStringSubmatch(source, -1) {
@@ -45,8 +50,8 @@ func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	}
 }
 
-func TestI18nCatalogSupportsExactlyVietnameseAndEnglish(t *testing.T) {
-	root := uiRootForTest(t)
+func loadI18nMessages(t *testing.T, root string) map[string]map[string]any {
+	t.Helper()
 	catalog := readUIFile(t, root, "i18n-catalog.js")
 	const prefix = "const messages = "
 	start := strings.Index(catalog, prefix)
@@ -62,16 +67,24 @@ func TestI18nCatalogSupportsExactlyVietnameseAndEnglish(t *testing.T) {
 	if err := json.Unmarshal([]byte(catalog[start:start+end]), &messages); err != nil {
 		t.Fatalf("decode i18n messages: %v", err)
 	}
+	return messages
+}
+
+func TestI18nCatalogSupportsExactlyVietnameseAndEnglish(t *testing.T) {
+	root := uiRootForTest(t)
+	messages := loadI18nMessages(t, root)
 	if len(messages) != 2 || messages["vi"] == nil || messages["en"] == nil {
 		t.Fatalf("i18n locales = %v, want exactly vi and en", mapsKeys(messages))
 	}
 	if len(messages["vi"]) == 0 || len(messages["vi"]) != len(messages["en"]) {
 		t.Fatalf("i18n key counts differ: vi=%d en=%d", len(messages["vi"]), len(messages["en"]))
 	}
-	for key := range messages["vi"] {
-		if _, ok := messages["en"][key]; !ok {
+	for key, vietnamese := range messages["vi"] {
+		english, ok := messages["en"][key]
+		if !ok {
 			t.Fatalf("English catalog missing key %q", key)
 		}
+		assertI18nValueShape(t, key, vietnamese, english)
 	}
 	index := readUIFile(t, root, "index.html")
 	catalogIndex := strings.Index(index, "/assets/i18n-catalog.js")
@@ -79,6 +92,39 @@ func TestI18nCatalogSupportsExactlyVietnameseAndEnglish(t *testing.T) {
 	appIndex := strings.Index(index, "/assets/app.js")
 	if catalogIndex < 0 || engineIndex <= catalogIndex || appIndex <= engineIndex {
 		t.Fatal("i18n catalog and engine must load before app.js")
+	}
+}
+
+func assertI18nValueShape(t *testing.T, key string, vietnamese, english any) {
+	t.Helper()
+	viMap, viIsMap := vietnamese.(map[string]any)
+	enMap, enIsMap := english.(map[string]any)
+	if viIsMap != enIsMap {
+		t.Fatalf("i18n key %q has different value types between vi and en", key)
+	}
+	if !viIsMap {
+		if _, ok := vietnamese.(string); !ok {
+			t.Fatalf("Vietnamese i18n key %q must be a string or plural object", key)
+		}
+		if _, ok := english.(string); !ok {
+			t.Fatalf("English i18n key %q must be a string or plural object", key)
+		}
+		return
+	}
+	if len(viMap) != len(enMap) {
+		t.Fatalf("plural key %q has different category counts", key)
+	}
+	for category, viValue := range viMap {
+		enValue, ok := enMap[category]
+		if !ok {
+			t.Fatalf("English plural key %q missing category %q", key, category)
+		}
+		if _, ok := viValue.(string); !ok {
+			t.Fatalf("Vietnamese plural key %q category %q is not a string", key, category)
+		}
+		if _, ok := enValue.(string); !ok {
+			t.Fatalf("English plural key %q category %q is not a string", key, category)
+		}
 	}
 }
 
@@ -98,6 +144,129 @@ func TestI18nEngineProvidesKeyedTranslationAndLocaleFormatting(t *testing.T) {
 			t.Fatalf("i18n.js missing keyed i18n contract %q", marker)
 		}
 	}
+}
+
+func TestEveryReferencedI18nKeyExistsInBothCatalogs(t *testing.T) {
+	root := uiRootForTest(t)
+	messages := loadI18nMessages(t, root)
+	references := map[string][]string{}
+
+	collectHTML := func(path, name string) {
+		t.Helper()
+		source := readUIFile(t, path, name)
+		for _, match := range i18nTextKeyPattern.FindAllStringSubmatch(source, -1) {
+			references[match[1]] = append(references[match[1]], name)
+		}
+		for _, match := range i18nAttrsPattern.FindAllStringSubmatch(source, -1) {
+			for _, binding := range strings.Split(match[1], ";") {
+				parts := strings.SplitN(strings.TrimSpace(binding), ":", 2)
+				if len(parts) == 2 && strings.TrimSpace(parts[1]) != "" {
+					key := strings.TrimSpace(parts[1])
+					references[key] = append(references[key], name)
+				}
+			}
+		}
+	}
+	collectHTML(root, "index.html")
+	entries, err := os.ReadDir(filepath.Join(root, "screens"))
+	if err != nil {
+		t.Fatalf("read UI screens: %v", err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".html" {
+			collectHTML(filepath.Join(root, "screens"), entry.Name())
+		}
+	}
+
+	jsEntries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatalf("read UI root: %v", err)
+	}
+	for _, entry := range jsEntries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".js" || entry.Name() == "i18n-catalog.js" {
+			continue
+		}
+		source := readUIFile(t, root, entry.Name())
+		for _, match := range i18nJavaScriptPattern.FindAllStringSubmatch(source, -1) {
+			references[match[1]] = append(references[match[1]], entry.Name())
+		}
+	}
+
+	for key, locations := range references {
+		if _, ok := messages["vi"][key]; !ok {
+			t.Errorf("Vietnamese catalog missing referenced key %q from %s", key, strings.Join(locations, ", "))
+		}
+		if _, ok := messages["en"][key]; !ok {
+			t.Errorf("English catalog missing referenced key %q from %s", key, strings.Join(locations, ", "))
+		}
+	}
+}
+
+func TestFrontendLocaleFormattingIsCentralized(t *testing.T) {
+	root := uiRootForTest(t)
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatalf("read UI root: %v", err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".js" || entry.Name() == "i18n-catalog.js" || entry.Name() == "i18n.js" {
+			continue
+		}
+		source := readUIFile(t, root, entry.Name())
+		for _, forbidden := range []struct {
+			pattern *regexp.Regexp
+			label   string
+		}{
+			{regexp.MustCompile(`['"](?:vi-VN|en-US)['"]`), "hard-coded locale tag"},
+			{regexp.MustCompile(`localeCompare\([^\n]*['"]vi['"]`), "hard-coded Vietnamese collation"},
+			{regexp.MustCompile(`toLocale(?:String|LowerCase|DateString)\(['"]vi`), "hard-coded Vietnamese locale method"},
+		} {
+			if forbidden.pattern.MatchString(source) {
+				t.Errorf("%s contains %s; use RemoteeI18n helpers", entry.Name(), forbidden.label)
+			}
+		}
+	}
+}
+
+func TestAPIRequestsAdvertiseSelectedLanguage(t *testing.T) {
+	root := uiRootForTest(t)
+	app := readUIFile(t, root, "app.js")
+	for _, marker := range []string{"Accept-Language", "RemoteeI18n?.getLanguage", "headers.set('Accept-Language'"} {
+		if !strings.Contains(app, marker) {
+			t.Fatalf("app.js missing API language contract %q", marker)
+		}
+	}
+}
+
+func TestLanguageSelectorsOfferOnlySupportedLocales(t *testing.T) {
+	root := uiRootForTest(t)
+	for _, file := range []struct {
+		root string
+		name string
+	}{
+		{root, "index.html"},
+		{filepath.Join(root, "screens"), "settings.html"},
+	} {
+		source := readUIFile(t, file.root, file.name)
+		selector := regexp.MustCompile(`(?s)<select[^>]*data-language-select[^>]*>(.*?)</select>`).FindStringSubmatch(source)
+		if len(selector) != 2 {
+			t.Fatalf("%s does not contain a language selector", file.name)
+		}
+		values := regexp.MustCompile(`<option[^>]*value="([^"]+)"`).FindAllStringSubmatch(selector[1], -1)
+		if len(values) != 2 || values[0][1] != "vi" || values[1][1] != "en" {
+			t.Fatalf("%s language options = %v, want [vi en]", file.name, optionValues(values))
+		}
+	}
+}
+
+func optionValues(matches [][]string) []string {
+	values := make([]string, 0, len(matches))
+	for _, match := range matches {
+		if len(match) > 1 {
+			values = append(values, match[1])
+		}
+	}
+	return values
 }
 
 func TestOperationalDomainScriptsRemainSplit(t *testing.T) {
