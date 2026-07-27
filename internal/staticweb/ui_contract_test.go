@@ -1,6 +1,7 @@
 package staticweb
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -40,6 +41,61 @@ func TestOperationalScreenIDsAreUnique(t *testing.T) {
 				t.Fatalf("screens/%s contains duplicate id %q", name, id)
 			}
 			seen[id] = true
+		}
+	}
+}
+
+func TestI18nCatalogSupportsExactlyVietnameseAndEnglish(t *testing.T) {
+	root := uiRootForTest(t)
+	catalog := readUIFile(t, root, "i18n-catalog.js")
+	const prefix = "const messages = "
+	start := strings.Index(catalog, prefix)
+	if start < 0 {
+		t.Fatal("i18n catalog does not expose JSON messages")
+	}
+	start += len(prefix)
+	end := strings.Index(catalog[start:], ";\n  const legacy")
+	if end < 0 {
+		t.Fatal("i18n catalog messages terminator not found")
+	}
+	var messages map[string]map[string]any
+	if err := json.Unmarshal([]byte(catalog[start:start+end]), &messages); err != nil {
+		t.Fatalf("decode i18n messages: %v", err)
+	}
+	if len(messages) != 2 || messages["vi"] == nil || messages["en"] == nil {
+		t.Fatalf("i18n locales = %v, want exactly vi and en", mapsKeys(messages))
+	}
+	if len(messages["vi"]) == 0 || len(messages["vi"]) != len(messages["en"]) {
+		t.Fatalf("i18n key counts differ: vi=%d en=%d", len(messages["vi"]), len(messages["en"]))
+	}
+	for key := range messages["vi"] {
+		if _, ok := messages["en"][key]; !ok {
+			t.Fatalf("English catalog missing key %q", key)
+		}
+	}
+	index := readUIFile(t, root, "index.html")
+	catalogIndex := strings.Index(index, "/assets/i18n-catalog.js")
+	engineIndex := strings.Index(index, "/assets/i18n.js")
+	appIndex := strings.Index(index, "/assets/app.js")
+	if catalogIndex < 0 || engineIndex <= catalogIndex || appIndex <= engineIndex {
+		t.Fatal("i18n catalog and engine must load before app.js")
+	}
+}
+
+func mapsKeys(values map[string]map[string]any) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	return keys
+}
+
+func TestI18nEngineProvidesKeyedTranslationAndLocaleFormatting(t *testing.T) {
+	root := uiRootForTest(t)
+	engine := readUIFile(t, root, "i18n.js")
+	for _, marker := range []string{"function t(key", "Intl.PluralRules", "data-i18n-attrs", "formatRelativeTime", "Intl.Collator", "remotee-language-change"} {
+		if !strings.Contains(engine, marker) {
+			t.Fatalf("i18n.js missing keyed i18n contract %q", marker)
 		}
 	}
 }

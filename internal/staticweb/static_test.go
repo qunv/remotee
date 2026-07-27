@@ -24,6 +24,8 @@ func TestOperationalShellAssetsAreServed(t *testing.T) {
 		"quality.css":           ".skip-link{position:fixed}",
 		"security-center.js":    "function loadSecurityCenter(){}",
 		"audit-workspace.js":    "function loadAudit(){}",
+		"i18n-catalog.js":       "window.RemoteeI18nCatalog={}",
+		"i18n.js":               "window.RemoteeI18n={}",
 	} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o600); err != nil {
 			t.Fatalf("write %s: %v", name, err)
@@ -48,7 +50,7 @@ func TestOperationalShellAssetsAreServed(t *testing.T) {
 	for _, route := range []string{"/assets/tokens.css", "/assets/shell.css", "/assets/dashboard.css", "/assets/docker-operations.css", "/assets/security-access.css", "/assets/activity-storage.css", "/assets/quality.css"} {
 		assertAsset(route, "text/css")
 	}
-	for _, route := range []string{"/assets/security-center.js", "/assets/audit-workspace.js"} {
+	for _, route := range []string{"/assets/i18n-catalog.js", "/assets/i18n.js", "/assets/security-center.js", "/assets/audit-workspace.js"} {
 		assertAsset(route, "javascript")
 	}
 }
