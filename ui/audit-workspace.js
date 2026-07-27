@@ -11,15 +11,21 @@ function auditCategory(action = '') {
 }
 
 function auditCategoryLabel(category) {
-  return category === 'infrastructure' ? 'Infrastructure' : category === 'access' ? 'Access & Security' : category === 'storage' ? 'Storage' : 'System';
+  return tr(({
+    infrastructure: 'audit.infrastructure',
+    access: 'audit.accessSecurity',
+    storage: 'audit.storage',
+    system: 'audit.system'
+  })[category] || 'audit.system');
 }
 
 function filteredAuditEvents() {
-  const query = ($('#audit-search')?.value || '').trim().toLowerCase();
+  const query = ($('#audit-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
   const category = $('#audit-category-filter')?.value || 'all';
   const actor = $('#audit-actor-filter')?.value || 'all';
   return state.auditEvents.filter((event) => {
-    const matchesQuery = !query || [event.actor, event.action, event.target, JSON.stringify(event.details || {})].some((value) => String(value || '').toLowerCase().includes(query));
+    const matchesQuery = !query || [event.actor, event.action, event.target, JSON.stringify(event.details || {})]
+      .some((value) => String(value || '').toLocaleLowerCase(currentLocale()).includes(query));
     return matchesQuery && (category === 'all' || auditCategory(event.action) === category) && (actor === 'all' || event.actor === actor);
   });
 }
@@ -34,8 +40,8 @@ function renderAudit() {
   $('#audit-category-count').textContent = String(categories.size);
   $('#audit-table-body').innerHTML = events.length ? events.map((event) => {
     const category = auditCategory(event.action);
-    return `<tr><td>${escapeHtml(dateTime(event.createdAt))}</td><td>${escapeHtml(event.actor)}</td><td><span class="audit-category ${category}">${auditCategoryLabel(category)}</span></td><td><span class="audit-table-action">${escapeHtml(event.action)}</span></td><td><span class="audit-target" title="${escapeHtml(event.target)}">${escapeHtml(event.target)}</span></td><td><button class="audit-open-button" type="button" data-audit-event-id="${event.id}">Inspect</button></td></tr>`;
-  }).join('') : '<tr><td colspan="6" class="empty-state">Không có event phù hợp với bộ lọc.</td></tr>';
+    return `<tr><td>${escapeHtml(dateTime(event.createdAt))}</td><td>${escapeHtml(event.actor)}</td><td><span class="audit-category ${category}">${escapeHtml(auditCategoryLabel(category))}</span></td><td><span class="audit-table-action">${escapeHtml(event.action)}</span></td><td><span class="audit-target" title="${escapeHtml(event.target)}">${escapeHtml(event.target)}</span></td><td><button class="audit-open-button" type="button" data-audit-event-id="${event.id}">${escapeHtml(tr('common.inspect'))}</button></td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="empty-state">${escapeHtml(tr('audit.noMatches'))}</td></tr>`;
 }
 
 function closeAuditDetail() {
@@ -56,10 +62,13 @@ function openAuditDetail(id) {
   const category = auditCategory(event.action);
   $('#audit-detail-title').textContent = event.action;
   $('#audit-detail-metadata').innerHTML = [
-    ['Actor', event.actor], ['Category', auditCategoryLabel(category)], ['Target', event.target], ['Created at', dateTime(event.createdAt)], ['Event ID', String(event.id)]
+    [tr('audit.actor'), event.actor],
+    [tr('audit.category'), auditCategoryLabel(category)],
+    [tr('audit.target'), event.target],
+    [tr('audit.createdAt'), dateTime(event.createdAt)],
+    [tr('audit.eventId'), String(event.id)]
   ].map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || '–')}</dd></div>`).join('');
-  const json = JSON.stringify(event.details || {}, null, 2);
-  $('#audit-detail-json').textContent = json;
+  $('#audit-detail-json').textContent = JSON.stringify(event.details || {}, null, 2);
   $('#audit-detail-drawer').dataset.auditEventId = String(event.id);
   $('#audit-detail-backdrop').classList.add('is-open');
   $('#audit-detail-drawer').classList.add('is-open');
@@ -81,9 +90,9 @@ async function loadAudit() {
     state.auditEvents = data.items || [];
     const actorFilter = $('#audit-actor-filter');
     const selected = actorFilter?.value || 'all';
-    const actors = [...new Set(state.auditEvents.map((event) => event.actor))].sort((left, right) => left.localeCompare(right, 'vi'));
+    const actors = [...new Set(state.auditEvents.map((event) => event.actor))].sort((left, right) => window.RemoteeI18n?.compare(left, right) || 0);
     if (actorFilter) {
-      actorFilter.innerHTML = '<option value="all">Tất cả actors</option>' + actors.map((actor) => `<option value="${escapeHtml(actor)}">${escapeHtml(actor)}</option>`).join('');
+      actorFilter.innerHTML = `<option value="all">${escapeHtml(tr('audit.allActors'))}</option>` + actors.map((actor) => `<option value="${escapeHtml(actor)}">${escapeHtml(actor)}</option>`).join('');
       actorFilter.value = actors.includes(selected) ? selected : 'all';
     }
     renderAudit();
@@ -94,7 +103,7 @@ async function loadAudit() {
       $('#audit-visible-count').textContent = '–';
       $('#audit-actor-count').textContent = '–';
       $('#audit-category-count').textContent = '–';
-      $('#audit-table-body').innerHTML = `<tr><td colspan="6" class="empty-state is-error">${escapeHtml(error.message || 'Không thể đọc audit log.')}</td></tr>`;
+      $('#audit-table-body').innerHTML = `<tr><td colspan="6" class="empty-state is-error">${escapeHtml(error.message || tr('audit.cannotRead'))}</td></tr>`;
     }
     throw error;
   } finally {

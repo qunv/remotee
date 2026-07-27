@@ -1,38 +1,38 @@
 <section class="security-workspace">
   <header id="security-posture-banner" class="security-posture-banner panel" aria-live="polite">
-    <div class="security-posture-main"><span id="security-posture-icon" class="security-posture-icon" aria-hidden="true">…</span><div><p class="eyebrow">SECURITY POSTURE</p><h2 id="security-posture-title">Đang đánh giá bảo mật</h2><p id="security-posture-summary">Đang kiểm tra phiên đăng nhập, API token và các chính sách quản trị.</p></div></div>
-    <div class="security-posture-metrics"><div><strong id="security-posture-critical">–</strong><small>Critical</small></div><div><strong id="security-posture-warning">–</strong><small>Review</small></div><button id="security-refresh-center" class="button button-secondary button-small" type="button">Run security check</button></div>
+    <div class="security-posture-main"><span id="security-posture-icon" class="security-posture-icon" aria-hidden="true">…</span><div><p class="eyebrow" data-i18n="security.posture">SECURITY POSTURE</p><h2 id="security-posture-title">Đang đánh giá bảo mật</h2><p id="security-posture-summary">Đang kiểm tra phiên đăng nhập, API token và các chính sách quản trị.</p></div></div>
+    <div class="security-posture-metrics"><div><strong id="security-posture-critical">–</strong><small>Critical</small></div><div><strong id="security-posture-warning">–</strong><small>Review</small></div><button id="security-refresh-center" class="button button-secondary button-small" type="button" data-i18n="security.runCheck">Run security check</button></div>
   </header>
 
-  <section class="security-overview-grid security-overview-operations" aria-label="Tổng quan bảo mật">
-    <article><span>◉</span><div><strong id="security-active-session-count">–</strong><small>Phiên đang hoạt động</small></div></article>
-    <article><span>⚿</span><div><strong id="security-active-token-count">–</strong><small>API token còn hiệu lực</small></div></article>
-    <article class="admin-only"><span>⌾</span><div><strong id="security-allowlist-count">–</strong><small>Network rules</small></div></article>
-    <article class="admin-only"><span>⌁</span><div><strong id="security-audit-state">Đang kiểm tra</strong><small>Audit hash chain</small></div></article>
+  <section class="security-overview-grid security-overview-operations" aria-label="Tổng quan bảo mật" data-i18n-attrs="aria-label:security.overviewLabel">
+    <article><span>◉</span><div><strong id="security-active-session-count">–</strong><small data-i18n="security.activeSessions">Phiên đang hoạt động</small></div></article>
+    <article><span>⚿</span><div><strong id="security-active-token-count">–</strong><small data-i18n="security.activeTokens">API token còn hiệu lực</small></div></article>
+    <article class="admin-only"><span>⌾</span><div><strong id="security-allowlist-count">–</strong><small data-i18n="security.networkRules">Network rules</small></div></article>
+    <article class="admin-only"><span>⌁</span><div><strong id="security-audit-state">Đang kiểm tra</strong><small data-i18n="security.auditChain">Audit hash chain</small></div></article>
   </section>
 
   <section class="security-main-grid">
-    <article class="panel security-checklist-panel"><header class="security-panel-heading"><div><p class="eyebrow">POSTURE CHECKLIST</p><h3>Kiểm tra cần thiết</h3><p>Các điều kiện ảnh hưởng trực tiếp đến access và auditability.</p></div></header><div id="security-posture-checks" class="security-posture-checks"><div class="security-empty">Đang chạy kiểm tra…</div></div></article>
-    <article class="panel security-alerts-panel"><header class="security-panel-heading"><div><p class="eyebrow">LOGIN ALERTS</p><h3>Đăng nhập và thiết bị mới</h3><p>Review các lần xuất hiện mới của tài khoản.</p></div><button id="security-read-notifications" class="button button-secondary button-small" type="button">Đánh dấu đã đọc</button></header><div id="security-notification-list" class="security-list"><div class="security-empty">Đang tải cảnh báo…</div></div></article>
+    <article class="panel security-checklist-panel"><header class="security-panel-heading"><div><p class="eyebrow" data-i18n="security.postureChecklist">POSTURE CHECKLIST</p><h3 data-i18n="security.requiredChecks">Kiểm tra cần thiết</h3><p data-i18n="security.requiredChecksDetail">Các điều kiện ảnh hưởng trực tiếp đến access và auditability.</p></div></header><div id="security-posture-checks" class="security-posture-checks"><div class="security-empty">Đang chạy kiểm tra…</div></div></article>
+    <article class="panel security-alerts-panel"><header class="security-panel-heading"><div><p class="eyebrow" data-i18n="security.loginAlerts">LOGIN ALERTS</p><h3 data-i18n="security.newLogins">Đăng nhập và thiết bị mới</h3><p data-i18n="security.newLoginsDetail">Review các lần xuất hiện mới của tài khoản.</p></div><button id="security-read-notifications" class="button button-secondary button-small" type="button" data-i18n="security.markRead">Đánh dấu đã đọc</button></header><div id="security-notification-list" class="security-list"><div class="security-empty">Đang tải cảnh báo…</div></div></article>
   </section>
 
   <section class="security-section panel">
-    <header class="security-panel-heading"><div><p class="eyebrow">IDENTITY & SESSIONS</p><h3>Thiết bị và phiên đăng nhập</h3><p>Thu hồi phiên không còn tin cậy; phiên hiện tại luôn được nhận diện rõ.</p></div><button id="security-revoke-other-sessions" class="button button-danger button-small" type="button">Đăng xuất thiết bị khác</button></header>
+    <header class="security-panel-heading"><div><p class="eyebrow" data-i18n="security.identitySessions">IDENTITY & SESSIONS</p><h3 data-i18n="security.devicesSessions">Thiết bị và phiên đăng nhập</h3><p data-i18n="security.sessionsDetail">Thu hồi phiên không còn tin cậy; phiên hiện tại luôn được nhận diện rõ.</p></div><button id="security-revoke-other-sessions" class="button button-danger button-small" type="button" data-i18n="security.signOutOthers">Đăng xuất thiết bị khác</button></header>
     <div id="security-session-list" class="security-list security-list-table"><div class="security-empty">Đang tải phiên đăng nhập…</div></div>
   </section>
 
   <section class="security-section panel">
-    <header class="security-panel-heading"><div><p class="eyebrow">SCOPED API ACCESS</p><h3>API tokens</h3><p>Token chỉ hiển thị một lần, có thời hạn và scope riêng.</p></div><button id="security-open-token-form" class="button button-primary button-small" type="button">＋ Tạo token</button></header>
+    <header class="security-panel-heading"><div><p class="eyebrow" data-i18n="security.scopedApi">SCOPED API ACCESS</p><h3 data-i18n="security.apiTokens">API tokens</h3><p data-i18n="security.tokenDetail">Token chỉ hiển thị một lần, có thời hạn và scope riêng.</p></div><button id="security-open-token-form" class="button button-primary button-small" type="button" data-i18n="security.createToken">＋ Tạo token</button></header>
     <div id="security-token-list" class="security-list security-list-table"><div class="security-empty">Đang tải token…</div></div>
   </section>
 
   <section class="security-admin-grid admin-only">
-    <article class="panel security-section"><header class="security-panel-heading"><div><p class="eyebrow">ADMIN NETWORK POLICY</p><h3>IP allowlist</h3><p>Giới hạn truy cập Admin theo CIDR được phê duyệt.</p></div><button id="security-open-allowlist-form" class="button button-primary button-small" type="button">＋ Thêm CIDR</button></header><p id="security-current-ip" class="security-current-ip">IP hiện tại: đang tải…</p><div id="security-allowlist-list" class="security-list"><div class="security-empty">Đang tải allowlist…</div></div></article>
-    <article class="panel security-section"><header class="security-panel-heading"><div><p class="eyebrow">ENCRYPTED SECRETS</p><h3>Secrets Vault</h3><p>Lưu bí mật mã hoá thay vì nhúng vào URL hoặc config.</p></div><button id="security-open-vault-form" class="button button-primary button-small" type="button">＋ Lưu secret</button></header><div id="security-vault-list" class="security-list"><div class="security-empty">Đang tải Secrets Vault…</div></div></article>
+    <article class="panel security-section"><header class="security-panel-heading"><div><p class="eyebrow" data-i18n="security.adminNetwork">ADMIN NETWORK POLICY</p><h3 data-i18n="security.ipAllowlist">IP allowlist</h3><p data-i18n="security.allowlistDetail">Giới hạn truy cập Admin theo CIDR được phê duyệt.</p></div><button id="security-open-allowlist-form" class="button button-primary button-small" type="button" data-i18n="security.addCidr">＋ Thêm CIDR</button></header><p id="security-current-ip" class="security-current-ip">IP hiện tại: đang tải…</p><div id="security-allowlist-list" class="security-list"><div class="security-empty">Đang tải allowlist…</div></div></article>
+    <article class="panel security-section"><header class="security-panel-heading"><div><p class="eyebrow" data-i18n="security.encryptedSecrets">ENCRYPTED SECRETS</p><h3 data-i18n="security.vault">Secrets Vault</h3><p data-i18n="security.vaultDetail">Lưu bí mật mã hoá thay vì nhúng vào URL hoặc config.</p></div><button id="security-open-vault-form" class="button button-primary button-small" type="button" data-i18n="security.saveSecret">＋ Lưu secret</button></header><div id="security-vault-list" class="security-list"><div class="security-empty">Đang tải Secrets Vault…</div></div></article>
   </section>
 
   <section class="security-section panel admin-only">
-    <header class="security-panel-heading"><div><p class="eyebrow">APPEND-ONLY AUDIT</p><h3>Toàn vẹn audit log</h3><p>Hash chain phát hiện bản ghi bị sửa, xoá hoặc chèn trái phép.</p></div><button id="security-verify-audit" class="button button-secondary button-small" type="button">Kiểm tra lại</button></header>
+    <header class="security-panel-heading"><div><p class="eyebrow" data-i18n="security.appendOnlyAudit">APPEND-ONLY AUDIT</p><h3 data-i18n="security.auditIntegrity">Toàn vẹn audit log</h3><p data-i18n="security.auditIntegrityDetail">Hash chain phát hiện bản ghi bị sửa, xoá hoặc chèn trái phép.</p></div><button id="security-verify-audit" class="button button-secondary button-small" type="button" data-i18n="security.verifyAgain">Kiểm tra lại</button></header>
     <div id="security-audit-integrity" class="security-integrity-card"><span>⌁</span><div><strong>Đang kiểm tra chuỗi audit…</strong><small>Vui lòng chờ.</small></div></div>
   </section>
 </section>

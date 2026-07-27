@@ -1541,11 +1541,11 @@ function dashboardActiveAlerts() {
 
 function dashboardAttentionItems() {
   const items = [];
-  if (state.dashboard && !state.dashboard.available) items.push({ severity: 'critical', title: 'Docker Engine không khả dụng', detail: state.dashboard.message || 'Docker daemon không phản hồi.' });
+  if (state.dashboard && !state.dashboard.available) items.push({ severity: 'critical', title: tr('dashboard.engineUnavailable'), detail: state.dashboard.message || tr('dashboard.daemonNoResponse') });
   state.dashboardStacks.forEach((stack) => {
-    if (stack.state === 'partial') items.push({ severity: 'critical', title: `${stack.name} chạy một phần`, detail: `${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0} service đang chạy`, stackId: stack.id });
-    else if (stack.state === 'stopped' && Number(stack.serviceCount) > 0) items.push({ severity: 'warning', title: `${stack.name} đang dừng`, detail: `${Number(stack.serviceCount) || 0} service không hoạt động`, stackId: stack.id });
-    if (stack.hasPendingVersion) items.push({ severity: 'warning', title: `${stack.name} có cấu hình chưa deploy`, detail: `Phiên bản hiện tại v${Number(stack.version) || 0} chưa được áp dụng`, stackId: stack.id });
+    if (stack.state === 'partial') items.push({ severity: 'critical', title: tr('dashboard.stackPartial', { name: stack.name }), detail: tr('dashboard.runningServices', { running: Number(stack.runningCount) || 0, total: Number(stack.serviceCount) || 0 }), stackId: stack.id });
+    else if (stack.state === 'stopped' && Number(stack.serviceCount) > 0) items.push({ severity: 'warning', title: tr('dashboard.stackStopped', { name: stack.name }), detail: tr('dashboard.inactiveServices', { count: Number(stack.serviceCount) || 0 }), stackId: stack.id });
+    if (stack.hasPendingVersion) items.push({ severity: 'warning', title: tr('dashboard.pendingConfig', { name: stack.name }), detail: tr('dashboard.versionNotApplied', { version: Number(stack.version) || 0 }), stackId: stack.id });
   });
   dashboardActiveAlerts().forEach((item) => items.push({ severity: item.severity, title: item.title, detail: item.message }));
   return items.slice(0, 8);
@@ -1561,13 +1561,13 @@ function renderDashboardOperations() {
   const banner = $('#operations-health-banner');
   banner.classList.toggle('is-critical', critical);
   banner.classList.toggle('is-warning', warning);
-  $('#operations-health-icon').textContent = critical ? '!' : warning ? '!' : '✓';
-  $('#operations-health-title').textContent = critical ? 'Hệ thống cần xử lý ngay' : warning ? 'Hệ thống đang degraded' : 'Hệ thống đang ổn định';
-  $('#operations-health-summary').textContent = critical ? 'Có sự cố ảnh hưởng Docker, workload hoặc tài nguyên máy chủ.' : warning ? 'Một số workload hoặc cấu hình cần được xem xét.' : 'Docker, workload và các chỉ số đang trong ngưỡng bình thường.';
+  $('#operations-health-icon').textContent = critical || warning ? '!' : '✓';
+  $('#operations-health-title').textContent = tr(critical ? 'dashboard.systemCritical' : warning ? 'dashboard.systemDegraded' : 'dashboard.systemStable');
+  $('#operations-health-summary').textContent = tr(critical ? 'dashboard.criticalDetail' : warning ? 'dashboard.degradedDetail' : 'dashboard.stableDetail');
   $('#operations-incident-count').textContent = String(attention.length);
   const healthyStacks = state.dashboardStacks.filter((stack) => stack.state === 'running' && !stack.hasPendingVersion).length;
   $('#operations-workload-summary').textContent = `${healthyStacks}/${state.dashboardStacks.length}`;
-  $('#operations-access-mode').textContent = docker.readOnly ? 'Read-only' : state.user?.role === 'viewer' ? 'View only' : 'Operational';
+  $('#operations-access-mode').textContent = tr(docker.readOnly ? 'dashboard.readOnly' : state.user?.role === 'viewer' ? 'dashboard.viewOnly' : 'dashboard.operational');
   $('#dashboard-workload-attention').textContent = String(state.dashboardStacks.filter((stack) => stack.state !== 'running' || stack.hasPendingVersion).length);
 
   const workloadCard = $('#dashboard-workload-card');
@@ -1575,22 +1575,25 @@ function renderDashboardOperations() {
   workloadCard.classList.toggle('is-warning', !workloadCard.classList.contains('is-critical') && state.dashboardStacks.some((stack) => stack.state !== 'running' || stack.hasPendingVersion));
   const securityCritical = alerts.filter((item) => item.severity === 'critical').length;
   const securityWarning = alerts.filter((item) => item.severity === 'warning').length;
-  $('#dashboard-security-primary').textContent = securityCritical ? 'Action required' : securityWarning ? 'Review alerts' : 'No critical findings';
-  $('#dashboard-security-detail').textContent = `${roleLabel(state.user?.role)} · ${docker.readOnly ? 'Docker read-only' : 'Docker operations enabled'}`;
+  $('#dashboard-security-primary').textContent = tr(securityCritical ? 'dashboard.actionRequired' : securityWarning ? 'dashboard.reviewAlerts' : 'dashboard.noCritical');
+  $('#dashboard-security-detail').textContent = `${roleLabel(state.user?.role)} · ${tr(docker.readOnly ? 'dashboard.dockerReadOnly' : 'dashboard.dockerEnabled')}`;
   $('#dashboard-security-critical').textContent = String(securityCritical);
   $('#dashboard-security-warning').textContent = String(securityWarning);
   const securityCard = $('#dashboard-security-card');
   securityCard.classList.toggle('is-critical', securityCritical > 0);
   securityCard.classList.toggle('is-warning', securityCritical === 0 && securityWarning > 0);
 
-  $('#dashboard-attention-list').innerHTML = attention.length ? attention.map((item) => `<article class="attention-item ${item.severity === 'critical' ? 'is-critical' : ''}"><span class="attention-marker"></span><div class="attention-copy"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.detail || '')}</small></div>${item.stackId ? `<button class="workload-open" type="button" data-dashboard-stack-id="${item.stackId}">Review</button>` : `<span class="attention-severity">${item.severity}</span>`}</article>`).join('') : '<div class="attention-empty"><span>✓</span><strong>Không có việc cần xử lý</strong><p>Không phát hiện incident hoặc workload degraded.</p></div>';
+  $('#dashboard-attention-list').innerHTML = attention.length ? attention.map((item) => `<article class="attention-item ${item.severity === 'critical' ? 'is-critical' : ''}"><span class="attention-marker"></span><div class="attention-copy"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.detail || '')}</small></div>${item.stackId ? `<button class="workload-open" type="button" data-dashboard-stack-id="${item.stackId}">${escapeHtml(tr('security.review'))}</button>` : `<span class="attention-severity">${escapeHtml(item.severity)}</span>`}</article>`).join('') : `<div class="attention-empty"><span>✓</span><strong>${escapeHtml(tr('dashboard.noAction'))}</strong><p>${escapeHtml(tr('dashboard.noActionDetail'))}</p></div>`;
 
-  const sortedStacks = [...state.dashboardStacks].sort((left, right) => Number(right.state !== 'running' || right.hasPendingVersion) - Number(left.state !== 'running' || left.hasPendingVersion) || String(left.name).localeCompare(String(right.name), 'vi'));
-  $('#dashboard-workload-table').innerHTML = sortedStacks.length ? sortedStacks.map((stack) => { const meta = stackStateMeta(stack.state); return `<tr><td><span class="workload-name"><strong>${escapeHtml(stack.name)}</strong><small>${escapeHtml(stack.key)}</small></span></td><td><span class="stack-runtime-pill ${meta.className}"><i></i>${meta.label}</span></td><td>${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0}</td><td>v${Number(stack.version) || 0}</td><td>${stack.hasPendingVersion ? '<span class="state-pill state-created">Pending</span>' : '<span class="muted">Current</span>'}</td><td><button class="workload-open" type="button" data-dashboard-stack-id="${stack.id}">Open</button></td></tr>`; }).join('') : '<tr><td colspan="6" class="empty-state">Chưa có ứng dụng Compose được quản lý.</td></tr>';
+  const sortedStacks = [...state.dashboardStacks].sort((left, right) => Number(right.state !== 'running' || right.hasPendingVersion) - Number(left.state !== 'running' || left.hasPendingVersion) || (window.RemoteeI18n?.compare(left.name, right.name) || 0));
+  $('#dashboard-workload-table').innerHTML = sortedStacks.length ? sortedStacks.map((stack) => {
+    const meta = stackStateMeta(stack.state);
+    return `<tr><td><span class="workload-name"><strong>${escapeHtml(stack.name)}</strong><small>${escapeHtml(stack.key)}</small></span></td><td><span class="stack-runtime-pill ${meta.className}"><i></i>${escapeHtml(meta.label)}</span></td><td>${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0}</td><td>v${Number(stack.version) || 0}</td><td>${stack.hasPendingVersion ? `<span class="state-pill state-created">${escapeHtml(tr('dashboard.pending'))}</span>` : `<span class="muted">${escapeHtml(tr('dashboard.current'))}</span>`}</td><td><button class="workload-open" type="button" data-dashboard-stack-id="${stack.id}">${escapeHtml(tr('common.open'))}</button></td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="empty-state">${escapeHtml(tr('dashboard.noApps'))}</td></tr>`;
 
   const activity = $('#dashboard-recent-activity');
-  if (state.user?.role !== 'admin') activity.innerHTML = '<div class="attention-empty"><span>◎</span><strong>Audit dành cho quản trị viên</strong><p>Role hiện tại không có quyền đọc nhật ký quản trị.</p></div>';
-  else activity.innerHTML = state.dashboardAudit.length ? state.dashboardAudit.slice(0, 6).map((event) => `<article class="recent-activity-item"><div><strong>${escapeHtml(event.actor)} · ${escapeHtml(event.action)}</strong><small>${escapeHtml(event.target)}</small></div><time>${escapeHtml(notificationTime(new Date(event.createdAt).getTime()))}</time></article>`).join('') : '<div class="attention-empty"><span>✓</span><strong>Chưa có thay đổi gần đây</strong></div>';
+  if (state.user?.role !== 'admin') activity.innerHTML = `<div class="attention-empty"><span>◎</span><strong>${escapeHtml(tr('dashboard.adminAuditOnly'))}</strong><p>${escapeHtml(tr('dashboard.adminAuditDetail'))}</p></div>`;
+  else activity.innerHTML = state.dashboardAudit.length ? state.dashboardAudit.slice(0, 6).map((event) => `<article class="recent-activity-item"><div><strong>${escapeHtml(event.actor)} · ${escapeHtml(event.action)}</strong><small>${escapeHtml(event.target)}</small></div><time>${escapeHtml(notificationTime(new Date(event.createdAt).getTime()))}</time></article>`).join('') : `<div class="attention-empty"><span>✓</span><strong>${escapeHtml(tr('dashboard.noRecentChanges'))}</strong></div>`;
 }
 
 async function loadDashboardOperations() {
@@ -2130,12 +2133,12 @@ function setDockerView(view, persist = true) {
 
 function stackStateMeta(value) {
   const states = {
-    running: { label: 'Đang chạy', className: 'is-running' },
-    partial: { label: 'Chạy một phần', className: 'is-partial' },
-    stopped: { label: 'Đã dừng', className: 'is-stopped' },
-    'not-created': { label: 'Chưa deploy', className: 'is-idle' }
+    running: { label: tr('docker.stateRunning'), className: 'is-running' },
+    partial: { label: tr('docker.statePartial'), className: 'is-partial' },
+    stopped: { label: tr('docker.stateStopped'), className: 'is-stopped' },
+    'not-created': { label: tr('docker.stateNotCreated'), className: 'is-idle' }
   };
-  return states[value] || { label: 'Không xác định', className: 'is-idle' };
+  return states[value] || { label: tr('docker.stateUnknown'), className: 'is-idle' };
 }
 
 function stackActionButton(stack, action, label, tone = 'button-secondary') {
@@ -2159,9 +2162,9 @@ function setStackHealthFilter(filter) {
 function renderStacks() {
   const grid = $('#stacks-grid');
   if (!grid || !isMounted('containers')) return;
-  const query = ($('#stack-search')?.value || '').trim().toLowerCase();
+  const query = ($('#stack-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
   const stacks = state.stacks.filter((stack) => stackMatchesHealthFilter(stack)
-    && [stack.name, stack.key, stack.description].some((value) => String(value || '').toLowerCase().includes(query)));
+    && [stack.name, stack.key, stack.description].some((value) => String(value || '').toLocaleLowerCase(currentLocale()).includes(query)));
   const canOperate = state.stackPermissions?.canOperate && !state.stackPermissions?.readOnly && state.stackPermissions?.composeAvailable;
   $('#add-stack-button')?.classList.toggle('hidden', !canOperate);
   $('#stack-count').textContent = state.stacks.length;
@@ -2169,51 +2172,41 @@ function renderStacks() {
   $('#stack-service-count').textContent = state.stacks.reduce((total, stack) => total + (Number(stack.serviceCount) || 0), 0);
   const filterSummary = $('#stack-filter-summary');
   if (filterSummary) filterSummary.textContent = query || stackHealthFilter !== 'all'
-    ? `${stacks.length} / ${state.stacks.length} application`
-    : `${state.stacks.length} application được quản lý`;
+    ? tr('docker.filteredCount', { visible: stacks.length, total: state.stacks.length })
+    : tr('docker.managedCount', { count: state.stacks.length });
   grid.innerHTML = stacks.length ? stacks.map((stack) => {
     const status = stackStateMeta(stack.state);
-    const pending = stack.hasPendingVersion ? '<span class="stack-pending-version">Pending deploy</span>' : '';
-    let actions = `<button class="button button-small button-primary" type="button" data-stack-open="${stack.id}">Open</button>`;
+    const pending = stack.hasPendingVersion ? `<span class="stack-pending-version">${escapeHtml(tr('docker.pendingDeploy'))}</span>` : '';
+    let actions = `<button class="button button-small button-primary" type="button" data-stack-open="${stack.id}">${escapeHtml(tr('docker.open'))}</button>`;
     if (canOperate) {
-      if (stack.state === 'running' || stack.state === 'partial') {
-        actions = `${stackActionButton(stack, 'restart', 'Restart')}${actions}`;
-      } else {
-        actions = `${stackActionButton(stack, 'start', 'Start', 'button-primary')}<button class="button button-small button-secondary" type="button" data-stack-open="${stack.id}">Open</button>`;
-      }
+      if (stack.state === 'running' || stack.state === 'partial') actions = `${stackActionButton(stack, 'restart', escapeHtml(tr('docker.restart')))}${actions}`;
+      else actions = `${stackActionButton(stack, 'start', escapeHtml(tr('docker.start')), 'button-primary')}<button class="button button-small button-secondary" type="button" data-stack-open="${stack.id}">${escapeHtml(tr('docker.open'))}</button>`;
     }
     const rowClass = stack.state === 'partial' ? 'is-critical' : stack.state !== 'running' || stack.hasPendingVersion ? 'is-attention' : '';
     return `<article class="stack-operation-row ${rowClass}">
-      <div class="stack-operation-identity"><span class="stack-operation-icon" aria-hidden="true">▦</span><div class="stack-operation-copy"><strong>${escapeHtml(stack.name)}</strong><small>${escapeHtml(stack.key)}</small><p>${escapeHtml(stack.description || 'Chưa có mô tả cho application này.')}</p></div></div>
-      <div class="stack-operation-cell"><span class="stack-runtime-pill ${status.className}"><i></i>${status.label}</span><small>${Number(stack.containerCount) || 0} container</small></div>
-      <div class="stack-operation-cell"><strong>${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0}</strong><small>service running</small></div>
+      <div class="stack-operation-identity"><span class="stack-operation-icon" aria-hidden="true">▦</span><div class="stack-operation-copy"><strong>${escapeHtml(stack.name)}</strong><small>${escapeHtml(stack.key)}</small><p>${escapeHtml(stack.description || tr('docker.noDescription'))}</p></div></div>
+      <div class="stack-operation-cell"><span class="stack-runtime-pill ${status.className}"><i></i>${escapeHtml(status.label)}</span><small>${escapeHtml(tr('docker.containerCount', { count: Number(stack.containerCount) || 0 }))}</small></div>
+      <div class="stack-operation-cell"><strong>${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0}</strong><small>${escapeHtml(tr('docker.serviceRunning'))}</small></div>
       <div class="stack-operation-version"><strong>v${Number(stack.version) || 0}</strong>${pending}</div>
-      <div class="stack-operation-cell"><strong>${escapeHtml(dateTime(stack.updatedAt))}</strong><small>Last updated</small></div>
+      <div class="stack-operation-cell"><strong>${escapeHtml(dateTime(stack.updatedAt))}</strong><small>${escapeHtml(tr('docker.lastUpdated'))}</small></div>
       <div class="stack-operation-actions">${actions}</div>
     </article>`;
-  }).join('') : `<div class="stack-empty"><span>▦</span><strong>${query || stackHealthFilter !== 'all' ? 'Không tìm thấy application phù hợp' : 'Chưa có ứng dụng Compose nào'}</strong><p>${query || stackHealthFilter !== 'all' ? 'Thử thay đổi bộ lọc hoặc từ khoá.' : canOperate ? 'Tạo stack bằng compose.yaml hoặc import project đang chạy.' : 'Tài khoản hiện tại chỉ có quyền xem.'}</p></div>`;
+  }).join('') : `<div class="stack-empty"><span>▦</span><strong>${escapeHtml(tr(query || stackHealthFilter !== 'all' ? 'docker.noMatchingApp' : 'docker.noComposeApps'))}</strong><p>${escapeHtml(tr(query || stackHealthFilter !== 'all' ? 'docker.changeFilter' : canOperate ? 'docker.createHint' : 'docker.readOnlyAccount'))}</p></div>`;
 
   const discoveredSection = $('#discovered-stacks-section');
   const discoveredGrid = $('#discovered-stacks-grid');
   const discoveredCount = $('#discovered-stack-count');
   discoveredSection?.classList.toggle('hidden', !state.discoveredStacks.length);
-  if (discoveredCount) discoveredCount.textContent = `${state.discoveredStacks.length} project`;
+  if (discoveredCount) discoveredCount.textContent = tr('docker.projectCount', { count: state.discoveredStacks.length });
   if (discoveredGrid) discoveredGrid.innerHTML = state.discoveredStacks.map((stack) => {
     const status = stackStateMeta(stack.state);
-    const description = stack.description || 'Project được Docker Compose phát hiện từ label của container đang chạy.';
+    const description = stack.description || tr('docker.discoveredDescription');
     const importable = stack.importable !== false;
     const importError = stack.importError ? `<p class="discovered-stack-error">${escapeHtml(stack.importError)}</p>` : '';
     return `<article class="discovered-stack-row">
-      <div class="discovered-stack-identity">
-        <span class="discovered-stack-icon" aria-hidden="true">⌁</span>
-        <div><div class="discovered-stack-title"><h4>${escapeHtml(stack.name)}</h4><span class="stack-runtime-pill ${status.className}"><i></i>${status.label}</span></div><code>${escapeHtml(stack.key)}</code><p>${escapeHtml(description)}</p>${importError}</div>
-      </div>
-      <div class="discovered-stack-metrics" aria-label="Thông tin project">
-        <div><strong>${Number(stack.runningCount) || 0}</strong><small>đang chạy</small></div>
-        <div><strong>${Number(stack.serviceCount) || 0}</strong><small>service</small></div>
-        <div><strong>${Number(stack.containerCount) || 0}</strong><small>container</small></div>
-      </div>
-      <div class="discovered-stack-actions">${canOperate && importable ? `<button class="button button-primary button-small" type="button" data-stack-import-project="${escapeHtml(stack.key)}">Quản lý application</button>` : canOperate ? '<span class="muted">Không đọc được compose.yaml</span>' : '<span class="muted">Chỉ xem</span>'}</div>
+      <div class="discovered-stack-identity"><span class="discovered-stack-icon" aria-hidden="true">⌁</span><div><div class="discovered-stack-title"><h4>${escapeHtml(stack.name)}</h4><span class="stack-runtime-pill ${status.className}"><i></i>${escapeHtml(status.label)}</span></div><code>${escapeHtml(stack.key)}</code><p>${escapeHtml(description)}</p>${importError}</div></div>
+      <div class="discovered-stack-metrics" aria-label="${escapeHtml(tr('docker.projectInfo'))}"><div><strong>${Number(stack.runningCount) || 0}</strong><small>${escapeHtml(tr('docker.runningCount'))}</small></div><div><strong>${Number(stack.serviceCount) || 0}</strong><small>${escapeHtml(tr('docker.serviceCount'))}</small></div><div><strong>${Number(stack.containerCount) || 0}</strong><small>container</small></div></div>
+      <div class="discovered-stack-actions">${canOperate && importable ? `<button class="button button-primary button-small" type="button" data-stack-import-project="${escapeHtml(stack.key)}">${escapeHtml(tr('docker.manageApplication'))}</button>` : canOperate ? `<span class="muted">${escapeHtml(tr('docker.composeUnreadable'))}</span>` : `<span class="muted">${escapeHtml(tr('docker.viewOnly'))}</span>`}</div>
     </article>`;
   }).join('');
 }
@@ -2225,7 +2218,7 @@ async function loadStacks() {
   state.discoveredStacks = data.discovered || [];
   state.stackPermissions = { canOperate: data.canOperate, readOnly: data.readOnly, composeAvailable: data.composeAvailable };
   const canOperate = data.canOperate && !data.readOnly;
-  $('#container-mode').textContent = data.readOnly ? 'Chế độ chỉ đọc' : canOperate ? 'Có thể vận hành' : 'Chỉ xem';
+  $('#container-mode').textContent = tr(data.readOnly ? 'docker.modeReadOnly' : canOperate ? 'docker.modeOperational' : 'docker.modeViewOnly');
   const warning = $('#compose-warning');
   if (!data.composeAvailable) {
     warning.textContent = data.composeError || 'Docker Compose CLI chưa sẵn sàng trên máy chủ.';
@@ -2649,26 +2642,26 @@ function imageActionButton(id, action, label, tone = 'button-secondary') {
 function renderContainers() {
   const searchInput = $('#container-search');
   if (!searchInput || !isMounted('containers')) return;
-  const query = searchInput.value.trim().toLowerCase();
-  const containers = state.containers.filter((container) => [container.name, container.image, container.shortId, container.stackProject, container.stackService].some((value) => String(value || '').toLowerCase().includes(query)));
+  const query = searchInput.value.trim().toLocaleLowerCase(currentLocale());
+  const containers = state.containers.filter((container) => [container.name, container.image, container.shortId, container.stackProject, container.stackService].some((value) => String(value || '').toLocaleLowerCase(currentLocale()).includes(query)));
   const canOperate = state.containerPermissions?.canOperate && !state.containerPermissions?.readOnly;
   $('#container-count').textContent = query ? `${containers.length} / ${state.containers.length}` : state.containers.length;
   $('#add-container-button').classList.toggle('hidden', !canOperate);
   $('#containers-table').innerHTML = containers.length ? containers.map((container) => {
-    let actions = '<span class="muted">Chỉ xem</span>';
+    let actions = `<span class="muted">${escapeHtml(tr('docker.viewOnly'))}</span>`;
     if (canOperate) {
       actions = '<div class="action-group">';
-      if (container.state !== 'running') actions += actionButton(container.id, 'start', 'Khởi động');
-      if (container.state === 'running') actions += actionButton(container.id, 'stop', 'Dừng', 'button-danger');
-      actions += actionButton(container.id, 'restart', 'Khởi động lại');
-      actions += actionButton(container.id, 'remove', 'Xoá', 'button-danger');
+      if (container.state !== 'running') actions += actionButton(container.id, 'start', escapeHtml(tr('docker.startContainer')));
+      if (container.state === 'running') actions += actionButton(container.id, 'stop', escapeHtml(tr('docker.stopContainer')), 'button-danger');
+      actions += actionButton(container.id, 'restart', escapeHtml(tr('docker.restartContainer')));
+      actions += actionButton(container.id, 'remove', escapeHtml(tr('docker.remove')), 'button-danger');
       actions += '</div>';
     }
     const application = container.stackProject
       ? `<button class="stack-container-link" type="button" data-stack-project-open="${escapeHtml(container.stackProject)}"><strong>${escapeHtml(container.stackProject)}</strong><small>${escapeHtml(container.stackService || 'service')}</small></button>`
-      : '<span class="muted">Độc lập</span>';
+      : `<span class="muted">${escapeHtml(tr('docker.independent'))}</span>`;
     return `<tr><td><span class="table-primary">${escapeHtml(container.name)}</span><span class="table-secondary">${escapeHtml(container.shortId)}</span></td><td>${application}</td><td>${escapeHtml(container.image)}</td><td>${statePill(container.state)}</td><td class="table-secondary">${portText(container.ports)}</td><td>${escapeHtml(container.status)}</td><td class="actions">${actions}</td></tr>`;
-  }).join('') : `<tr><td colspan="7" class="empty-state">${query ? 'Không tìm thấy container phù hợp.' : 'Không có container nào.'}</td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="empty-state">${escapeHtml(tr(query ? 'docker.noMatchingContainer' : 'docker.noContainers'))}</td></tr>`;
 }
 
 async function loadContainers() {
@@ -2677,7 +2670,7 @@ async function loadContainers() {
   state.containers = data.items || [];
   state.containerPermissions = { canOperate: data.canOperate, readOnly: data.readOnly };
   const canOperate = data.canOperate && !data.readOnly;
-  $('#container-mode').textContent = data.readOnly ? 'Chế độ chỉ đọc' : canOperate ? 'Có thể vận hành' : 'Chỉ xem';
+  $('#container-mode').textContent = tr(data.readOnly ? 'docker.modeReadOnly' : canOperate ? 'docker.modeOperational' : 'docker.modeViewOnly');
   renderContainers();
 }
 
@@ -2686,33 +2679,33 @@ function imageTags(image) {
 }
 
 function imageLabel(image) {
-  return imageTags(image)[0] || 'Image không có tag';
+  return imageTags(image)[0] || tr('docker.untaggedImage');
 }
 
 function imageUsagePill(containers) {
   const count = Number(containers) || 0;
   return count > 0
-    ? `<span class="state-pill state-running">Đang được sử dụng</span>`
-    : '<span class="state-pill state-other">Chưa sử dụng</span>';
+    ? `<span class="state-pill state-running">${escapeHtml(tr('docker.imageInUse'))}</span>`
+    : `<span class="state-pill state-other">${escapeHtml(tr('docker.imageUnused'))}</span>`;
 }
 
 function renderImages() {
   const searchInput = $('#image-search');
   if (!searchInput || !isMounted('containers')) return;
-  const query = searchInput.value.trim().toLowerCase();
-  const images = state.images.filter((image) => [image.id, image.shortId, ...imageTags(image)].some((value) => String(value || '').toLowerCase().includes(query)));
+  const query = searchInput.value.trim().toLocaleLowerCase(currentLocale());
+  const images = state.images.filter((image) => [image.id, image.shortId, ...imageTags(image)].some((value) => String(value || '').toLocaleLowerCase(currentLocale()).includes(query)));
   const canOperate = state.imagePermissions?.canOperate && !state.imagePermissions?.readOnly;
   $('#image-count').textContent = query ? `${images.length} / ${state.images.length}` : state.images.length;
   $('#add-image-button').classList.toggle('hidden', !canOperate);
   $('#images-table').innerHTML = images.length ? images.map((image) => {
     const tags = imageTags(image);
-    const tagDetail = tags.length > 1 ? `+${tags.length - 1} tag khác` : image.shortId || '–';
+    const tagDetail = tags.length > 1 ? tr('docker.otherTags', { count: tags.length - 1 }) : image.shortId || '–';
     const actions = canOperate
-      ? `<div class="action-group">${imageActionButton(image.id, 'tag', 'Sửa tag')}${imageActionButton(image.id, 'remove', 'Xoá', 'button-danger')}</div>`
-      : '<span class="muted">Chỉ xem</span>';
+      ? `<div class="action-group">${imageActionButton(image.id, 'tag', escapeHtml(tr('docker.editTag')))}${imageActionButton(image.id, 'remove', escapeHtml(tr('docker.remove')), 'button-danger')}</div>`
+      : `<span class="muted">${escapeHtml(tr('docker.viewOnly'))}</span>`;
     const usageCount = Number(image.containers) || 0;
     return `<tr><td><span class="table-primary">${escapeHtml(imageLabel(image))}</span><span class="table-secondary">${escapeHtml(tagDetail)}</span></td><td class="table-secondary image-id">${escapeHtml(image.shortId || image.id || '–')}</td><td>${escapeHtml(formatBytes(image.size))}</td><td>${usageCount}</td><td>${imageUsagePill(usageCount)}</td><td class="actions">${actions}</td></tr>`;
-  }).join('') : `<tr><td colspan="6" class="empty-state">${query ? 'Không tìm thấy image phù hợp.' : 'Chưa có image nào.'}</td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="empty-state">${escapeHtml(tr(query ? 'docker.noMatchingImage' : 'docker.noImages'))}</td></tr>`;
 }
 
 async function loadImages() {
@@ -4163,8 +4156,8 @@ function renderFiles() {
   closeFileActionMenu();
   const canModify = Boolean(state.filePermissions?.canModify);
   const gridMode = state.fileViewMode === 'grid';
-  $('#file-count').textContent = `${state.files.length}${state.fileHasMore ? '+' : ''} mục`;
-  $('#file-mode').textContent = canModify ? 'Có thể quản lý' : 'Chỉ xem và tải xuống';
+  $('#file-count').textContent = tr('storage.itemCount', { count: `${state.files.length}${state.fileHasMore ? '+' : ''}` });
+  $('#file-mode').textContent = tr(canModify ? 'storage.manageMode' : 'storage.downloadOnly');
   $('#file-new-folder-button').classList.toggle('hidden', !canModify);
   $('#folder-upload-button').classList.toggle('hidden', !canModify);
   $('#file-upload-button').classList.toggle('hidden', !canModify);
@@ -4180,20 +4173,20 @@ function renderFiles() {
   renderFileBreadcrumb();
 
   $('#files-table').innerHTML = state.files.length ? state.files.map((file) => {
-    const kind = file.directory ? 'Thư mục' : 'Tệp';
+    const kind = tr(file.directory ? 'storage.folder' : 'storage.file');
     const highlighted = normalizeFilePath(file.path) === normalizeFilePath(state.fileHighlightPath || '');
     const folderAttributes = file.directory
       ? `data-file-directory="${escapeHtml(file.path)}" data-file-drop-directory="${escapeHtml(file.path)}" data-file-drop-name="${escapeHtml(file.name)}"`
       : '';
     return `<tr class="${highlighted ? 'is-file-highlighted' : ''}" data-file-item-path="${escapeHtml(file.path)}" ${folderAttributes} ${fileDragAttributes(file)}><td>${fileListName(file)}</td><td>${escapeHtml(kind)}</td><td>${file.directory ? '–' : escapeHtml(formatBytes(file.size))}</td><td>${escapeHtml(dateTime(file.modifiedAt))}</td><td class="file-menu-cell">${fileMoreButton(file)}</td></tr>`;
-  }).join('') : '<tr><td colspan="5" class="empty-state">Thư mục này đang trống.</td></tr>';
+  }).join('') : `<tr><td colspan="5" class="empty-state">${escapeHtml(tr('storage.emptyFolder'))}</td></tr>`;
 
   $('#files-grid').innerHTML = state.files.length
     ? state.files.map(fileGridCard).join('')
-    : '<div class="file-grid-empty"><span aria-hidden="true">▤</span><strong>Thư mục này đang trống</strong><p>Tải tệp lên hoặc tạo thư mục mới để bắt đầu.</p></div>';
+    : `<div class="file-grid-empty"><span aria-hidden="true">▤</span><strong>${escapeHtml(tr('storage.emptyFolderTitle'))}</strong><p>${escapeHtml(tr('storage.emptyFolderDetail'))}</p></div>`;
   if (state.fileHasMore) {
-    $('#files-table').insertAdjacentHTML('beforeend', '<tr><td colspan="5" class="file-load-more-cell"><button class="button button-secondary button-small" type="button" data-file-load-more>Tải thêm mục</button></td></tr>');
-    $('#files-grid').insertAdjacentHTML('beforeend', '<button class="file-load-more-card" type="button" data-file-load-more><span aria-hidden="true">＋</span><strong>Tải thêm</strong><small>Hiển thị các mục tiếp theo</small></button>');
+    $('#files-table').insertAdjacentHTML('beforeend', `<tr><td colspan="5" class="file-load-more-cell"><button class="button button-secondary button-small" type="button" data-file-load-more>${escapeHtml(tr('storage.loadMoreItems'))}</button></td></tr>`);
+    $('#files-grid').insertAdjacentHTML('beforeend', `<button class="file-load-more-card" type="button" data-file-load-more><span aria-hidden="true">＋</span><strong>${escapeHtml(tr('storage.loadMore'))}</strong><small>${escapeHtml(tr('storage.nextItems'))}</small></button>`);
   }
   restoreTransferPanel();
   applyFileHighlight();
@@ -5983,7 +5976,7 @@ function openMemberProfile(id) {
 
 function renderSites() {
   if (!isMounted('users')) return;
-  $('#sites-list').innerHTML = state.sites.length ? state.sites.map((site) => `<article class="site-card"><span class="site-card-icon" aria-hidden="true">↗</span><div class="site-card-content"><div class="site-card-title"><strong>${escapeHtml(site.displayName)}</strong><span class="state-pill ${site.active ? 'active-pill' : 'inactive-pill'}">${site.active ? 'Đang hoạt động' : 'Đã tắt'}</span></div><code>${escapeHtml(site.siteKey)}</code>${site.url ? `<a class="site-card-url" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(site.url)} <span aria-hidden="true">↗</span></a>` : '<span class="site-card-url muted-url">Chưa có địa chỉ truy cập</span>'}</div><div class="site-card-actions"><button class="button button-small button-secondary" data-edit-site="${site.id}">Sửa</button><button class="button button-small button-danger" data-delete-site="${site.id}">Xoá</button></div></article>`).join('') : '<p class="empty-state">Chưa có site. Thêm site đầu tiên để bắt đầu cấp quyền.</p>';
+  $('#sites-list').innerHTML = state.sites.length ? state.sites.map((site) => `<article class="site-card"><span class="site-card-icon" aria-hidden="true">↗</span><div class="site-card-content"><div class="site-card-title"><strong>${escapeHtml(site.displayName)}</strong><span class="state-pill ${site.active ? 'active-pill' : 'inactive-pill'}">${escapeHtml(tr(site.active ? 'access.enabled' : 'access.disabled'))}</span></div><code>${escapeHtml(site.siteKey)}</code>${site.url ? `<a class="site-card-url" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(site.url)} <span aria-hidden="true">↗</span></a>` : `<span class="site-card-url muted-url">${escapeHtml(tr('access.noUrl'))}</span>`}</div><div class="site-card-actions"><button class="button button-small button-secondary" data-edit-site="${site.id}">${escapeHtml(tr('access.edit'))}</button><button class="button button-small button-danger" data-delete-site="${site.id}">${escapeHtml(tr('common.delete'))}</button></div></article>`).join('') : `<p class="empty-state">${escapeHtml(tr('access.noSites'))}</p>`;
 }
 
 async function loadAccessControl() {
@@ -5994,7 +5987,11 @@ async function loadAccessControl() {
   $('#user-total').textContent = state.users.length;
   $('#user-admin-count').textContent = state.users.filter((user) => user.role === 'admin').length;
   $('#user-active-count').textContent = state.users.filter((user) => user.active).length;
-  $('#users-table').innerHTML = state.users.length ? state.users.map((user) => `<tr><td>${user.active ? `<button class="table-profile-link" type="button" data-view-profile="${user.id}"><span class="table-primary">${escapeHtml(user.displayName)}</span><span class="table-secondary">@${escapeHtml(user.username)}</span></button>` : `<span class="table-primary">${escapeHtml(user.displayName)}</span><span class="table-secondary">@${escapeHtml(user.username)}</span>`}</td><td>${rolePill(user.role)}</td><td>${siteAccessPills(user.siteKeys, user.role)}</td><td><span class="state-pill ${user.active ? 'active-pill' : 'inactive-pill'}">${user.active ? 'Đang hoạt động' : 'Đã khoá'}</span></td><td>${dateTime(user.createdAt)}</td><td class="actions"><div class="action-group">${user.active && user.id !== state.user.id ? `<button class="button button-small button-secondary user-message-button" type="button" data-message-user="${user.id}" title="Nhắn tin với ${escapeHtml(user.displayName)}" aria-label="Nhắn tin với ${escapeHtml(user.displayName)}">✉</button>` : ''}<button class="button button-small button-secondary" data-edit-user="${user.id}">Sửa</button>${user.id !== state.user.id ? `<button class="button button-small button-danger" data-delete-user="${user.id}">Xoá</button>` : ''}</div></td></tr>`).join('') : '<tr><td colspan="6" class="empty-state">Chưa có người dùng.</td></tr>';
+  $('#users-table').innerHTML = state.users.length ? state.users.map((user) => {
+    const identity = user.active ? `<button class="table-profile-link" type="button" data-view-profile="${user.id}"><span class="table-primary">${escapeHtml(user.displayName)}</span><span class="table-secondary">@${escapeHtml(user.username)}</span></button>` : `<span class="table-primary">${escapeHtml(user.displayName)}</span><span class="table-secondary">@${escapeHtml(user.username)}</span>`;
+    const messageLabel = tr('access.messageUser', { name: user.displayName });
+    return `<tr><td>${identity}</td><td>${rolePill(user.role)}</td><td>${siteAccessPills(user.siteKeys, user.role)}</td><td><span class="state-pill ${user.active ? 'active-pill' : 'inactive-pill'}">${escapeHtml(tr(user.active ? 'access.enabled' : 'access.locked'))}</span></td><td>${escapeHtml(dateTime(user.createdAt))}</td><td class="actions"><div class="action-group">${user.active && user.id !== state.user.id ? `<button class="button button-small button-secondary user-message-button" type="button" data-message-user="${user.id}" title="${escapeHtml(messageLabel)}" aria-label="${escapeHtml(messageLabel)}">✉</button>` : ''}<button class="button button-small button-secondary" data-edit-user="${user.id}">${escapeHtml(tr('access.edit'))}</button>${user.id !== state.user.id ? `<button class="button button-small button-danger" data-delete-user="${user.id}">${escapeHtml(tr('common.delete'))}</button>` : ''}</div></td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="empty-state">${escapeHtml(tr('access.noUsers'))}</td></tr>`;
   renderSites();
 }
 
@@ -6797,6 +6794,26 @@ document.addEventListener('remotee-language-change', () => {
     syncSettingsControls();
     settingsSaveState(settingsStatusMessage.key, settingsStatusMessage.params);
   }
+  if (isMounted('dashboard')) renderDashboardOperations();
+  if (isMounted('containers')) {
+    renderStacks();
+    renderContainers();
+    renderImages();
+  }
+  if (isMounted('security')) {
+    renderSecuritySessions();
+    renderSecurityNotifications();
+    renderSecurityTokens();
+    if (state.user?.role === 'admin') {
+      renderSecurityAllowlist($('#security-current-ip')?.dataset.currentIp || '');
+      renderSecurityVault();
+      if (securityAuditIntegrity) renderSecurityAudit(securityAuditIntegrity);
+    }
+    renderSecurityPosture();
+  }
+  if (isMounted('activity')) renderAudit();
+  if (isMounted('files')) renderFiles();
+  if (isMounted('users')) void loadAccessControl().catch((error) => toast(error.message));
 });
 window.RemoteeCommandBridge = {
   api,

@@ -1,23 +1,23 @@
 <section class="audit-workspace">
-  <header class="audit-header"><div><p class="eyebrow">AUDIT TRAIL</p><h3>Activity and change history</h3><p>Điều tra ai đã thay đổi gì, trên đối tượng nào và vào thời điểm nào. Dữ liệu audit được bảo vệ bởi hash chain.</p></div><div class="audit-header-count"><strong id="audit-count">–</strong><small>Recent events</small></div></header>
+  <header class="audit-header"><div><p class="eyebrow">AUDIT TRAIL</p><h3 data-i18n="audit.header">Activity and change history</h3><p data-i18n="audit.headerDetail">Điều tra ai đã thay đổi gì, trên đối tượng nào và vào thời điểm nào. Dữ liệu audit được bảo vệ bởi hash chain.</p></div><div class="audit-header-count"><strong id="audit-count">–</strong><small data-i18n="audit.recentEvents">Recent events</small></div></header>
 
-  <section class="audit-summary-grid" aria-label="Tổng quan audit"><article><span>◷</span><div><strong id="audit-visible-count">–</strong><small>Events hiển thị</small></div></article><article><span>♙</span><div><strong id="audit-actor-count">–</strong><small>Actors</small></div></article><article><span>▦</span><div><strong id="audit-category-count">–</strong><small>Categories</small></div></article></section>
+  <section class="audit-summary-grid" aria-label="Tổng quan audit" data-i18n-attrs="aria-label:audit.overviewLabel"><article><span>◷</span><div><strong id="audit-visible-count">–</strong><small data-i18n="audit.visibleEvents">Events hiển thị</small></div></article><article><span>♙</span><div><strong id="audit-actor-count">–</strong><small data-i18n="audit.actors">Actors</small></div></article><article><span>▦</span><div><strong id="audit-category-count">–</strong><small data-i18n="audit.categories">Categories</small></div></article></section>
 
   <div class="audit-toolbar panel">
-    <label class="audit-search"><span aria-hidden="true">⌕</span><input id="audit-search" type="search" placeholder="Tìm actor, action hoặc target" autocomplete="off" /></label>
-    <label><span>Category</span><select id="audit-category-filter"><option value="all">Tất cả</option><option value="infrastructure">Infrastructure</option><option value="access">Access & Security</option><option value="storage">Storage</option><option value="system">System</option></select></label>
-    <label><span>Actor</span><select id="audit-actor-filter"><option value="all">Tất cả actors</option></select></label>
-    <button id="audit-refresh-button" class="button button-secondary button-small" type="button">↻ Refresh</button>
+    <label class="audit-search"><span aria-hidden="true">⌕</span><input id="audit-search" type="search" placeholder="Tìm actor, action hoặc target" autocomplete="off" / data-i18n-attrs="placeholder:audit.search"></label>
+    <label><span data-i18n="audit.category">Category</span><select id="audit-category-filter"><option value="all" data-i18n="common.all">Tất cả</option><option value="infrastructure" data-i18n="audit.infrastructure">Infrastructure</option><option value="access" data-i18n="audit.accessSecurity">Access & Security</option><option value="storage" data-i18n="audit.storage">Storage</option><option value="system" data-i18n="audit.system">System</option></select></label>
+    <label><span data-i18n="audit.actor">Actor</span><select id="audit-actor-filter"><option value="all" data-i18n="audit.allActors">Tất cả actors</option></select></label>
+    <button id="audit-refresh-button" class="button button-secondary button-small" type="button" data-i18n="audit.refresh">↻ Refresh</button>
   </div>
 
   <section class="panel audit-table-panel">
-    <div class="table-wrap"><table class="audit-table"><thead><tr><th>Time</th><th>Actor</th><th>Category</th><th>Action</th><th>Target</th><th></th></tr></thead><tbody id="audit-table-body"><tr><td colspan="6" class="empty-state">Đang tải audit log…</td></tr></tbody></table></div>
+    <div class="table-wrap"><table class="audit-table"><thead><tr><th data-i18n="audit.time">Time</th><th data-i18n="audit.actor">Actor</th><th data-i18n="audit.category">Category</th><th data-i18n="audit.action">Action</th><th data-i18n="audit.target">Target</th><th></th></tr></thead><tbody id="audit-table-body"><tr><td colspan="6" class="empty-state">Đang tải audit log…</td></tr></tbody></table></div>
   </section>
 
-  <button id="audit-detail-backdrop" class="audit-detail-backdrop" type="button" tabindex="-1" aria-label="Đóng chi tiết audit"></button>
+  <button id="audit-detail-backdrop" class="audit-detail-backdrop" type="button" tabindex="-1" aria-label="Đóng chi tiết audit" data-i18n-attrs="aria-label:audit.closeDetail"></button>
   <aside id="audit-detail-drawer" class="audit-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="audit-detail-title" aria-hidden="true">
-    <header><div><p class="eyebrow">AUDIT EVENT</p><h3 id="audit-detail-title">Event detail</h3></div><button id="audit-detail-close" type="button" aria-label="Đóng">×</button></header>
+    <header><div><p class="eyebrow" data-i18n="audit.event">AUDIT EVENT</p><h3 id="audit-detail-title">Event detail</h3></div><button id="audit-detail-close" type="button" aria-label="Đóng" data-i18n-attrs="aria-label:common.close">×</button></header>
     <dl id="audit-detail-metadata" class="audit-detail-metadata"></dl>
-    <section><div class="audit-detail-section-heading"><strong>Details</strong><button id="audit-copy-details" class="button button-secondary button-small" type="button">Copy JSON</button></div><pre id="audit-detail-json">{}</pre></section>
+    <section><div class="audit-detail-section-heading"><strong data-i18n="audit.details">Details</strong><button id="audit-copy-details" class="button button-secondary button-small" type="button" data-i18n="audit.copyJson">Copy JSON</button></div><pre id="audit-detail-json">{}</pre></section>
   </aside>
 </section>
