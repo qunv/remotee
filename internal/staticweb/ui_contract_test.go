@@ -301,6 +301,19 @@ func TestOperationalStylesDeclareResponsiveLayouts(t *testing.T) {
 	}
 }
 
+func TestSidebarNavigationLabelsDoNotInheritLegacyIconSizing(t *testing.T) {
+	shell := readUIFile(t, uiRootForTest(t), "shell.css")
+	for _, marker := range []string{
+		`.nav-item > span:not(.nav-icon)`,
+		`font: inherit`,
+		`width: auto`,
+	} {
+		if !strings.Contains(shell, marker) {
+			t.Fatalf("shell.css missing sidebar label reset %q", marker)
+		}
+	}
+}
+
 func TestOperationalLandmarksExposeAccessibleState(t *testing.T) {
 	root := uiRootForTest(t)
 	index := readUIFile(t, root, "index.html")

@@ -104,6 +104,18 @@
   place-items: center;
 }
 
+/* The legacy shell styles every direct span as an icon. Reset the actual
+ * navigation label so it inherits the compact operational typography. */
+.nav-item > span:not(.nav-icon) {
+  display: block;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  line-height: 1.3;
+}
+
 .nav-icon svg {
   width: 17px;
   height: 17px;
