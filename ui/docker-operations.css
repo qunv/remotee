@@ -68,8 +68,7 @@
 .operations-table-panel table td { font-size:10px; }
 
 /* Stack detail becomes an operations workspace instead of a centered dialog. */
-body.stack-detail-open { overflow:hidden; }
-#stack-detail-modal { padding:12px; align-items:stretch; justify-content:flex-end; background:rgba(8,15,27,.52); }
+#stack-detail-modal { padding:12px; align-items:stretch; justify-content:flex-end; }
 #stack-detail-modal .stack-detail-card { width:min(1380px,calc(100vw - 24px)); height:calc(100dvh - 24px); min-height:0; max-height:none; margin-left:auto; border-radius:13px; display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
 .stack-detail-header { min-height:76px; padding:15px 18px; align-items:center; background:var(--surface); }
 .stack-detail-title-row h3 { font-size:18px; }

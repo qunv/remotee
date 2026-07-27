@@ -2,7 +2,6 @@
 
 let securityLoadFailures = [];
 let securityReauthPreviousFocus = null;
-let securityModalPreviousFocus = null;
 
 function requestSecurityReauthentication() {
   if (securityReauthResolve) return new Promise((resolve, reject) => {
@@ -234,19 +233,7 @@ async function loadSecurityCenter() {
   }
 }
 
-function rememberSecurityModalFocus() {
-  if (!securityModalPreviousFocus) securityModalPreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-}
-
-function restoreSecurityModalFocus() {
-  const previousFocus = securityModalPreviousFocus;
-  securityModalPreviousFocus = null;
-  if (previousFocus?.isConnected) previousFocus.focus();
-  else $('#screen-root')?.focus();
-}
-
 function openSecurityTokenForm() {
-  rememberSecurityModalFocus();
   $('#security-token-form').reset();
   $('#security-token-expiry').value = '30';
   $('#security-token-result').classList.add('hidden');
@@ -255,27 +242,21 @@ function openSecurityTokenForm() {
     ['docker:write', 'security.scopeDockerWrite'], ['files:write', 'security.scopeFilesWrite'], ['users:manage', 'security.scopeUsersManage'], ['settings:manage', 'security.scopeSettingsManage'], ['security:manage', 'security.scopeSecurityManage'], ['audit:read', 'security.scopeAuditRead']
   ];
   $('#security-token-scopes').innerHTML = scopes.filter(([scope]) => state.user?.role === 'admin' || !['users:manage', 'settings:manage', 'security:manage', 'audit:read'].includes(scope)).map(([scope, labelKey], index) => `<label><input type="checkbox" value="${scope}" ${index === 0 ? 'checked' : ''}><span><strong>${escapeHtml(tr(labelKey))}</strong><small>${scope}</small></span></label>`).join('');
-  $('#security-token-modal').classList.remove('hidden');
-  $('#security-token-name').focus();
+  openDomainModal('security-token-modal', { focus: '#security-token-name', replace: true });
 }
 
 function openSecurityAllowlistForm() {
-  rememberSecurityModalFocus();
   $('#security-allowlist-form').reset();
-  $('#security-allowlist-modal').classList.remove('hidden');
-  $('#security-allowlist-cidr').focus();
+  openDomainModal('security-allowlist-modal', { focus: '#security-allowlist-cidr', replace: true });
 }
 
 function openSecurityVaultForm() {
-  rememberSecurityModalFocus();
   $('#security-vault-form').reset();
-  $('#security-vault-modal').classList.remove('hidden');
-  $('#security-vault-name').focus();
+  openDomainModal('security-vault-modal', { focus: '#security-vault-name', replace: true });
 }
 
 function closeSecurityModal(id) {
-  $(`#${id}`)?.classList.add('hidden');
-  restoreSecurityModalFocus();
+  closeDomainModal(id);
 }
 
 async function submitSecurityToken(event) {

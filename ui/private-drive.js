@@ -6,6 +6,7 @@
   let driveSearchTimer = null;
   let driveSearchController = null;
   let driveSearchVersion = 0;
+  let driveEventController = null;
   let activeDriveView = 'files';
   let requestFolderPickerPath = '';
 
@@ -537,8 +538,9 @@
     await driveApi('/api/drive/share-options', { method: 'PUT', body: JSON.stringify(payload) });
     toast('Đã cập nhật tuỳ chọn link.', 'success');
     closeModal();
-    if (typeof loadFileShareHistory === 'function' && !document.querySelector('#file-share-history-modal')?.classList.contains('hidden')) await loadFileShareHistory(true);
-    if (typeof loadFileInfo === 'function' && typeof fileInfoState !== 'undefined' && fileInfoState?.path && !document.querySelector('#file-info-modal')?.classList.contains('hidden')) await loadFileInfo(fileInfoState.path, true);
+    const modalHost = window.RemoteeModalHost;
+    if (typeof loadFileShareHistory === 'function' && modalHost?.contains('file-share-history-modal')) await loadFileShareHistory(true);
+    if (typeof loadFileInfo === 'function' && typeof fileInfoState !== 'undefined' && fileInfoState?.path && modalHost?.contains('file-info-modal')) await loadFileInfo(fileInfoState.path, true);
   }
 
   async function handleView(view) {
@@ -562,7 +564,7 @@
     } catch (_) { toast('Không thể sao chép tự động.'); }
   }
 
-  document.addEventListener('click', async (event) => {
+  async function handlePrivateDriveClick(event) {
     const view = event.target.closest('[data-drive-view]');
     if (view) { event.preventDefault(); await handleView(view.dataset.driveView); return; }
     if (event.target.closest('[data-close-private-drive]')) { closeModal(); return; }
@@ -622,9 +624,9 @@
     if (shareSettings) { await openShareSettings(shareSettings.dataset.driveShareSettings); return; }
     const qr = event.target.closest('#drive-share-qr-button');
     if (qr?.dataset.token) { window.open(`/api/drive/share-qr?token=${encodeURIComponent(qr.dataset.token)}`, '_blank', 'noopener'); return; }
-  }, true);
+  }
 
-  document.addEventListener('submit', async (event) => {
+  async function handlePrivateDriveSubmit(event) {
     if (event.target.id === 'private-drive-search-form') {
       event.preventDefault();
       const query = document.querySelector('#private-drive-search-input')?.value.trim() || '';
@@ -647,9 +649,9 @@
       catch (error) { toast(error.message); }
       finally { if (button?.isConnected) button.disabled = false; }
     }
-  }, true);
+  }
 
-  document.addEventListener('input', (event) => {
+  function handlePrivateDriveInput(event) {
     if (event.target.matches('[data-drive-request-logo]')) {
       const preview = ensureDriveModal().querySelector('#private-drive-request-logo-preview');
       if (preview) preview.src = event.target.value.trim() || '/assets/symbol/favicon.svg';
@@ -661,16 +663,45 @@
     const value = event.target.value.trim();
     if (value.length < 2) return;
     driveSearchTimer = window.setTimeout(() => openDriveSearch(value, document.querySelector('#private-drive-search-type')?.value || 'all'), 700);
-  });
+  }
 
-  document.addEventListener('error', (event) => {
+  function handlePrivateDriveError(event) {
     if (event.target?.id === 'private-drive-request-logo-preview' && !event.target.src.endsWith('/assets/symbol/favicon.svg')) {
       event.target.src = '/assets/symbol/favicon.svg';
     }
-  }, true);
+  }
 
-  const observer = new MutationObserver(() => enhanceFilesScreen());
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('DOMContentLoaded', enhanceFilesScreen);
-  window.setTimeout(enhanceFilesScreen, 0);
+  function bindPrivateDriveEvents() {
+    if (driveEventController) return;
+    driveEventController = new AbortController();
+    const { signal } = driveEventController;
+    document.addEventListener('click', handlePrivateDriveClick, { capture: true, signal });
+    document.addEventListener('submit', handlePrivateDriveSubmit, { capture: true, signal });
+    document.addEventListener('input', handlePrivateDriveInput, { signal });
+    document.addEventListener('error', handlePrivateDriveError, { capture: true, signal });
+  }
+
+  function mountPrivateDrive() {
+    bindPrivateDriveEvents();
+    enhanceFilesScreen();
+  }
+
+  function unmountPrivateDrive() {
+    window.clearTimeout(driveSearchTimer);
+    driveSearchTimer = null;
+    driveSearchController?.abort();
+    driveSearchController = null;
+    driveEventController?.abort();
+    driveEventController = null;
+    driveModal?.remove();
+    drivePreviewModal?.remove();
+    driveModal = null;
+    drivePreviewModal = null;
+    document.body.classList.remove('private-drive-dialog-open');
+  }
+
+  window.RemoteePrivateDrive = Object.freeze({
+    mount: mountPrivateDrive,
+    unmount: unmountPrivateDrive
+  });
 })();

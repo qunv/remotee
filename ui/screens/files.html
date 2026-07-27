@@ -28,7 +28,8 @@
 
 
   <!-- Domain overlays: mounted only while this screen is active. -->
-  <div id="file-move-picker-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-move-picker-title">
+  <div id="file-workflow-modal-host" class="modal-backdrop hidden" data-modal-host aria-hidden="true">
+    <div id="file-move-picker-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="file-move-picker-title" aria-hidden="true" tabindex="-1">
         <section class="modal-card file-move-picker-card">
           <header class="file-move-picker-heading">
             <div><p class="eyebrow">CHỌN THƯ MỤC ĐÍCH</p><h3 id="file-move-picker-title">Di chuyển tệp hoặc thư mục</h3><p>Chọn trực tiếp thư mục đích trong File Manager.</p></div>
@@ -51,7 +52,7 @@
         </section>
       </div>
   
-    <div id="file-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-modal-title">
+    <div id="file-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="file-modal-title" aria-hidden="true" tabindex="-1">
         <form id="file-form" class="modal-card">
           <div class="modal-heading"><div><p class="eyebrow">SAMBA WORKSPACE</p><h3 id="file-modal-title">Tạo thư mục</h3></div><button type="button" class="icon-button" data-close-file-modal aria-label="Đóng">×</button></div>
           <input id="file-modal-mode" type="hidden" value="folder" />
@@ -62,7 +63,7 @@
         </form>
       </div>
   
-    <div id="file-info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-info-title">
+    <div id="file-info-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="file-info-title" aria-hidden="true" tabindex="-1">
         <section class="modal-card modal-card-wide file-info-modal-card">
           <div class="modal-heading"><div><p class="eyebrow">FILE INSPECTOR</p><h3 id="file-info-title">Thông tin chi tiết</h3></div><button type="button" class="icon-button" data-close-file-info-modal aria-label="Đóng">×</button></div>
           <div id="file-info-loading" class="file-info-loading"><span class="upload-spinner" aria-hidden="true"></span><div><strong>Đang đọc thông tin…</strong><small>Thư mục lớn có thể cần thêm thời gian để thống kê.</small></div></div>
@@ -78,7 +79,7 @@
         </section>
       </div>
   
-    <div id="file-share-history-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-share-history-title">
+    <div id="file-share-history-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="file-share-history-title" aria-hidden="true" tabindex="-1">
         <section class="modal-card modal-card-wide file-share-history-modal-card">
           <header class="file-share-history-heading">
             <div class="file-share-history-heading-copy"><p class="eyebrow">SHARE HISTORY</p><h3 id="file-share-history-title">Lịch sử chia sẻ link</h3><p id="file-share-history-summary" class="muted">Đang tải lịch sử của tài khoản…</p></div>
@@ -97,52 +98,7 @@
         </section>
       </div>
   
-    <div id="file-context-menu" class="file-context-menu hidden" role="menu" aria-label="Tuỳ chọn tệp" aria-hidden="true"></div>
-  
-    <div id="file-text-modal" class="modal-backdrop file-viewer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-text-title">
-        <section class="file-viewer-card file-text-card">
-          <header class="file-viewer-heading">
-            <div><p class="eyebrow">TEXT EDITOR</p><h3 id="file-text-title">Trình soạn thảo văn bản</h3><p id="file-text-path" class="file-viewer-path">–</p></div>
-            <div class="file-viewer-heading-actions"><span id="file-text-state" class="file-viewer-state">Đang tải…</span><button class="file-viewer-close" type="button" data-close-file-text aria-label="Đóng">×</button></div>
-          </header>
-          <div id="file-text-loading" class="file-viewer-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang đọc nội dung tệp…</strong></div>
-          <div id="file-text-workspace" class="file-text-workspace hidden">
-            <textarea id="file-text-content" spellcheck="false" aria-label="Nội dung tệp"></textarea>
-            <footer class="file-text-footer"><span id="file-text-stats">0 dòng · 0 B</span><span>Tệp UTF-8, tối đa 5 MB · Ctrl/Cmd + S để lưu</span></footer>
-          </div>
-          <div class="file-viewer-actions"><a id="file-text-download" class="button button-secondary" href="#">Tải xuống</a><button class="button button-secondary" type="button" data-close-file-text>Đóng</button><button id="file-text-save" class="button button-primary" type="button">Lưu thay đổi</button></div>
-        </section>
-      </div>
-  
-    <div id="file-image-viewer-modal" class="file-viewer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-image-title">
-        <section class="file-viewer-card file-media-card">
-          <header class="file-viewer-heading file-media-heading">
-            <div><p class="eyebrow">IMAGE VIEWER</p><h3 id="file-image-title">Xem ảnh</h3><p id="file-image-path" class="file-viewer-path">–</p></div>
-            <div class="file-viewer-heading-actions"><a id="file-image-download" class="file-viewer-icon-button" href="#" title="Tải xuống" aria-label="Tải ảnh xuống">⇩</a><button class="file-viewer-close" type="button" data-close-file-image aria-label="Đóng">×</button></div>
-          </header>
-          <div class="file-image-toolbar" role="toolbar" aria-label="Điều khiển ảnh"><button type="button" data-image-zoom-out aria-label="Thu nhỏ">−</button><output id="file-image-zoom">100%</output><button type="button" data-image-zoom-in aria-label="Phóng to">＋</button><button type="button" data-image-fit>Vừa khung</button><span id="file-image-details">Đang tải…</span></div>
-          <div id="file-image-stage" class="file-image-stage"><div class="file-viewer-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang tải ảnh…</strong></div><img id="file-image-preview" alt="" draggable="false" /></div>
-        </section>
-      </div>
-  
-    <div id="file-video-viewer-modal" class="file-viewer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="file-video-title">
-        <section class="file-viewer-card file-media-card file-video-card">
-          <header class="file-viewer-heading file-media-heading">
-            <div><p class="eyebrow">VIDEO PLAYER</p><h3 id="file-video-title">Trình phát video</h3><p id="file-video-path" class="file-viewer-path">–</p></div>
-            <div class="file-viewer-heading-actions"><a id="file-video-download" class="file-viewer-icon-button" href="#" title="Tải xuống" aria-label="Tải video xuống">⇩</a><button class="file-viewer-close" type="button" data-close-file-video aria-label="Đóng">×</button></div>
-          </header>
-          <div id="file-video-player-shell" class="file-video-player-shell">
-            <div id="file-video-stage" class="file-video-stage" data-display-height="auto"><video id="file-video-player" preload="metadata" playsinline></video><div id="file-video-loading" class="file-viewer-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang tải video…</strong></div><section id="file-video-resume" class="file-video-resume hidden" aria-live="polite"><div class="file-video-resume-icon" aria-hidden="true">↻</div><div class="file-video-resume-copy"><strong>Bạn đang xem đến <span id="file-video-resume-time">00:00</span>. Có muốn xem tiếp không?</strong><small id="file-video-resume-detail">Tiến độ này đã được đồng bộ từ database.</small></div><div class="file-video-resume-actions"><button id="file-video-resume-restart" type="button">Phát từ đầu</button><button id="file-video-resume-continue" class="is-primary" type="button">Tiếp tục</button></div></section></div>
-            <div class="file-video-controls">
-              <div class="file-video-timeline-row"><span id="file-video-current">00:00</span><input id="file-video-timeline" type="range" min="0" max="1000" value="0" aria-label="Dòng thời gian video" /><span id="file-video-duration">00:00</span></div>
-              <div class="file-video-control-row"><div class="file-video-primary-controls"><button id="file-video-play" class="video-control-main" type="button" aria-label="Phát video">▶</button><button type="button" data-video-seek="-10" aria-label="Tua lùi 10 giây">↶ <span>10</span></button><button type="button" data-video-seek="10" aria-label="Tua tới 10 giây">↷ <span>10</span></button><button id="file-video-mute" type="button" aria-label="Tắt tiếng">🔊</button><input id="file-video-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Âm lượng" /></div><div class="file-video-settings"><label>Tốc độ<select id="file-video-speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><label>Kích thước<select id="file-video-resolution"><option value="auto">Tự động</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option><option value="360">360p</option></select></label><button id="file-video-pip" type="button" aria-label="Thu nhỏ Picture-in-Picture" title="Thu nhỏ Picture-in-Picture" aria-pressed="false">▣</button><button id="file-video-fullscreen" type="button" aria-label="Toàn màn hình" aria-pressed="false">⛶</button></div></div>
-              <p class="file-video-quality-note">Video phát trực tiếp từ tệp gốc. Tuỳ chọn độ phân giải thay đổi kích thước hiển thị, không chuyển mã chất lượng video.</p>
-            </div>
-          </div>
-        </section>
-      </div>
-  
-    <div id="share-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div id="share-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="share-modal-title" aria-hidden="true" tabindex="-1">
         <form id="share-form" class="modal-card share-modal-card">
           <div class="modal-heading"><div><p class="eyebrow">SHARED ACCESS</p><h3 id="share-modal-title">Tạo link chia sẻ</h3></div><button type="button" class="icon-button" data-close-share-modal aria-label="Đóng">×</button></div>
           <input id="share-file-path" type="hidden" />
@@ -162,4 +118,53 @@
           <div class="modal-actions"><button type="button" class="button button-secondary" data-close-share-modal>Đóng</button><button id="create-share-button" class="button button-primary" type="submit">Tạo link</button></div>
         </form>
       </div>
+  </div>
+
+    <div id="file-context-menu" class="file-context-menu hidden" role="menu" aria-label="Tuỳ chọn tệp" aria-hidden="true"></div>
+
+    <div id="file-viewer-modal-host" class="file-viewer-backdrop hidden" data-modal-host aria-hidden="true">
+      <div id="file-text-modal" class="file-viewer-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="file-text-title" aria-hidden="true" tabindex="-1">
+        <section class="file-viewer-card file-text-card">
+          <header class="file-viewer-heading">
+            <div><p class="eyebrow">TEXT EDITOR</p><h3 id="file-text-title">Trình soạn thảo văn bản</h3><p id="file-text-path" class="file-viewer-path">–</p></div>
+            <div class="file-viewer-heading-actions"><span id="file-text-state" class="file-viewer-state">Đang tải…</span><button class="file-viewer-close" type="button" data-close-file-text aria-label="Đóng">×</button></div>
+          </header>
+          <div id="file-text-loading" class="file-viewer-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang đọc nội dung tệp…</strong></div>
+          <div id="file-text-workspace" class="file-text-workspace hidden">
+            <textarea id="file-text-content" spellcheck="false" aria-label="Nội dung tệp"></textarea>
+            <footer class="file-text-footer"><span id="file-text-stats">0 dòng · 0 B</span><span>Tệp UTF-8, tối đa 5 MB · Ctrl/Cmd + S để lưu</span></footer>
+          </div>
+          <div class="file-viewer-actions"><a id="file-text-download" class="button button-secondary" href="#">Tải xuống</a><button class="button button-secondary" type="button" data-close-file-text>Đóng</button><button id="file-text-save" class="button button-primary" type="button">Lưu thay đổi</button></div>
+        </section>
+      </div>
+
+      <div id="file-image-viewer-modal" class="file-viewer-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="file-image-title" aria-hidden="true" tabindex="-1">
+        <section class="file-viewer-card file-media-card">
+          <header class="file-viewer-heading file-media-heading">
+            <div><p class="eyebrow">IMAGE VIEWER</p><h3 id="file-image-title">Xem ảnh</h3><p id="file-image-path" class="file-viewer-path">–</p></div>
+            <div class="file-viewer-heading-actions"><a id="file-image-download" class="file-viewer-icon-button" href="#" title="Tải xuống" aria-label="Tải ảnh xuống">⇩</a><button class="file-viewer-close" type="button" data-close-file-image aria-label="Đóng">×</button></div>
+          </header>
+          <div class="file-image-toolbar" role="toolbar" aria-label="Điều khiển ảnh"><button type="button" data-image-zoom-out aria-label="Thu nhỏ">−</button><output id="file-image-zoom">100%</output><button type="button" data-image-zoom-in aria-label="Phóng to">＋</button><button type="button" data-image-fit>Vừa khung</button><span id="file-image-details">Đang tải…</span></div>
+          <div id="file-image-stage" class="file-image-stage"><div class="file-viewer-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang tải ảnh…</strong></div><img id="file-image-preview" alt="" draggable="false" /></div>
+        </section>
+      </div>
+  
+      <div id="file-video-viewer-modal" class="file-viewer-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="file-video-title" aria-hidden="true" tabindex="-1">
+        <section class="file-viewer-card file-media-card file-video-card">
+          <header class="file-viewer-heading file-media-heading">
+            <div><p class="eyebrow">VIDEO PLAYER</p><h3 id="file-video-title">Trình phát video</h3><p id="file-video-path" class="file-viewer-path">–</p></div>
+            <div class="file-viewer-heading-actions"><a id="file-video-download" class="file-viewer-icon-button" href="#" title="Tải xuống" aria-label="Tải video xuống">⇩</a><button class="file-viewer-close" type="button" data-close-file-video aria-label="Đóng">×</button></div>
+          </header>
+          <div id="file-video-player-shell" class="file-video-player-shell">
+            <div id="file-video-stage" class="file-video-stage" data-display-height="auto"><video id="file-video-player" preload="metadata" playsinline></video><div id="file-video-loading" class="file-viewer-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang tải video…</strong></div><section id="file-video-resume" class="file-video-resume hidden" aria-live="polite"><div class="file-video-resume-icon" aria-hidden="true">↻</div><div class="file-video-resume-copy"><strong>Bạn đang xem đến <span id="file-video-resume-time">00:00</span>. Có muốn xem tiếp không?</strong><small id="file-video-resume-detail">Tiến độ này đã được đồng bộ từ database.</small></div><div class="file-video-resume-actions"><button id="file-video-resume-restart" type="button">Phát từ đầu</button><button id="file-video-resume-continue" class="is-primary" type="button">Tiếp tục</button></div></section></div>
+            <div class="file-video-controls">
+              <div class="file-video-timeline-row"><span id="file-video-current">00:00</span><input id="file-video-timeline" type="range" min="0" max="1000" value="0" aria-label="Dòng thời gian video" /><span id="file-video-duration">00:00</span></div>
+              <div class="file-video-control-row"><div class="file-video-primary-controls"><button id="file-video-play" class="video-control-main" type="button" aria-label="Phát video">▶</button><button type="button" data-video-seek="-10" aria-label="Tua lùi 10 giây">↶ <span>10</span></button><button type="button" data-video-seek="10" aria-label="Tua tới 10 giây">↷ <span>10</span></button><button id="file-video-mute" type="button" aria-label="Tắt tiếng">🔊</button><input id="file-video-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Âm lượng" /></div><div class="file-video-settings"><label>Tốc độ<select id="file-video-speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><label>Kích thước<select id="file-video-resolution"><option value="auto">Tự động</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option><option value="360">360p</option></select></label><button id="file-video-pip" type="button" aria-label="Thu nhỏ Picture-in-Picture" title="Thu nhỏ Picture-in-Picture" aria-pressed="false">▣</button><button id="file-video-fullscreen" type="button" aria-label="Toàn màn hình" aria-pressed="false">⛶</button></div></div>
+              <p class="file-video-quality-note">Video phát trực tiếp từ tệp gốc. Tuỳ chọn độ phân giải thay đổi kích thước hiển thị, không chuyển mã chất lượng video.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
 </section>

@@ -3,6 +3,69 @@
  * contracts or API-driven element IDs.
  */
 
+.app-boot-screen {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  padding: 24px;
+  place-items: center;
+  color: #eaf2ff;
+  background:
+    radial-gradient(circle at 75% 15%, rgba(79, 124, 255, 0.22), transparent 28%),
+    linear-gradient(145deg, #06101f, #0b1930 58%, #0d2342);
+}
+
+.app-boot-card {
+  display: grid;
+  width: min(360px, 100%);
+  padding: 30px;
+  justify-items: start;
+  gap: 16px;
+  border: 1px solid rgba(132, 158, 212, 0.2);
+  border-radius: 20px;
+  background: rgba(7, 16, 31, 0.78);
+  box-shadow: 0 28px 80px rgba(0, 4, 15, 0.48);
+  backdrop-filter: blur(18px);
+}
+
+.app-boot-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-boot-brand > span {
+  display: grid;
+  gap: 3px;
+}
+
+.app-boot-brand strong {
+  color: #f8fbff;
+  font-size: 16px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+}
+
+.app-boot-brand small {
+  color: #7fa6d1;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+}
+
+.app-boot-card h1 {
+  margin: 0;
+  color: #f8fbff;
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+
+.app-boot-card .muted {
+  margin: -8px 0 0;
+  color: #9fb3cf;
+}
+
 .app-shell {
   display: grid;
   min-height: 100vh;

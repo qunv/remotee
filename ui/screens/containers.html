@@ -31,7 +31,7 @@
           <button type="button" data-stack-filter="stopped" data-i18n="docker.filterStopped">Đã dừng</button>
           <button type="button" data-stack-filter="pending" data-i18n="docker.filterPending">Chưa deploy</button>
         </div>
-        <label class="search-control"><span>⌕</span><input id="stack-search" type="search" placeholder="Tìm application, project hoặc mô tả" autocomplete="off" / data-i18n-attrs="placeholder:docker.searchApplications"></label>
+        <label class="search-control"><span>⌕</span><input id="stack-search" type="search" placeholder="Tìm application, project hoặc mô tả" autocomplete="off" data-i18n-attrs="placeholder:docker.searchApplications" /></label>
       </div>
     </div>
 
@@ -54,7 +54,7 @@
     <header class="docker-data-header"><div><p class="eyebrow" data-i18n="docker.individualWorkloads">INDIVIDUAL WORKLOADS</p><h3 data-i18n="docker.containers">Containers</h3><p data-i18n="docker.containerDetail">Điều tra runtime riêng lẻ; ưu tiên thao tác cấp application khi workload thuộc Compose.</p></div><button id="add-container-button" class="button button-primary hidden" type="button" data-i18n="docker.createContainer">+ Tạo container</button></header>
     <div class="container-toolbar operations-table-toolbar">
       <div class="container-count"><span class="workspace-icon">◫</span><div><strong id="container-count">Đang tải</strong><small data-i18n="docker.workloads">Workloads</small></div></div>
-      <label class="search-control"><span>⌕</span><input id="container-search" type="search" placeholder="Tìm container, application hoặc image" autocomplete="off" / data-i18n-attrs="placeholder:docker.searchContainers"></label>
+      <label class="search-control"><span>⌕</span><input id="container-search" type="search" placeholder="Tìm container, application hoặc image" autocomplete="off" data-i18n-attrs="placeholder:docker.searchContainers" /></label>
     </div>
     <div class="panel table-panel operations-table-panel"><div class="table-wrap"><table><thead><tr><th data-i18n="docker.name">Name</th><th data-i18n="docker.application">Application</th><th data-i18n="docker.image">Image</th><th data-i18n="docker.state">State</th><th data-i18n="docker.ports">Ports</th><th data-i18n="docker.status">Status</th><th class="actions-column" data-i18n="docker.actions">Actions</th></tr></thead><tbody id="containers-table"><tr><td colspan="7" class="empty-state">Đang tải containers…</td></tr></tbody></table></div></div>
   </section>
@@ -63,14 +63,15 @@
     <header class="docker-data-header"><div><p class="eyebrow" data-i18n="docker.imageInventory">IMAGE INVENTORY</p><h3 id="images-heading">Docker images</h3><p data-i18n="docker.imagesDetail">Theo dõi tag, dung lượng và mức độ sử dụng trước khi cập nhật hoặc xoá.</p></div><button id="add-image-button" class="button button-primary" type="button" data-i18n="docker.addImage">+ Thêm image</button></header>
     <div class="container-toolbar operations-table-toolbar">
       <div class="container-count"><span class="workspace-icon image-icon">▧</span><div><strong id="image-count">Đang tải</strong><small data-i18n="docker.images">Images</small></div></div>
-      <label class="search-control"><span>⌕</span><input id="image-search" type="search" placeholder="Tìm image, repository hoặc tag" autocomplete="off" / data-i18n-attrs="placeholder:docker.searchImages"></label>
+      <label class="search-control"><span>⌕</span><input id="image-search" type="search" placeholder="Tìm image, repository hoặc tag" autocomplete="off" data-i18n-attrs="placeholder:docker.searchImages" /></label>
     </div>
     <div class="panel table-panel operations-table-panel"><div class="table-wrap"><table><thead><tr><th data-i18n="docker.imageTag">Image / tag</th><th data-i18n="docker.imageId">Image ID</th><th data-i18n="docker.size">Size</th><th data-i18n="docker.containers">Containers</th><th data-i18n="docker.state">State</th><th class="actions-column" data-i18n="docker.actions">Actions</th></tr></thead><tbody id="images-table"><tr><td colspan="6" class="empty-state">Đang tải images…</td></tr></tbody></table></div></div>
   </section>
 
 
   <!-- Domain overlays: mounted only while this screen is active. -->
-  <div id="container-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="container-modal-title">
+  <div id="docker-modal-host" class="modal-backdrop hidden" data-modal-host aria-hidden="true">
+    <div id="container-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="container-modal-title" aria-hidden="true" tabindex="-1">
         <form id="container-form" class="modal-card modal-card-wide">
           <div class="modal-heading"><div><p class="eyebrow">DOCKER CONTAINER</p><h3 id="container-modal-title">Tạo container mới</h3></div><button type="button" class="icon-button" data-close-container-modal aria-label="Đóng">×</button></div>
           <div class="form-grid"><label>Tên container<input id="container-name" required minlength="2" maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9_.-]+" placeholder="Ví dụ: web-nginx" autocomplete="off" /></label><label>Image<input id="container-image" required maxlength="255" list="container-image-options" placeholder="Ví dụ: nginx:latest" autocomplete="off" /><datalist id="container-image-options"></datalist></label></div>
@@ -81,7 +82,7 @@
         </form>
       </div>
   
-    <div id="image-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="image-modal-title">
+    <div id="image-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="image-modal-title" aria-hidden="true" tabindex="-1">
         <form id="image-form" class="modal-card">
           <div class="modal-heading"><div><p class="eyebrow">DOCKER IMAGE</p><h3 id="image-modal-title">Thêm image từ registry</h3></div><button type="button" class="icon-button" data-close-image-modal aria-label="Đóng">×</button></div>
           <input id="image-modal-mode" type="hidden" value="pull" />
@@ -93,7 +94,7 @@
         </form>
       </div>
   
-    <div id="stack-editor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stack-editor-title">
+    <div id="stack-editor-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="stack-editor-title" aria-hidden="true" tabindex="-1">
         <form id="stack-editor-form" class="modal-card stack-editor-card">
           <div class="modal-heading"><div><p class="eyebrow">DOCKER COMPOSE</p><h3 id="stack-editor-title">Tạo ứng dụng / Stack</h3><p id="stack-editor-subtitle" class="muted">Import compose.yaml hoặc tạo nhanh bằng thư viện service.</p></div><button type="button" class="icon-button" data-close-stack-editor aria-label="Đóng">×</button></div>
           <input id="stack-editor-id" type="hidden" />
@@ -124,7 +125,7 @@
         </form>
       </div>
   
-    <div id="stack-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stack-detail-title">
+    <div id="stack-detail-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="stack-detail-title" aria-hidden="true" tabindex="-1">
         <section class="modal-card stack-detail-card">
           <header class="stack-detail-header">
             <div class="stack-detail-title-row"><span id="stack-detail-icon" class="stack-detail-icon">▦</span><div><p class="eyebrow">COMPOSE APPLICATION</p><h3 id="stack-detail-title">Docker stack</h3><p id="stack-detail-subtitle" class="muted">Đang tải cấu hình…</p></div></div>
@@ -143,4 +144,5 @@
           <footer class="modal-actions stack-detail-footer"><button id="stack-delete-button" class="button button-danger hidden" type="button">Xoá stack</button><span></span><button class="button button-secondary" type="button" data-close-stack-detail>Đóng</button></footer>
         </section>
       </div>
+  </div>
 </section>

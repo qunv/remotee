@@ -58,22 +58,78 @@ const friendActionsInFlight = new Set();
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+function openDomainModal(id, options = {}) {
+  const panel = document.getElementById(id);
+  if (!panel) return null;
+  if (window.RemoteeModalHost) return window.RemoteeModalHost.open(panel, options);
+  panel.classList.remove('hidden');
+  panel.setAttribute('aria-hidden', 'false');
+  const focusTarget = options.focus ? panel.querySelector(options.focus) : null;
+  window.requestAnimationFrame(() => focusTarget?.focus?.({ preventScroll: true }));
+  return panel;
+}
+
+function closeDomainModal(id, options = {}) {
+  const panel = document.getElementById(id);
+  if (!panel) return false;
+  if (window.RemoteeModalHost) return window.RemoteeModalHost.close(panel, options);
+  panel.classList.add('hidden');
+  panel.setAttribute('aria-hidden', 'true');
+  return true;
+}
+
+function domainModalIsOpen(id) {
+  const panel = document.getElementById(id);
+  if (!panel) return false;
+  return window.RemoteeModalHost?.isOpen(panel) ?? !panel.classList.contains('hidden');
+}
+
+function domainModalIsPresent(id) {
+  const panel = document.getElementById(id);
+  if (!panel) return false;
+  return window.RemoteeModalHost?.contains(panel) ?? !panel.classList.contains('hidden');
+}
+
 const tr = (key, params = {}, options = {}) => window.RemoteeI18n?.t(key, params, options) ?? options.defaultValue ?? key;
 const localizeText = (value) => window.RemoteeI18n?.legacy(value) ?? String(value ?? '');
 const currentLocale = () => window.RemoteeI18n?.getLocale?.() || Intl.DateTimeFormat().resolvedOptions().locale;
 const screenDefinitions = {
-  dashboard: { kickerKey: 'screen.dashboard.kicker', titleKey: 'screen.dashboard.title', template: '/assets/screens/dashboard.html', path: '/dashboard' },
-  containers: { kickerKey: 'screen.containers.kicker', titleKey: 'screen.containers.title', template: '/assets/screens/containers.html', path: '/containers' },
-  files: { kickerKey: 'screen.files.kicker', titleKey: 'screen.files.title', template: '/assets/screens/files.html', path: '/files' },
+  dashboard: {
+    kickerKey: 'screen.dashboard.kicker', titleKey: 'screen.dashboard.title', template: '/assets/screens/dashboard.html', path: '/dashboard',
+    styles: ['/assets/dashboard.css?v=20260727-01']
+  },
+  containers: {
+    kickerKey: 'screen.containers.kicker', titleKey: 'screen.containers.title', template: '/assets/screens/containers.html', path: '/containers',
+    styles: ['/assets/docker-operations.css?v=20260727-02']
+  },
+  files: {
+    kickerKey: 'screen.files.kicker', titleKey: 'screen.files.title', template: '/assets/screens/files.html', path: '/files',
+    styles: ['/assets/activity-storage.css?v=20260727-01', '/assets/private-drive.css?v=20260727-02'],
+    scripts: ['/assets/private-drive.js?v=20260727-03']
+  },
   chat: { kickerKey: 'screen.chat.kicker', titleKey: 'screen.chat.title', template: '/assets/screens/chat.html', path: '/chat' },
   members: { kickerKey: 'screen.members.kicker', titleKey: 'screen.members.title', template: '/assets/screens/members.html', path: '/members' },
-  users: { kickerKey: 'screen.users.kicker', titleKey: 'screen.users.title', template: '/assets/screens/users.html', path: '/users' },
-  activity: { kickerKey: 'screen.activity.kicker', titleKey: 'screen.activity.title', template: '/assets/screens/activity.html', path: '/activity' },
+  users: {
+    kickerKey: 'screen.users.kicker', titleKey: 'screen.users.title', template: '/assets/screens/users.html', path: '/users',
+    styles: ['/assets/security-access.css?v=20260727-01']
+  },
+  activity: {
+    kickerKey: 'screen.activity.kicker', titleKey: 'screen.activity.title', template: '/assets/screens/activity.html', path: '/activity',
+    styles: ['/assets/activity-storage.css?v=20260727-01'],
+    scripts: ['/assets/audit-workspace.js?v=20260727-02']
+  },
   profile: { kickerKey: 'screen.profile.kicker', titleKey: 'screen.profile.title', template: '/assets/screens/profile.html', path: '/profile' },
   settings: { kickerKey: 'screen.settings.kicker', titleKey: 'screen.settings.title', template: '/assets/screens/settings.html', path: '/settings' },
-  security: { kickerKey: 'screen.security.kicker', titleKey: 'screen.security.title', template: '/assets/screens/security.html', path: '/security' }
+  security: {
+    kickerKey: 'screen.security.kicker', titleKey: 'screen.security.title', template: '/assets/screens/security.html', path: '/security',
+    styles: ['/assets/security-access.css?v=20260727-01'],
+    scripts: ['/assets/security-center.js?v=20260727-03']
+  }
 };
 const screenTemplates = new Map();
+const screenStylePromises = new Map();
+const screenScriptPromises = new Map();
 const themeStorageKey = 'remotee-theme';
 const transferStateStorageKey = 'remotee-transfer-state';
 const fileViewStorageKey = 'remotee-file-view';
@@ -1186,7 +1242,10 @@ function hydrateScreen(screen) {
     $('#role-summary').innerHTML = `<span>${rolePill(state.user.role)}</span><span>${state.user.role === 'admin' ? 'Quản trị đầy đủ' : state.user.role === 'operator' ? 'Vận hành Docker' : 'Chỉ xem'}</span>`;
     setupMetricChartInteractions();
   }
-  if (screen === 'files') mountFileViewerControls();
+  if (screen === 'files') {
+    mountFileViewerControls();
+    window.RemoteePrivateDrive?.mount?.();
+  }
   if (screen === 'settings') initSettingsSectionNavigation();
   if (screen === 'profile' && Number(state.profileId) === Number(state.user.id)) {
     setAvatarElement($('#profile-avatar'), state.user.displayName, state.user.avatarUrl);
@@ -1195,6 +1254,70 @@ function hydrateScreen(screen) {
     $('#profile-role').className = `role-pill role-${state.user.role}`;
     $('#profile-role').textContent = roleLabel(state.user.role);
   }
+}
+
+function loadScreenStyle(href) {
+  if (screenStylePromises.has(href)) return screenStylePromises.get(href);
+  const promise = new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.dataset.screenAsset = 'style';
+    link.addEventListener('load', () => resolve(link), { once: true });
+    link.addEventListener('error', () => reject(new Error(`Không thể tải stylesheet ${href}.`)), { once: true });
+    document.head.append(link);
+  }).catch((error) => {
+    screenStylePromises.delete(href);
+    throw error;
+  });
+  screenStylePromises.set(href, promise);
+  return promise;
+}
+
+function loadScreenScript(src) {
+  if (screenScriptPromises.has(src)) return screenScriptPromises.get(src);
+  const promise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = false;
+    script.dataset.screenAsset = 'script';
+    script.addEventListener('load', () => resolve(script), { once: true });
+    script.addEventListener('error', () => reject(new Error(`Không thể tải module giao diện ${src}.`)), { once: true });
+    document.head.append(script);
+  }).catch((error) => {
+    screenScriptPromises.delete(src);
+    throw error;
+  });
+  screenScriptPromises.set(src, promise);
+  return promise;
+}
+
+async function ensureScreenStyles(screen) {
+  await Promise.all((screenDefinitions[screen].styles || []).map(loadScreenStyle));
+}
+
+async function ensureScreenScripts(screen) {
+  for (const src of screenDefinitions[screen].scripts || []) await loadScreenScript(src);
+}
+
+async function unmountScreen(screen) {
+  if (!screen) return;
+  if (screen === 'files') {
+    closeFileActionMenu();
+    await closeTextEditor(true);
+    closeImageViewer();
+    await closeVideoViewer();
+    closeFileMovePicker();
+    closeFileInfoModal();
+    closeFileShareHistory();
+    closeShareModal();
+    window.RemoteePrivateDrive?.unmount?.();
+    document.body.classList.remove('private-drive-dialog-open');
+  }
+  if (screen === 'containers') state.stackDetail = null;
+  document.querySelectorAll('#screen-root [data-modal-host]').forEach((host) => {
+    window.RemoteeModalHost?.closeHost?.(host, { restoreFocus: false });
+  });
 }
 
 async function getScreenTemplate(screen) {
@@ -1208,6 +1331,7 @@ async function getScreenTemplate(screen) {
 
 async function navigate(screen, options = {}) {
   if (!canOpenScreen(screen)) return;
+  await unmountScreen(state.mountedScreen);
   stopSettingsSectionNavigation();
   stopDashboardMetricsPolling();
   stopFileVolumePolling();
@@ -1242,9 +1366,11 @@ async function navigate(screen, options = {}) {
   $('#screen-root').setAttribute('aria-busy', 'true');
   $('#screen-root').innerHTML = `<div class="screen-loading">${escapeHtml(tr('screen.loading'))}</div>`;
   try {
-    const template = await getScreenTemplate(screen);
+    const [template] = await Promise.all([getScreenTemplate(screen), ensureScreenStyles(screen)]);
     if (version !== state.screenVersion || state.screen !== screen) return;
     $('#screen-root').innerHTML = template;
+    await ensureScreenScripts(screen);
+    if (version !== state.screenVersion || state.screen !== screen) return;
     state.mountedScreen = screen;
     $('#screen-root').setAttribute('aria-busy', 'false');
     applyRoleVisibility();
@@ -2068,7 +2194,6 @@ async function loadSystemMetrics() {
 const stackKeepSecretMarker = '__REMOTEE_KEEP_SECRET__';
 const dockerViewStorageKey = 'remotee-docker-view';
 let stackHealthFilter = 'all';
-let stackDetailPreviousFocus = null;
 
 function setDockerView(view, persist = true) {
   const next = ['stacks', 'containers', 'images'].includes(view) ? view : 'stacks';
@@ -2294,19 +2419,13 @@ async function openStackEditor(stackId = null, discoveredKey = '') {
   $$('[data-stack-template]').forEach((input) => { input.checked = false; });
   setStackEditorMode('compose');
   $('#save-stack-button').textContent = editing ? 'Lưu phiên bản và deploy' : 'Tạo stack và deploy';
-  $('#stack-editor-modal').classList.remove('hidden');
-  setTimeout(() => $('#stack-name').focus(), 20);
+  openDomainModal('stack-editor-modal', { focus: '#stack-name' });
 }
 
-function closeStackEditor() { $('#stack-editor-modal').classList.add('hidden'); }
+function closeStackEditor() { closeDomainModal('stack-editor-modal'); }
 function closeStackDetail() {
-  $('#stack-detail-modal').classList.add('hidden');
-  document.body.classList.remove('stack-detail-open');
+  closeDomainModal('stack-detail-modal', { clearStack: true });
   state.stackDetail = null;
-  const previousFocus = stackDetailPreviousFocus;
-  stackDetailPreviousFocus = null;
-  if (previousFocus?.isConnected) previousFocus.focus();
-  else $('#screen-root')?.focus();
 }
 
 async function saveStack(event) {
@@ -2331,7 +2450,7 @@ async function saveStack(event) {
     closeStackEditor();
     toast(data.message || 'Đã lưu Docker stack.', 'success');
     await Promise.all([loadStacks(), loadContainers(), loadImages()]);
-    if (editing && !$('#stack-detail-modal').classList.contains('hidden')) await openStackDetail(id);
+    if (editing && domainModalIsOpen('stack-detail-modal')) await openStackDetail(id);
   } catch (error) { toast(error.message); }
   finally {
     button.disabled = false;
@@ -2438,10 +2557,7 @@ function renderStackDetail(detail) {
 }
 
 async function openStackDetail(id) {
-  stackDetailPreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  $('#stack-detail-modal').classList.remove('hidden');
-  document.body.classList.add('stack-detail-open');
-  window.setTimeout(() => $('[data-close-stack-detail]')?.focus(), 0);
+  openDomainModal('stack-detail-modal', { focus: '[data-close-stack-detail]', replace: true });
   $('#stack-detail-loading').classList.remove('hidden');
   $('#stack-detail-content').classList.add('hidden');
   $('#stack-detail-title').textContent = 'Docker stack';
@@ -2708,11 +2824,10 @@ function openContainerModal() {
   const images = availableContainerImages();
   $('#container-image-options').innerHTML = images.map((reference) => `<option value="${escapeHtml(reference)}"></option>`).join('');
   $('#container-image').value = images[0] || '';
-  $('#container-modal').classList.remove('hidden');
-  setTimeout(() => $('#container-name').focus(), 20);
+  openDomainModal('container-modal', { focus: '#container-name', replace: true });
 }
 
-function closeContainerModal() { $('#container-modal').classList.add('hidden'); }
+function closeContainerModal() { closeDomainModal('container-modal'); }
 
 async function saveContainer(event) {
   event.preventDefault();
@@ -2762,11 +2877,10 @@ function openImageModal(image = null) {
   $('#image-repository').value = editing ? tagParts.repository : '';
   $('#image-tag').value = editing ? tagParts.tag : 'latest';
   $('#save-image-button').textContent = editing ? 'Lưu tag' : 'Tải image';
-  $('#image-modal').classList.remove('hidden');
-  setTimeout(() => (editing ? $('#image-repository') : $('#image-reference')).focus(), 20);
+  openDomainModal('image-modal', { focus: editing ? '#image-repository' : '#image-reference', replace: true });
 }
 
-function closeImageModal() { $('#image-modal').classList.add('hidden'); }
+function closeImageModal() { closeDomainModal('image-modal'); }
 
 async function saveImage(event) {
   event.preventDefault();
@@ -2888,7 +3002,7 @@ function updateTextEditorStats() {
 async function openTextEditor(path) {
   const modal = $('#file-text-modal');
   if (!modal) return;
-  modal.classList.remove('hidden');
+  openDomainModal('file-text-modal', { replace: true });
   $('#file-text-loading').classList.remove('hidden');
   $('#file-text-workspace').classList.add('hidden');
   $('#file-text-title').textContent = 'Đang mở tệp…';
@@ -2907,7 +3021,7 @@ async function openTextEditor(path) {
     } else {
       data = await api(fileApiUrl('/api/files/text', { path }));
     }
-    if (modal.classList.contains('hidden')) return;
+    if (!domainModalIsOpen('file-text-modal')) return;
     activeTextDocument = { path: data.path, name: data.name, revision: data.revision, originalContent: data.content, canModify: Boolean(data.canModify), maxBytes: Number(data.maxBytes) || 5 * 1024 * 1024, clientHandle };
     $('#file-text-title').textContent = data.canModify ? `Chỉnh sửa ${data.name}` : `Xem ${data.name}`;
     $('#file-text-path').textContent = data.path;
@@ -2935,7 +3049,7 @@ async function openTextEditor(path) {
 
 async function closeTextEditor(force = false) {
   if (!force && textDocumentDirty() && !await confirmAction({ title: 'Đóng khi chưa lưu?', message: 'Nội dung đang chỉnh sửa chưa được lưu.', detail: 'Mọi thay đổi kể từ lần lưu gần nhất sẽ bị mất.', confirmText: 'Đóng không lưu', tone: 'warning' })) return false;
-  $('#file-text-modal')?.classList.add('hidden');
+  closeDomainModal('file-text-modal');
   if ($('#file-text-content')) $('#file-text-content').value = '';
   if (clientTextObjectUrl) URL.revokeObjectURL(clientTextObjectUrl);
   clientTextObjectUrl = '';
@@ -3029,7 +3143,7 @@ async function openImageViewer(path) {
   $('#file-image-download').setAttribute('download', file.name);
   const stage = $('#file-image-stage');
   stage.classList.add('is-loading');
-  modal.classList.remove('hidden');
+  openDomainModal('file-image-viewer-modal', { replace: true });
   const image = $('#file-image-preview');
   image.alt = file.name;
   try {
@@ -3050,7 +3164,7 @@ async function openImageViewer(path) {
 }
 
 function closeImageViewer() {
-  $('#file-image-viewer-modal')?.classList.add('hidden');
+  closeDomainModal('file-image-viewer-modal');
   const image = $('#file-image-preview');
   if (image) { image.removeAttribute('src'); image.style.removeProperty('transform'); }
   if (clientImageObjectUrl) URL.revokeObjectURL(clientImageObjectUrl);
@@ -3257,11 +3371,6 @@ function videoPlayerIsPictureInPicture() {
   return Boolean(video && pictureInPictureElement() === video);
 }
 
-function videoPictureInPictureSupported() {
-  const video = $('#file-video-player');
-  return Boolean(document.pictureInPictureEnabled && video && typeof video.requestPictureInPicture === 'function');
-}
-
 function videoPlayerIsInlinePictureInPicture() {
   return Boolean(videoViewerInlinePip && $('#file-video-viewer-modal')?.classList.contains('is-inline-pip'));
 }
@@ -3280,13 +3389,23 @@ function syncVideoPictureInPictureUi() {
   button.setAttribute('aria-pressed', String(active));
 }
 
+function syncVideoViewerHostMode() {
+  const host = $('#file-viewer-modal-host');
+  if (!host) return;
+  host.classList.toggle('is-inline-pip-host', videoViewerInlinePip);
+  host.classList.toggle('is-native-pip-host', videoViewerPipMinimized);
+  if (videoViewerInlinePip || videoViewerPipMinimized) host.dataset.modalUnlocked = 'true';
+  else delete host.dataset.modalUnlocked;
+  window.RemoteeModalHost?.syncBodyLock?.();
+}
+
 function setVideoInlinePictureInPicture(active) {
   const modal = $('#file-video-viewer-modal');
   if (!modal) return;
   videoViewerInlinePip = Boolean(active);
   modal.classList.toggle('is-inline-pip', videoViewerInlinePip);
-  modal.classList.remove('hidden');
   modal.setAttribute('aria-modal', videoViewerInlinePip ? 'false' : 'true');
+  syncVideoViewerHostMode();
   syncVideoPictureInPictureUi();
   applyVideoDisplayHeight($('#file-video-resolution')?.value || 'auto');
 }
@@ -3396,7 +3515,9 @@ async function openVideoViewer(path) {
   videoViewerClosing = false;
   videoViewerPipMinimized = false;
   videoViewerInlinePip = false;
-  modal.classList.remove('hidden', 'is-pip-minimized', 'is-inline-pip');
+  openDomainModal('file-video-viewer-modal', { replace: true });
+  modal.classList.remove('is-pip-minimized', 'is-inline-pip');
+  syncVideoViewerHostMode();
   modal.setAttribute('aria-modal', 'true');
   $('#file-video-title').textContent = file.name;
   $('#file-video-path').textContent = path;
@@ -3482,8 +3603,9 @@ async function closeVideoViewer() {
   videoViewerPipMinimized = false;
   videoViewerInlinePip = false;
   modal?.classList.remove('is-pip-minimized', 'is-inline-pip');
+  syncVideoViewerHostMode();
   modal?.setAttribute('aria-modal', 'true');
-  modal?.classList.add('hidden');
+  closeDomainModal('file-video-viewer-modal');
   hideVideoResumePrompt();
   clearVideoProgressSaveTimer();
   if (video) video.pause();
@@ -4313,7 +4435,7 @@ async function loadFileInfo(path, quiet = false) {
     } else {
       data = await api(fileApiUrl('/api/files/info', { path }));
     }
-    if (version !== fileInfoRequestVersion || $('#file-info-modal').classList.contains('hidden')) return;
+    if (version !== fileInfoRequestVersion || !domainModalIsPresent('file-info-modal')) return;
     renderFileInfo(data);
   } catch (error) {
     if (version !== fileInfoRequestVersion) return;
@@ -4328,14 +4450,14 @@ function openFileInfo(path) {
   closeFileActionMenu();
   fileInfoState = { path, data: null };
   $('#file-info-title').textContent = `Thông tin ${file.directory ? 'thư mục' : 'tệp'}`;
-  $('#file-info-modal').classList.remove('hidden');
+  openDomainModal('file-info-modal', { focus: '[data-close-file-info-modal]', replace: true });
   loadFileInfo(path);
 }
 
 function closeFileInfoModal() {
   fileInfoRequestVersion += 1;
   fileInfoState = null;
-  $('#file-info-modal').classList.add('hidden');
+  closeDomainModal('file-info-modal');
 }
 
 function createFileInfoShare() {
@@ -4435,7 +4557,7 @@ async function loadFileShareHistory(quiet = false) {
   }
   try {
     const data = await api('/api/file-shares');
-    if (version !== fileShareHistoryRequestVersion || $('#file-share-history-modal')?.classList.contains('hidden')) return;
+    if (version !== fileShareHistoryRequestVersion || !domainModalIsPresent('file-share-history-modal')) return;
     fileShareHistory = Array.isArray(data.shares) ? data.shares : [];
     renderFileShareHistory();
   } catch (error) {
@@ -4448,14 +4570,13 @@ function openFileShareHistory() {
   closeFileActionMenu();
   $('#file-share-history-search').value = '';
   $('#file-share-history-status').value = 'all';
-  $('#file-share-history-modal').classList.remove('hidden');
+  openDomainModal('file-share-history-modal', { focus: '#file-share-history-search', replace: true });
   loadFileShareHistory();
-  setTimeout(() => $('#file-share-history-search')?.focus(), 20);
 }
 
 function closeFileShareHistory() {
   fileShareHistoryRequestVersion += 1;
-  $('#file-share-history-modal')?.classList.add('hidden');
+  closeDomainModal('file-share-history-modal');
 }
 
 async function copyFileShareHistoryLink(token) {
@@ -4476,7 +4597,7 @@ async function revokeFileShareHistoryLink(token) {
   try {
     await api(`/api/file-shares?token=${encodeURIComponent(token)}`, { method: 'DELETE' });
     await loadFileShareHistory(true);
-    if (fileInfoState?.path && !$('#file-info-modal')?.classList.contains('hidden')) await loadFileInfo(fileInfoState.path, true);
+    if (fileInfoState?.path && domainModalIsPresent('file-info-modal')) await loadFileInfo(fileInfoState.path, true);
     toast('Đã tắt chia sẻ link.', 'success');
   } catch (error) {
     if (button) button.disabled = false;
@@ -4493,11 +4614,10 @@ function openFileModal(mode, file = null) {
   $('#file-name').value = rename ? file.name : '';
   $('#file-name').placeholder = rename ? 'Tên mới' : 'Ví dụ: tai-lieu';
   $('#save-file-button').textContent = rename ? 'Lưu tên mới' : 'Tạo thư mục';
-  $('#file-modal').classList.remove('hidden');
-  setTimeout(() => $('#file-name').focus(), 20);
+  openDomainModal('file-modal', { focus: '#file-name', replace: true });
 }
 
-function closeFileModal() { $('#file-modal').classList.add('hidden'); }
+function closeFileModal() { closeDomainModal('file-modal'); }
 
 async function saveFile(event) {
   event.preventDefault();
@@ -5096,11 +5216,9 @@ function fileMovePickerBreadcrumb(path = '') {
 }
 
 function closeFileMovePicker() {
-  const modal = $('#file-move-picker-modal');
-  if (modal) modal.classList.add('hidden');
+  closeDomainModal('file-move-picker-modal');
   fileMovePickerState.requestVersion += 1;
   fileMovePickerState = { source: null, path: '', requestVersion: fileMovePickerState.requestVersion, moving: false };
-  document.body.classList.remove('file-move-picker-open');
 }
 
 function renderFileMovePickerStatus() {
@@ -5152,7 +5270,7 @@ async function loadFileMovePickerDirectory(path = '') {
   renderFileMovePickerStatus();
   try {
     const data = await api(fileApiUrl('/api/files', { path: normalizedPath }));
-    if (requestVersion !== fileMovePickerState.requestVersion || modal.classList.contains('hidden')) return;
+    if (requestVersion !== fileMovePickerState.requestVersion || !domainModalIsOpen('file-move-picker-modal')) return;
     fileMovePickerState.path = normalizeFilePath(data.path || normalizedPath);
     $('#file-move-picker-current').textContent = fileMovePickerPathLabel(fileMovePickerState.path);
     $('#file-move-picker-breadcrumb').innerHTML = fileMovePickerBreadcrumb(fileMovePickerState.path);
@@ -5177,10 +5295,8 @@ function openFileMovePicker(file) {
   const modal = $('#file-move-picker-modal');
   if (!modal) return;
   $('#file-move-picker-source').innerHTML = `${fileIconMarkup(file)}<span><small>Nội dung cần di chuyển</small><strong>${escapeHtml(file.name)}</strong><em>${escapeHtml(file.path)}</em></span>`;
-  modal.classList.remove('hidden');
-  document.body.classList.add('file-move-picker-open');
+  openDomainModal('file-move-picker-modal', { focus: '#file-move-picker-root', replace: true });
   void loadFileMovePickerDirectory(fileMovePickerState.path);
-  window.setTimeout(() => $('#file-move-picker-root')?.focus(), 0);
 }
 
 async function confirmFileMovePicker() {
@@ -5608,13 +5724,13 @@ function openShareModal(path) {
   $('#share-result').classList.add('hidden');
   $('#share-expiry-text').textContent = '';
   $('#revoke-share-link-button').dataset.shareToken = '';
-  $('#share-modal').classList.remove('hidden');
+  openDomainModal('share-modal', { focus: '#share-access-scope' });
   syncShareAccessScope();
   if (typeof window.resetPrivateDriveShareOptions === 'function') window.resetPrivateDriveShareOptions(file);
   void loadShareUsers();
 }
 
-function closeShareModal() { $('#share-modal').classList.add('hidden'); }
+function closeShareModal() { closeDomainModal('share-modal'); }
 
 async function saveShare(event) {
   event.preventDefault();
@@ -5647,8 +5763,8 @@ async function saveShare(event) {
     $('#revoke-share-link-button').dataset.shareToken = data.token;
     $('#share-result').classList.remove('hidden');
     button.textContent = 'Tạo link mới';
-    if (fileInfoState?.path === $('#share-file-path').value && !$('#file-info-modal').classList.contains('hidden')) await loadFileInfo(fileInfoState.path, true);
-    if (!$('#file-share-history-modal')?.classList.contains('hidden')) await loadFileShareHistory(true);
+    if (fileInfoState?.path === $('#share-file-path').value && domainModalIsPresent('file-info-modal')) await loadFileInfo(fileInfoState.path, true);
+    if (domainModalIsPresent('file-share-history-modal')) await loadFileShareHistory(true);
     toast(privateShare ? 'Đã tạo link riêng tư.' : 'Đã tạo link công khai.', 'success');
   } catch (error) { toast(error.message); }
   finally { button.disabled = false; }
@@ -5678,8 +5794,8 @@ async function revokeShareLink() {
     $('#share-url').value = '';
     $('#open-share-link-button').href = '#';
     button.dataset.shareToken = '';
-    if (fileInfoState?.path && !$('#file-info-modal').classList.contains('hidden')) await loadFileInfo(fileInfoState.path, true);
-    if (!$('#file-share-history-modal')?.classList.contains('hidden')) await loadFileShareHistory(true);
+    if (fileInfoState?.path && domainModalIsPresent('file-info-modal')) await loadFileInfo(fileInfoState.path, true);
+    if (domainModalIsPresent('file-share-history-modal')) await loadFileShareHistory(true);
     toast('Đã thu hồi link chia sẻ.', 'success');
   } catch (error) { toast(error.message); } finally { button.disabled = false; }
 }
@@ -5988,11 +6104,10 @@ function openUserModal(user = null) {
   $('#password-help').textContent = editing ? 'Để trống nếu không muốn đổi mật khẩu.' : 'Mật khẩu sẽ được băm trước khi lưu.';
   const selectedSiteKeys = new Set(user?.siteKeys || []);
   $('#user-site-accesses').innerHTML = state.sites.length ? state.sites.filter((site) => site.active).map((site) => `<label class="site-access-choice"><input type="checkbox" data-user-site-access value="${escapeHtml(site.siteKey)}" ${selectedSiteKeys.has(site.siteKey) ? 'checked' : ''} /><span>${escapeHtml(site.displayName)}</span><small>${escapeHtml(site.siteKey)}</small></label>`).join('') : '<p class="field-help">Chưa có site hoạt động để cấp quyền.</p>';
-  $('#user-modal').classList.remove('hidden');
-  setTimeout(() => (editing ? $('#user-display-name') : $('#user-username')).focus(), 20);
+  openDomainModal('user-modal', { focus: editing ? '#user-display-name' : '#user-username', replace: true });
 }
 
-function closeUserModal() { $('#user-modal').classList.add('hidden'); }
+function closeUserModal() { closeDomainModal('user-modal'); }
 
 async function saveUser(event) {
   event.preventDefault();
@@ -6029,11 +6144,10 @@ function openSiteModal(site = null) {
   $('#site-display-name').value = site?.displayName || '';
   $('#site-url').value = site?.url || '';
   $('#site-active').checked = site?.active ?? true;
-  $('#site-modal').classList.remove('hidden');
-  setTimeout(() => (editing ? $('#site-display-name') : $('#site-key')).focus(), 20);
+  openDomainModal('site-modal', { focus: editing ? '#site-display-name' : '#site-key', replace: true });
 }
 
-function closeSiteModal() { $('#site-modal').classList.add('hidden'); }
+function closeSiteModal() { closeDomainModal('site-modal'); }
 
 async function saveSite(event) {
   event.preventDefault();
@@ -6139,22 +6253,25 @@ document.addEventListener('click', async (event) => {
       `Đã lưu màu ${accentButton.getAttribute('aria-label') || ''} vào database`.trim());
   }
   if (event.target.closest('#settings-reset-local')) resetLocalSettings();
-  if (event.target.closest('#security-refresh-center')) loadSecurityCenter().catch(e=>toast(e.message));
-  if (event.target.closest('#security-open-token-form')) openSecurityTokenForm();
-  if (event.target.closest('#security-open-allowlist-form')) openSecurityAllowlistForm();
-  if (event.target.closest('#security-open-vault-form')) openSecurityVaultForm();
-  if (event.target.closest('#security-read-notifications')) { api('/api/security/notifications/read',{method:'POST'}).then(loadSecurityCenter).catch(e=>toast(e.message)); }
-  if (event.target.closest('#security-revoke-other-sessions') && await confirmAction({ title: 'Đăng xuất thiết bị khác', message: 'Đăng xuất tất cả phiên đăng nhập trên các thiết bị khác?', confirmText: 'Đăng xuất thiết bị khác', tone: 'warning' })) { api('/api/security/sessions/revoke-others',{method:'POST'}).then(loadSecurityCenter).catch(e=>toast(e.message)); }
-  if (event.target.closest('#security-verify-audit')) api('/api/security/audit-integrity').then((data)=>{ renderSecurityAudit(data); renderSecurityPosture(); }).catch(e=>toast(e.message));
-  const revokeSecuritySession=event.target.closest('[data-security-revoke-session]'); if(revokeSecuritySession&&await confirmAction({ title: 'Thu hồi phiên đăng nhập', message: 'Phiên đăng nhập này sẽ bị vô hiệu hoá ngay lập tức.', confirmText: 'Thu hồi phiên', tone: 'danger' })) api(`/api/security/sessions?sessionId=${encodeURIComponent(revokeSecuritySession.dataset.securityRevokeSession)}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
-  const revokeSecurityToken=event.target.closest('[data-security-revoke-token]'); if(revokeSecurityToken&&await confirmAction({ title: 'Thu hồi API token', message: 'Các ứng dụng đang dùng token này sẽ không thể tiếp tục xác thực.', confirmText: 'Thu hồi token', tone: 'danger' })) api(`/api/security/tokens/${revokeSecurityToken.dataset.securityRevokeToken}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
-  const deleteAllowlist=event.target.closest('[data-security-delete-allowlist]'); if(deleteAllowlist&&await confirmAction({ title: 'Xoá CIDR khỏi allowlist', message: 'Địa chỉ mạng này sẽ không còn được phép truy cập theo chính sách allowlist.', confirmText: 'Xoá CIDR', tone: 'danger' })) api(`/api/security/allowlist/${deleteAllowlist.dataset.securityDeleteAllowlist}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
-  const deleteSecret=event.target.closest('[data-security-delete-secret]'); if(deleteSecret&&await confirmAction({ title: 'Xoá secret khỏi Vault', message: 'Secret này sẽ bị xoá vĩnh viễn khỏi kho bảo mật.', detail: 'Các dịch vụ đang tham chiếu secret có thể ngừng hoạt động.', confirmText: 'Xoá secret', tone: 'danger' })) api(`/api/security/vault/${deleteSecret.dataset.securityDeleteSecret}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
-  if(event.target.closest('#security-copy-token')) writeClipboardText($('#security-token-raw').value).then(()=>toast('Đã sao chép token.','success')).catch(()=>toast('Không thể sao chép token.'));
+  if (isMounted('security')) {
+    if (event.target.closest('#security-refresh-center')) loadSecurityCenter().catch(e=>toast(e.message));
+    if (event.target.closest('#security-open-token-form')) openSecurityTokenForm();
+    if (event.target.closest('#security-open-allowlist-form')) openSecurityAllowlistForm();
+    if (event.target.closest('#security-open-vault-form')) openSecurityVaultForm();
+    if (event.target.closest('#security-read-notifications')) { api('/api/security/notifications/read',{method:'POST'}).then(loadSecurityCenter).catch(e=>toast(e.message)); }
+    if (event.target.closest('#security-revoke-other-sessions') && await confirmAction({ title: 'Đăng xuất thiết bị khác', message: 'Đăng xuất tất cả phiên đăng nhập trên các thiết bị khác?', confirmText: 'Đăng xuất thiết bị khác', tone: 'warning' })) { api('/api/security/sessions/revoke-others',{method:'POST'}).then(loadSecurityCenter).catch(e=>toast(e.message)); }
+    if (event.target.closest('#security-verify-audit')) api('/api/security/audit-integrity').then((data)=>{ renderSecurityAudit(data); renderSecurityPosture(); }).catch(e=>toast(e.message));
+    const revokeSecuritySession=event.target.closest('[data-security-revoke-session]'); if(revokeSecuritySession&&await confirmAction({ title: 'Thu hồi phiên đăng nhập', message: 'Phiên đăng nhập này sẽ bị vô hiệu hoá ngay lập tức.', confirmText: 'Thu hồi phiên', tone: 'danger' })) api(`/api/security/sessions?sessionId=${encodeURIComponent(revokeSecuritySession.dataset.securityRevokeSession)}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
+    const revokeSecurityToken=event.target.closest('[data-security-revoke-token]'); if(revokeSecurityToken&&await confirmAction({ title: 'Thu hồi API token', message: 'Các ứng dụng đang dùng token này sẽ không thể tiếp tục xác thực.', confirmText: 'Thu hồi token', tone: 'danger' })) api(`/api/security/tokens/${revokeSecurityToken.dataset.securityRevokeToken}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
+    const deleteAllowlist=event.target.closest('[data-security-delete-allowlist]'); if(deleteAllowlist&&await confirmAction({ title: 'Xoá CIDR khỏi allowlist', message: 'Địa chỉ mạng này sẽ không còn được phép truy cập theo chính sách allowlist.', confirmText: 'Xoá CIDR', tone: 'danger' })) api(`/api/security/allowlist/${deleteAllowlist.dataset.securityDeleteAllowlist}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
+    const deleteSecret=event.target.closest('[data-security-delete-secret]'); if(deleteSecret&&await confirmAction({ title: 'Xoá secret khỏi Vault', message: 'Secret này sẽ bị xoá vĩnh viễn khỏi kho bảo mật.', detail: 'Các dịch vụ đang tham chiếu secret có thể ngừng hoạt động.', confirmText: 'Xoá secret', tone: 'danger' })) api(`/api/security/vault/${deleteSecret.dataset.securityDeleteSecret}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
+    if(event.target.closest('#security-copy-token')) writeClipboardText($('#security-token-raw').value).then(()=>toast('Đã sao chép token.','success')).catch(()=>toast('Không thể sao chép token.'));
+    if(event.target.matches('[data-close-security-token]')||event.target===$('#security-token-modal')) closeSecurityModal('security-token-modal');
+    if(event.target.matches('[data-close-security-allowlist]')||event.target===$('#security-allowlist-modal')) closeSecurityModal('security-allowlist-modal');
+    if(event.target.matches('[data-close-security-vault]')||event.target===$('#security-vault-modal')) closeSecurityModal('security-vault-modal');
+  }
   if(event.target.matches('[data-close-security-reauth]')||event.target===$('#security-reauth-modal')) closeSecurityReauth(true);
-  if(event.target.matches('[data-close-security-token]')||event.target===$('#security-token-modal')) closeSecurityModal('security-token-modal');
-  if(event.target.matches('[data-close-security-allowlist]')||event.target===$('#security-allowlist-modal')) closeSecurityModal('security-allowlist-modal');
-  if(event.target.matches('[data-close-security-vault]')||event.target===$('#security-vault-modal')) closeSecurityModal('security-vault-modal');
+  if (isMounted('files')) {
   if (event.target.closest('#pause-upload-button')) pauseUpload();
   if (event.target.closest('#resume-upload-button')) resumeUpload();
   if (event.target.closest('#cancel-upload-button')) { if (activeArchiveJob) cancelArchiveDownload(); else cancelUpload(); }
@@ -6231,6 +6348,8 @@ document.addEventListener('click', async (event) => {
   if (revokeInfoShare) revokeFileInfoShare(revokeInfoShare.dataset.fileInfoRevokeShare);
   if (event.target.closest('#copy-share-link-button')) copyShareLink();
   if (event.target.closest('#revoke-share-link-button')) revokeShareLink();
+  }
+  if (isMounted('containers')) {
   const dockerView = event.target.closest('[data-docker-view]');
   if (dockerView) setDockerView(dockerView.dataset.dockerView);
   const stackFilter = event.target.closest('[data-stack-filter]');
@@ -6272,8 +6391,11 @@ document.addEventListener('click', async (event) => {
     if (imageAction.dataset.imageAction === 'tag' && image) openImageModal(image);
     if (imageAction.dataset.imageAction === 'remove') deleteImage(imageAction.dataset.imageId);
   }
-  const addUserButton = event.target.closest('#add-user-button');
-  if (addUserButton) openNewUserModal(addUserButton);
+  }
+  if (isMounted('users')) {
+    const addUserButton = event.target.closest('#add-user-button');
+    if (addUserButton) openNewUserModal(addUserButton);
+  }
   const viewProfile = event.target.closest('[data-view-profile]'); if (viewProfile) { if (viewProfile.closest('#friends-quick-panel')) closeFriendsQuickPanel(); openMemberProfile(viewProfile.dataset.viewProfile); }
   const messageUser = event.target.closest('[data-message-user]');
   if (messageUser) {
@@ -6281,17 +6403,22 @@ document.addEventListener('click', async (event) => {
     if (messageUser.closest('#friends-quick-panel')) closeFriendsQuickPanel();
     startDirectChat(Number(messageUser.dataset.messageUser));
   }
-  const edit = event.target.closest('[data-edit-user]'); if (edit) openUserModal(state.users.find((user) => String(user.id) === edit.dataset.editUser));
-  const remove = event.target.closest('[data-delete-user]'); if (remove) deleteUser(Number(remove.dataset.deleteUser));
-  if (event.target.closest('#add-site-button')) openSiteModal();
-  const editSite = event.target.closest('[data-edit-site]'); if (editSite) openSiteModal(state.sites.find((site) => String(site.id) === editSite.dataset.editSite));
-  const removeSite = event.target.closest('[data-delete-site]'); if (removeSite) deleteSite(Number(removeSite.dataset.deleteSite));
-  if (event.target.matches('[data-close-modal]') || event.target === $('#user-modal')) closeUserModal();
-  if (event.target.matches('[data-close-site-modal]') || event.target === $('#site-modal')) closeSiteModal();
-  if (event.target.matches('[data-close-stack-editor]') || event.target === $('#stack-editor-modal')) closeStackEditor();
-  if (event.target.matches('[data-close-stack-detail]') || event.target === $('#stack-detail-modal')) closeStackDetail();
-  if (event.target.matches('[data-close-container-modal]') || event.target === $('#container-modal')) closeContainerModal();
-  if (event.target.matches('[data-close-image-modal]') || event.target === $('#image-modal')) closeImageModal();
+  if (isMounted('users')) {
+    const edit = event.target.closest('[data-edit-user]'); if (edit) openUserModal(state.users.find((user) => String(user.id) === edit.dataset.editUser));
+    const remove = event.target.closest('[data-delete-user]'); if (remove) deleteUser(Number(remove.dataset.deleteUser));
+    if (event.target.closest('#add-site-button')) openSiteModal();
+    const editSite = event.target.closest('[data-edit-site]'); if (editSite) openSiteModal(state.sites.find((site) => String(site.id) === editSite.dataset.editSite));
+    const removeSite = event.target.closest('[data-delete-site]'); if (removeSite) deleteSite(Number(removeSite.dataset.deleteSite));
+    if (event.target.matches('[data-close-modal]') || event.target === $('#user-modal')) closeUserModal();
+    if (event.target.matches('[data-close-site-modal]') || event.target === $('#site-modal')) closeSiteModal();
+  }
+  if (isMounted('containers')) {
+    if (event.target.matches('[data-close-stack-editor]') || event.target === $('#stack-editor-modal')) closeStackEditor();
+    if (event.target.matches('[data-close-stack-detail]') || event.target === $('#stack-detail-modal')) closeStackDetail();
+    if (event.target.matches('[data-close-container-modal]') || event.target === $('#container-modal')) closeContainerModal();
+    if (event.target.matches('[data-close-image-modal]') || event.target === $('#image-modal')) closeImageModal();
+  }
+  if (isMounted('files')) {
   if (event.target.matches('[data-close-file-modal]') || event.target === $('#file-modal')) closeFileModal();
   if (event.target.closest('#file-text-save')) saveTextEditor();
   if (event.target.matches('[data-close-file-text]') || event.target === $('#file-text-modal')) closeTextEditor();
@@ -6312,6 +6439,7 @@ document.addEventListener('click', async (event) => {
   if (event.target.matches('[data-close-file-info-modal]') || event.target === $('#file-info-modal')) closeFileInfoModal();
   if (event.target.matches('[data-close-file-share-history]') || event.target === $('#file-share-history-modal')) closeFileShareHistory();
   if (event.target.matches('[data-close-share-modal]') || event.target === $('#share-modal')) closeShareModal();
+  }
 });
 
 document.addEventListener('dragstart', beginServerFileDrag);
@@ -6496,10 +6624,8 @@ function trapKeyboardFocus(container, event) {
 }
 
 document.addEventListener('keydown', (event) => {
-  for (const id of ['security-reauth-modal', 'security-token-modal', 'security-allowlist-modal', 'security-vault-modal']) {
-    const modal = $(`#${id}`);
-    if (modal && !modal.classList.contains('hidden') && trapKeyboardFocus(modal, event)) return;
-  }
+  const securityReauthModal = $('#security-reauth-modal');
+  if (securityReauthModal && !securityReauthModal.classList.contains('hidden') && trapKeyboardFocus(securityReauthModal, event)) return;
   if (event.key === 'Escape' && !$('#security-reauth-modal')?.classList.contains('hidden')) {
     event.preventDefault();
     closeSecurityReauth(true);
@@ -6514,14 +6640,36 @@ document.addEventListener('keydown', (event) => {
   }
   const auditDrawer = $('#audit-detail-drawer');
   if (auditDrawer?.classList.contains('is-open') && trapKeyboardFocus(auditDrawer, event)) return;
-  const stackDetailModal = $('#stack-detail-modal');
-  if (stackDetailModal && !stackDetailModal.classList.contains('hidden') && trapKeyboardFocus(stackDetailModal, event)) return;
   if (event.key === 'Escape' && $('#audit-detail-drawer')?.classList.contains('is-open')) {
     event.preventDefault();
     if (typeof closeAuditDetail === 'function') closeAuditDetail();
     return;
   }
-  if (event.key === 'Escape' && !$('#stack-detail-modal')?.classList.contains('hidden')) {
+  if (event.key === 'Escape') {
+    const lockingHostSelector = '[data-modal-host]:not(.hidden):not([data-modal-unlocked="true"])';
+    const focusedHost = document.activeElement?.closest?.(lockingHostSelector);
+    const activeHost = focusedHost || [...document.querySelectorAll(lockingHostSelector)]
+      .sort((left, right) => Number(left.dataset.modalOpenOrder || 0) - Number(right.dataset.modalOpenOrder || 0))
+      .at(-1);
+    const activePanelId = activeHost?.dataset.activeModalPanel || '';
+    const closeActivePanel = {
+      'stack-editor-modal': closeStackEditor,
+      'container-modal': closeContainerModal,
+      'image-modal': closeImageModal,
+      'user-modal': closeUserModal,
+      'site-modal': closeSiteModal,
+      'file-modal': closeFileModal,
+      'file-info-modal': closeFileInfoModal,
+      'file-share-history-modal': closeFileShareHistory,
+      'share-modal': closeShareModal
+    }[activePanelId];
+    if (closeActivePanel) {
+      event.preventDefault();
+      closeActivePanel();
+      return;
+    }
+  }
+  if (event.key === 'Escape' && domainModalIsOpen('stack-detail-modal')) {
     event.preventDefault();
     closeStackDetail();
     return;
@@ -6664,14 +6812,23 @@ function mountFileViewerControls() {
   });
   fileVideoPlayer.addEventListener('enterpictureinpicture', () => {
     videoViewerPipMinimized = true;
-    $('#file-video-viewer-modal')?.classList.add('is-pip-minimized');
+    const modal = $('#file-video-viewer-modal');
+    modal?.classList.add('is-pip-minimized');
+    modal?.setAttribute('aria-modal', 'false');
+    modal?.setAttribute('aria-hidden', 'true');
+    syncVideoViewerHostMode();
+    $('#screen-root')?.focus?.({ preventScroll: true });
     syncVideoPictureInPictureUi();
     toast('Video đang tiếp tục phát ở cửa sổ Picture-in-Picture.', 'success');
   });
   fileVideoPlayer.addEventListener('leavepictureinpicture', () => {
     const shouldClose = videoViewerPipMinimized && !videoViewerClosing && Boolean(fileVideoPlayer.currentSrc);
     videoViewerPipMinimized = false;
-    $('#file-video-viewer-modal')?.classList.remove('is-pip-minimized');
+    const modal = $('#file-video-viewer-modal');
+    modal?.classList.remove('is-pip-minimized');
+    modal?.setAttribute('aria-modal', 'true');
+    modal?.setAttribute('aria-hidden', 'false');
+    syncVideoViewerHostMode();
     if (shouldClose) {
       void closeVideoViewer();
       return;

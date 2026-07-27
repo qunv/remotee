@@ -38,7 +38,8 @@
 
 
   <!-- Domain overlays: mounted only while this screen is active. -->
-  <div id="security-token-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-token-title">
+  <div id="security-action-modal-host" class="modal-backdrop hidden" data-modal-host aria-hidden="true">
+    <div id="security-token-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="security-token-title" aria-hidden="true" tabindex="-1">
         <form id="security-token-form" class="modal-card security-form-card">
           <div class="modal-heading"><div><p class="eyebrow">SCOPED API TOKEN</p><h3 id="security-token-title">Tạo API token</h3><p class="muted">Chỉ cấp đúng phạm vi cần thiết.</p></div><button type="button" class="icon-button" data-close-security-token aria-label="Đóng">×</button></div>
           <label>Tên token<input id="security-token-name" maxlength="100" placeholder="Ví dụ: CI firmware builder" required></label>
@@ -49,7 +50,7 @@
         </form>
       </div>
   
-    <div id="security-allowlist-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-allowlist-title">
+    <div id="security-allowlist-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="security-allowlist-title" aria-hidden="true" tabindex="-1">
         <form id="security-allowlist-form" class="modal-card security-form-card">
           <div class="modal-heading"><div><p class="eyebrow">ADMIN IP ALLOWLIST</p><h3 id="security-allowlist-title">Thêm CIDR được phép</h3></div><button type="button" class="icon-button" data-close-security-allowlist aria-label="Đóng">×</button></div>
           <label>CIDR<input id="security-allowlist-cidr" maxlength="64" placeholder="192.168.1.0/24" required></label>
@@ -59,7 +60,7 @@
         </form>
       </div>
   
-    <div id="security-vault-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-vault-title">
+    <div id="security-vault-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="security-vault-title" aria-hidden="true" tabindex="-1">
         <form id="security-vault-form" class="modal-card security-form-card">
           <div class="modal-heading"><div><p class="eyebrow">ENCRYPTED SECRETS VAULT</p><h3 id="security-vault-title">Lưu secret</h3><p class="muted">Giá trị được mã hoá trong database và không bao giờ trả lại qua API danh sách.</p></div><button type="button" class="icon-button" data-close-security-vault aria-label="Đóng">×</button></div>
           <label>Tên secret<input id="security-vault-name" maxlength="64" placeholder="DEPLOY_TOKEN" required></label>
@@ -68,4 +69,5 @@
           <div class="modal-actions"><button type="button" class="button button-secondary" data-close-security-vault>Huỷ</button><button class="button button-primary" type="submit">Mã hoá và lưu</button></div>
         </form>
       </div>
+  </div>
 </section>

@@ -24,7 +24,8 @@
 
 
   <!-- Domain overlays: mounted only while this screen is active. -->
-  <div id="user-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+  <div id="access-modal-host" class="modal-backdrop hidden" data-modal-host aria-hidden="true">
+    <div id="user-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="user-modal-title" aria-hidden="true" tabindex="-1">
         <form id="user-form" class="modal-card modal-card-wide">
           <div class="modal-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h3 id="user-modal-title">Thêm người dùng</h3></div><button type="button" class="icon-button" data-close-modal aria-label="Đóng">×</button></div>
           <input id="user-id" type="hidden" />
@@ -37,7 +38,7 @@
         </form>
       </div>
   
-    <div id="site-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="site-modal-title">
+    <div id="site-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="site-modal-title" aria-hidden="true" tabindex="-1">
         <form id="site-form" class="modal-card">
           <div class="modal-heading"><div><p class="eyebrow">SITE DIRECTORY</p><h3 id="site-modal-title">Thêm site</h3></div><button type="button" class="icon-button" data-close-site-modal aria-label="Đóng">×</button></div>
           <input id="site-id" type="hidden" />
@@ -47,4 +48,5 @@
           <div class="modal-actions"><button type="button" class="button button-secondary" data-close-site-modal>Huỷ</button><button id="save-site-button" class="button button-primary" type="submit">Lưu site</button></div>
         </form>
       </div>
+  </div>
 </section>

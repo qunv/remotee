@@ -58,6 +58,7 @@ func TestDomainOverlaysAreMountedWithOwningScreen(t *testing.T) {
 		"files.html":      {"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "file-context-menu", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "share-modal"},
 		"users.html":      {"user-modal", "site-modal"},
 		"security.html":   {"security-token-modal", "security-allowlist-modal", "security-vault-modal"},
+		"chat.html":       {"new-chat-modal"},
 	}
 	for file, ids := range ownership {
 		screen := readUIFile(t, filepath.Join(root, "screens"), file)
@@ -75,6 +76,66 @@ func TestDomainOverlaysAreMountedWithOwningScreen(t *testing.T) {
 		if !strings.Contains(index, `id="`+id+`"`) {
 			t.Errorf("index.html missing global overlay %q", id)
 		}
+	}
+}
+
+func TestDomainOverlaysUseSharedModalHosts(t *testing.T) {
+	root := uiRootForTest(t)
+	contracts := map[string]struct {
+		hosts  []string
+		panels []string
+	}{
+		"containers.html": {[]string{"docker-modal-host"}, []string{"container-modal", "image-modal", "stack-editor-modal", "stack-detail-modal"}},
+		"files.html":      {[]string{"file-workflow-modal-host", "file-viewer-modal-host"}, []string{"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "share-modal", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal"}},
+		"users.html":      {[]string{"access-modal-host"}, []string{"user-modal", "site-modal"}},
+		"security.html":   {[]string{"security-action-modal-host"}, []string{"security-token-modal", "security-allowlist-modal", "security-vault-modal"}},
+		"chat.html":       {[]string{"chat-modal-host"}, []string{"new-chat-modal"}},
+	}
+	for file, contract := range contracts {
+		source := readUIFile(t, filepath.Join(root, "screens"), file)
+		for _, id := range contract.hosts {
+			marker := `id="` + id + `" class="`
+			index := strings.Index(source, marker)
+			if index < 0 {
+				t.Errorf("screens/%s missing modal host %q", file, id)
+				continue
+			}
+			tagEnd := strings.Index(source[index:], ">")
+			if tagEnd < 0 || !strings.Contains(source[index:index+tagEnd], "data-modal-host") {
+				t.Errorf("screens/%s element %q must declare data-modal-host", file, id)
+			}
+		}
+		for _, id := range contract.panels {
+			marker := `id="` + id + `" class="`
+			index := strings.Index(source, marker)
+			if index < 0 {
+				t.Errorf("screens/%s missing overlay %q", file, id)
+				continue
+			}
+			tagEnd := strings.Index(source[index:], ">")
+			if tagEnd < 0 || !strings.Contains(source[index:index+tagEnd], "data-modal-panel") {
+				t.Errorf("screens/%s overlay %q must be a shared-host panel", file, id)
+			}
+		}
+	}
+}
+
+func TestLazyDomainScriptsExposeExplicitLifecycle(t *testing.T) {
+	root := uiRootForTest(t)
+	app := readUIFile(t, root, "app.js")
+	privateDrive := readUIFile(t, root, "private-drive.js")
+	for _, marker := range []string{"RemoteePrivateDrive?.mount?.()", "RemoteePrivateDrive?.unmount?.()"} {
+		if !strings.Contains(app, marker) {
+			t.Errorf("app.js missing Private Drive lifecycle call %q", marker)
+		}
+	}
+	for _, marker := range []string{"function mountPrivateDrive", "function unmountPrivateDrive", "driveEventController?.abort()", "new AbortController()"} {
+		if !strings.Contains(privateDrive, marker) {
+			t.Errorf("private-drive.js missing bounded lifecycle marker %q", marker)
+		}
+	}
+	if strings.Contains(privateDrive, "\n  mountPrivateDrive();\n") {
+		t.Error("private-drive.js must not self-mount in addition to the screen lifecycle")
 	}
 }
 
@@ -189,7 +250,7 @@ func mapsKeys(values map[string]map[string]any) []string {
 func TestI18nEngineProvidesKeyedTranslationAndLocaleFormatting(t *testing.T) {
 	root := uiRootForTest(t)
 	engine := readUIFile(t, root, "i18n.js")
-	for _, marker := range []string{"function t(key", "Intl.PluralRules", "data-i18n-attrs", "formatRelativeTime", "Intl.Collator", "remotee-language-change"} {
+	for _, marker := range []string{"function t(key", "Intl.PluralRules", "data-i18n-attrs", "formatRelativeTime", "Intl.Collator", "remotee-language-change", "pendingMutationRoots", "requestAnimationFrame(flushMutationTranslations)"} {
 		if !strings.Contains(engine, marker) {
 			t.Fatalf("i18n.js missing keyed i18n contract %q", marker)
 		}
@@ -345,25 +406,43 @@ func TestLoginDocumentIsIsolatedFromAuthenticatedUI(t *testing.T) {
 	}
 }
 
-func TestOperationalDomainScriptsRemainSplit(t *testing.T) {
+func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 	root := uiRootForTest(t)
 	app := readUIFile(t, root, "app.js")
+	index := readUIFile(t, root, "index.html")
 	security := readUIFile(t, root, "security-center.js")
 	audit := readUIFile(t, root, "audit-workspace.js")
-	if strings.Contains(app, "function loadSecurityCenter()") || strings.Contains(app, "function loadAudit()") {
-		t.Fatal("security and audit domain functions must not move back into app.js")
+	privateDrive := readUIFile(t, root, "private-drive.js")
+	if strings.Contains(app, "function loadSecurityCenter()") || strings.Contains(app, "function loadAudit()") || strings.Contains(app, "function enhanceFilesScreen()") {
+		t.Fatal("domain implementations must not move back into app.js")
 	}
-	for name, source := range map[string]string{"security-center.js": security, "audit-workspace.js": audit} {
-		if !strings.Contains(source, "function load") {
-			t.Fatalf("%s does not expose its domain loader", name)
+	for name, contract := range map[string]struct {
+		source string
+		marker string
+	}{
+		"security-center.js": {security, "function loadSecurityCenter()"},
+		"audit-workspace.js": {audit, "function loadAudit()"},
+		"private-drive.js":   {privateDrive, "function enhanceFilesScreen()"},
+	} {
+		if !strings.Contains(contract.source, contract.marker) {
+			t.Fatalf("%s missing domain entry point %q", name, contract.marker)
 		}
 	}
-	index := readUIFile(t, root, "index.html")
-	appIndex := strings.Index(index, "/assets/app.js")
-	securityIndex := strings.Index(index, "/assets/security-center.js")
-	auditIndex := strings.Index(index, "/assets/audit-workspace.js")
-	if appIndex < 0 || securityIndex <= appIndex || auditIndex <= securityIndex {
-		t.Fatal("domain scripts must load after app.js in dependency order")
+	for _, asset := range []string{
+		"/assets/security-center.js", "/assets/audit-workspace.js", "/assets/private-drive.js",
+		"/assets/dashboard.css", "/assets/docker-operations.css", "/assets/security-access.css", "/assets/activity-storage.css", "/assets/private-drive.css",
+	} {
+		if !strings.Contains(app, asset) {
+			t.Errorf("app.js screen manifest missing lazy asset %q", asset)
+		}
+		if strings.Contains(index, asset) {
+			t.Errorf("index.html must not eagerly load domain asset %q", asset)
+		}
+	}
+	for _, marker := range []string{"function loadScreenStyle", "function loadScreenScript", "ensureScreenStyles(screen)", "ensureScreenScripts(screen)"} {
+		if !strings.Contains(app, marker) {
+			t.Errorf("app.js missing screen asset lifecycle marker %q", marker)
+		}
 	}
 }
 
@@ -427,13 +506,15 @@ func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 	app := readUIFile(t, root, "app.js")
 	audit := readUIFile(t, root, "audit-workspace.js")
 	security := readUIFile(t, root, "security-center.js")
+	feedback := readUIFile(t, root, "ui-feedback.js")
 	for name, contract := range map[string]struct {
 		source  string
 		markers []string
 	}{
-		"app.js":             {app, []string{"function trapKeyboardFocus", "stackDetailPreviousFocus", "closeStackDetail()"}},
+		"app.js":             {app, []string{"function trapKeyboardFocus", "openDomainModal", "closeStackDetail()"}},
 		"audit-workspace.js": {audit, []string{"auditDetailPreviousFocus", "aria-busy", "is-error"}},
-		"security-center.js": {security, []string{"securityReauthPreviousFocus", "securityModalPreviousFocus", "securityLoadFailures"}},
+		"security-center.js": {security, []string{"securityReauthPreviousFocus", "openDomainModal", "securityLoadFailures"}},
+		"ui-feedback.js":     {feedback, []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHost"}},
 	} {
 		for _, marker := range contract.markers {
 			if !strings.Contains(contract.source, marker) {

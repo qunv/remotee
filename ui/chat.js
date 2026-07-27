@@ -568,11 +568,17 @@ function openNewChatModal() {
   $('#chat-group-name').value = '';
   $('#chat-user-search').value = '';
   renderChatUserOptions();
-  $('#new-chat-modal').classList.remove('hidden');
-  setTimeout(() => $('#chat-user-search').focus(), 20);
+  if (window.RemoteeModalHost) window.RemoteeModalHost.open('new-chat-modal', { focus: '#chat-user-search', replace: true });
+  else {
+    $('#new-chat-modal')?.classList.remove('hidden');
+    window.setTimeout(() => $('#chat-user-search')?.focus(), 20);
+  }
 }
 
-function closeNewChatModal() { $('#new-chat-modal')?.classList.add('hidden'); }
+function closeNewChatModal() {
+  if (window.RemoteeModalHost) window.RemoteeModalHost.close('new-chat-modal');
+  else $('#new-chat-modal')?.classList.add('hidden');
+}
 
 async function createChat(event) {
   event.preventDefault();
@@ -838,6 +844,11 @@ document.addEventListener('submit', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && window.RemoteeModalHost?.isOpen('new-chat-modal')) {
+    event.preventDefault();
+    closeNewChatModal();
+    return;
+  }
   if (event.key === 'Escape' && !$('#chat-image-lightbox')?.classList.contains('hidden')) {
     event.preventDefault();
     closeChatImagePreview();
