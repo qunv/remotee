@@ -219,7 +219,7 @@ function renderChatAttachments(attachments = []) {
     const name = escapeHtml(attachment.name);
     const url = escapeHtml(attachment.url);
     const downloadUrl = escapeHtml(attachment.downloadUrl);
-    const meta = `${escapeHtml(formatBytes(attachment.size))}${attachment.source === 'samba' ? ' · Samba' : ''}`;
+    const meta = `${escapeHtml(formatBytes(attachment.size))}${attachment.source === 'samba' ? ' · Storage' : ''}`;
     if (String(attachment.mimeType).startsWith('image/')) return `<figure class="chat-media"><button class="chat-image-preview" type="button" data-chat-image-preview="${url}" data-chat-image-name="${name}" aria-label="${escapeHtml(chatTr('chat.openImage', { name: attachment.name }))}"><img src="${url}" alt="${name}" loading="lazy" /></button><figcaption><span title="${name}">${name}</span><small>${meta}</small></figcaption></figure>`;
     if (String(attachment.mimeType).startsWith('video/')) return `<figure class="chat-media chat-video"><video src="${url}" controls preload="metadata"></video><figcaption><a href="${downloadUrl}">${name}</a><small>${meta}</small></figcaption></figure>`;
     return `<a class="chat-file-card" href="${downloadUrl}"><span>▱</span><span><strong>${name}</strong><small>${meta}</small></span><b>↓</b></a>`;
@@ -450,7 +450,7 @@ function renderChatPendingFiles(target = 'main') {
   const { uploadFiles, sambaFiles } = chatPendingCollections(target);
   const entries = [
     ...uploadFiles.map((file, index) => ({ type: 'upload', index, name: file.name, size: file.size, source: chatTr('chat.deviceSource') })),
-    ...sambaFiles.map((file, index) => ({ type: 'samba', index, name: file.name, size: file.size, source: 'Samba' }))
+    ...sambaFiles.map((file, index) => ({ type: 'samba', index, name: file.name, size: file.size, source: 'Storage' }))
   ];
   panel.classList.toggle('hidden', entries.length === 0);
   panel.innerHTML = entries.map((entry) => `<span class="chat-pending-file"><i>${entry.type === 'samba' ? '▤' : '▱'}</i><span><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(formatBytes(entry.size))} · ${entry.source}</small></span><button type="button" data-chat-remove-file="${entry.type}:${entry.index}" data-chat-pending-target="${target}" aria-label="${escapeHtml(chatTr('chat.removeFile', { name: entry.name }))}">×</button></span>`).join('');
@@ -600,7 +600,7 @@ async function createChat(event) {
 
 function renderChatSambaBreadcrumb() {
   const parts = String(state.chatSambaPath || '').split('/').filter(Boolean);
-  const crumbs = ['<button class="file-crumb file-crumb-root" type="button" data-chat-samba-open="">Samba</button>'];
+  const crumbs = ['<button class="file-crumb file-crumb-root" type="button" data-chat-samba-open="">Storage</button>'];
   parts.forEach((part, index) => crumbs.push(`<span class="file-crumb-separator">/</span><button class="file-crumb" type="button" data-chat-samba-open="${escapeHtml(parts.slice(0, index + 1).join('/'))}">${escapeHtml(part)}</button>`));
   $('#chat-samba-breadcrumb').innerHTML = crumbs.join('');
 }

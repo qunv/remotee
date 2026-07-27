@@ -60,8 +60,8 @@ func TestVolumeManagerDiscoversAllowedMounts(t *testing.T) {
 	if len(volumes) != 2 {
 		t.Fatalf("volumes = %+v, want samba and USB", volumes)
 	}
-	if volumes[0].ID != "samba" || volumes[0].Kind != "samba" || volumes[0].Label != "Samba Workspace" {
-		t.Fatalf("unexpected Samba volume: %+v", volumes[0])
+	if volumes[0].ID != "samba" || volumes[0].Kind != "samba" || volumes[0].Label != "File Workspace" {
+		t.Fatalf("unexpected storage volume: %+v", volumes[0])
 	}
 	if volumes[1].RootPath != usb || volumes[1].Kind != "server-usb" || volumes[1].Label != "USB Disk" || !volumes[1].Removable {
 		t.Fatalf("unexpected removable volume: %+v", volumes[1])
@@ -75,7 +75,7 @@ func testVolume(t *testing.T) managedVolume {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return managedVolume{ID: "samba", Label: "Samba Workspace", Kind: "samba", Root: root, RootPath: path, Writable: true}
+	return managedVolume{ID: "samba", Label: "File Workspace", Kind: "samba", Root: root, RootPath: path, Writable: true}
 }
 
 func TestResolveManagedPathMatchesSafetyPolicy(t *testing.T) {

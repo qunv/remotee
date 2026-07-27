@@ -59,7 +59,7 @@ func resolveManagedPath(volume managedVolume, input string, allowRoot bool) (res
 	} else if errors.Is(err, filesystem.ErrOutsideRoot) {
 		return resolvedPath{}, httpx.BadRequest("Không hỗ trợ thao tác qua symbolic link.")
 	} else if err != nil {
-		return resolvedPath{}, httpx.BadRequest("Không thể đọc đường dẫn trong share Samba.")
+		return resolvedPath{}, httpx.BadRequest("Không thể đọc đường dẫn trong File Workspace.")
 	}
 	return resolvedPath{Absolute: filepath.Join(volume.RootPath, clean), Relative: filepath.ToSlash(clean)}, nil
 }
@@ -91,7 +91,7 @@ func validFileName(name string) bool {
 func listDirectory(directory resolvedPath) ([]listedFile, error) {
 	entries, err := os.ReadDir(directory.Absolute)
 	if err != nil {
-		return nil, httpx.ServiceUnavailable("Không thể đọc nội dung thư mục trong share Samba.", err)
+		return nil, httpx.ServiceUnavailable("Không thể đọc nội dung thư mục trong File Workspace.", err)
 	}
 	items := make([]listedFile, 0, len(entries))
 	for _, entry := range entries {

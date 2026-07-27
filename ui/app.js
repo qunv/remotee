@@ -3638,7 +3638,7 @@ function parentDirectory(path = '') {
 }
 
 function renderFileBreadcrumb() {
-  const root = $('#file-root')?.textContent || 'Share Samba';
+  const root = $('#file-root')?.textContent || 'File Workspace';
   const parts = String(state.filePath || '').split('/').filter(Boolean);
   const crumbs = [`<button class="file-crumb file-crumb-root" type="button" data-file-open="" data-file-drop-directory="" data-file-drop-name="${escapeHtml(root)}">${escapeHtml(root)}</button>`];
   parts.forEach((part, index) => {
@@ -4009,7 +4009,7 @@ function startFileVolumePolling() {
       state.filePath = '';
       updateFileLocation('', 'replace');
       await loadFiles('');
-      toast('Ổ đĩa đã được tháo. Đã chuyển về Samba Workspace.');
+      toast('Ổ đĩa đã được tháo. Đã chuyển về File Workspace.');
     } else if (previousIds !== nextIds) {
       renderFileVolumes();
     }
@@ -4286,7 +4286,7 @@ async function loadFiles(path = state.filePath, options = {}) {
   state.fileVolumeId = data.volume || state.fileVolumeId;
   state.fileVolumeKind = data.volumeKind || currentFileVolume()?.kind || 'samba';
   state.filePermissions = { canModify: data.canModify, canShare: data.canShare };
-  $('#file-root').textContent = data.root || currentFileVolume()?.label || 'Samba Workspace';
+  $('#file-root').textContent = data.root || currentFileVolume()?.label || 'File Workspace';
   renderFileVolumes();
   renderFiles();
   return true;
@@ -4493,7 +4493,7 @@ async function revokeFileInfoShare(token) {
 
 function fileShareHistoryDisplayName(path = '') {
   const parts = normalizeFilePath(path).split('/').filter(Boolean);
-  return parts.pop() || 'Samba Workspace';
+  return parts.pop() || 'File Workspace';
 }
 
 function fileShareHistoryCard(share) {
@@ -4547,7 +4547,7 @@ function renderFileShareHistory() {
   }
   list.innerHTML = filtered.length
     ? filtered.map(fileShareHistoryCard).join('')
-    : `<div class="file-info-share-empty"><span>⌁</span><strong>${fileShareHistory.length ? 'Không tìm thấy link phù hợp' : 'Chưa có lịch sử chia sẻ'}</strong><p>${fileShareHistory.length ? 'Thử đổi từ khoá hoặc bộ lọc trạng thái.' : 'Các link bạn tạo từ Samba Workspace sẽ xuất hiện tại đây.'}</p></div>`;
+    : `<div class="file-info-share-empty"><span>⌁</span><strong>${fileShareHistory.length ? 'Không tìm thấy link phù hợp' : 'Chưa có lịch sử chia sẻ'}</strong><p>${fileShareHistory.length ? 'Thử đổi từ khoá hoặc bộ lọc trạng thái.' : 'Các link bạn tạo từ File Workspace sẽ xuất hiện tại đây.'}</p></div>`;
 }
 
 async function loadFileShareHistory(quiet = false) {
@@ -5485,7 +5485,7 @@ async function handleExternalFileDrop(event) {
   const target = detectedTarget.element ? detectedTarget : activeFileDropTarget || detectedTarget;
   hideFileDropOverlay();
   if (!state.filePermissions?.canModify) {
-    toast('Vai trò hiện tại không có quyền tải tệp lên Samba.');
+    toast('Vai trò hiện tại không có quyền tải tệp lên Storage.');
     return;
   }
   if (activeUploadSession) {

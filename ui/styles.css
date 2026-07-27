@@ -2262,7 +2262,7 @@ input:disabled {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Samba file manager                                                         */
+/* Storage file manager                                                         */
 /* -------------------------------------------------------------------------- */
 
 .files-workspace {
@@ -7736,7 +7736,7 @@ body.system-dialog-open { overflow: hidden; }
 }
 
 
-/* Samba inline viewers */
+/* Storage inline viewers */
 .file-viewer-backdrop {
   position: fixed;
   z-index: 95;
@@ -7988,7 +7988,7 @@ body.system-dialog-open { overflow: hidden; }
 }
 
 /* -------------------------------------------------------------------------- */
-/* Samba drag and drop                                                         */
+/* Storage drag and drop                                                         */
 /* -------------------------------------------------------------------------- */
 
 .files-workspace {

@@ -46,21 +46,21 @@ func newVolumeManager(sambaRoot string, removableRoots []string) *volumeManager 
 func (m *volumeManager) list() ([]managedVolume, error) {
 	sambaPath, err := filepath.Abs(m.sambaRoot)
 	if err != nil {
-		return nil, fmt.Errorf("Không thể chuẩn bị thư mục share Samba: %w", err)
+		return nil, fmt.Errorf("Không thể chuẩn bị thư mục File Workspace: %w", err)
 	}
 	sambaPath, err = filepath.EvalSymlinks(filepath.Clean(sambaPath))
 	if err != nil {
-		return nil, fmt.Errorf("Không thể truy cập thư mục share Samba đã cấu hình: %w", err)
+		return nil, fmt.Errorf("Không thể truy cập thư mục File Workspace đã cấu hình: %w", err)
 	}
 	info, err := os.Stat(sambaPath)
 	if err != nil || !info.IsDir() {
-		return nil, fmt.Errorf("Không thể truy cập thư mục share Samba đã cấu hình.")
+		return nil, fmt.Errorf("Không thể truy cập thư mục File Workspace đã cấu hình.")
 	}
 	sambaRoot, err := filesystem.OpenRoot(sambaPath)
 	if err != nil {
-		return nil, fmt.Errorf("Không thể chuẩn bị thư mục share Samba: %w", err)
+		return nil, fmt.Errorf("Không thể chuẩn bị thư mục File Workspace: %w", err)
 	}
-	volumes := []managedVolume{{ID: "samba", Label: "Samba Workspace", Kind: "samba", Root: sambaRoot, RootPath: sambaPath}}
+	volumes := []managedVolume{{ID: "samba", Label: "File Workspace", Kind: "samba", Root: sambaRoot, RootPath: sambaPath}}
 	populateCapacity(&volumes[0])
 
 	file, err := os.Open(m.mountInfoPath)

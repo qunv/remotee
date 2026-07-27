@@ -42,7 +42,7 @@ func (s *Store) resolvePath(input string, allowRoot bool) (resolvedPath, error) 
 		return resolvedPath{}, httpx.NotFound("Đường dẫn không hợp lệ.")
 	}
 	if filepath.IsAbs(filepath.FromSlash(input)) || strings.HasPrefix(input, "/") || hasWindowsDrive(input) {
-		return resolvedPath{}, httpx.NotFound("Chỉ được dùng đường dẫn trong Samba Workspace.")
+		return resolvedPath{}, httpx.NotFound("Chỉ được dùng đường dẫn trong File Workspace.")
 	}
 	if input == "" {
 		if !allowRoot {
@@ -86,7 +86,7 @@ func (s *Store) resolveMissingTarget(input string) (resolvedPath, error) {
 		return resolvedPath{}, fmt.Errorf("Đường dẫn không hợp lệ.")
 	}
 	if filepath.IsAbs(filepath.FromSlash(input)) || strings.HasPrefix(input, "/") || hasWindowsDrive(input) {
-		return resolvedPath{}, fmt.Errorf("Chỉ được dùng đường dẫn trong Samba Workspace.")
+		return resolvedPath{}, fmt.Errorf("Chỉ được dùng đường dẫn trong File Workspace.")
 	}
 	components := make([]string, 0, 8)
 	for _, component := range strings.Split(input, "/") {

@@ -257,6 +257,45 @@ func TestI18nEngineProvidesKeyedTranslationAndLocaleFormatting(t *testing.T) {
 	}
 }
 
+func TestUserFacingStorageBrandDoesNotExposeSamba(t *testing.T) {
+	root := uiRootForTest(t)
+	forbidden := []string{
+		"Samba Workspace",
+		"SAMBA WORKSPACE",
+		"Tệp Samba",
+		"Samba file",
+		"Chọn tệp từ Samba",
+		"Đính kèm tệp từ Samba",
+		"Chọn tệp Samba",
+		"Đường dẫn Samba",
+		"Share Samba",
+		" · Samba",
+	}
+
+	check := func(path, name string) {
+		t.Helper()
+		source := readUIFile(t, path, name)
+		for _, marker := range forbidden {
+			if strings.Contains(source, marker) {
+				t.Errorf("%s exposes legacy storage brand %q", name, marker)
+			}
+		}
+	}
+
+	for _, name := range []string{"index.html", "login.html", "app.js", "chat.js", "private-drive.js", "i18n-catalog.js"} {
+		check(root, name)
+	}
+	entries, err := os.ReadDir(filepath.Join(root, "screens"))
+	if err != nil {
+		t.Fatalf("read UI screens: %v", err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".html" {
+			check(filepath.Join(root, "screens"), entry.Name())
+		}
+	}
+}
+
 func TestEveryReferencedI18nKeyExistsInBothCatalogs(t *testing.T) {
 	root := uiRootForTest(t)
 	messages := loadI18nMessages(t, root)

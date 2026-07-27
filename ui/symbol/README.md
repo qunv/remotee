@@ -7,7 +7,7 @@ Thư mục này là nguồn tập trung cho icon và hình ảnh tĩnh của gia
 - Minh hoạ trạng thái riêng đặt thành file độc lập, ví dụ `error-404.svg`.
 - Truy cập asset qua `/assets/symbol/<tên-file>`.
 - Chỉ dùng tên file phẳng; không tạo thư mục con vì route hiện tại chỉ nhận một cấp.
-- Ảnh do người dùng tải lên và nội dung Samba không đặt trong thư mục này.
+- Ảnh do người dùng tải lên và nội dung lưu trữ không đặt trong thư mục này.
 - Biểu đồ và SVG sinh động theo dữ liệu có thể tiếp tục được tạo trong JavaScript/HTML.
 
 ## Asset hiện có

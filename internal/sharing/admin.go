@@ -53,7 +53,7 @@ func (s *Service) createShare(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Forbidden("Vai trò hiện tại chỉ có quyền xem và tải tệp.")
 	}
 	if volume := strings.TrimSpace(r.URL.Query().Get("volume")); volume != "" && volume != "samba" {
-		return httpx.BadRequest("Link chia sẻ công khai hiện chỉ hỗ trợ Samba Workspace.")
+		return httpx.BadRequest("Link chia sẻ công khai hiện chỉ hỗ trợ File Workspace.")
 	}
 	var input createShareInput
 	if err := httpx.DecodeJSON(r, 1<<20, &input); err != nil {

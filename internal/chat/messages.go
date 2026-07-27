@@ -143,7 +143,7 @@ func (s *Service) createMessage(w http.ResponseWriter, r *http.Request) error {
 		return httpx.BadRequest("Nội dung tin nhắn vượt quá 4000 ký tự.")
 	}
 	if len(input.SambaPaths) > maxChatAttachments {
-		return httpx.BadRequest("Danh sách tệp Samba không hợp lệ.")
+		return httpx.BadRequest("Danh sách tệp từ Storage không hợp lệ.")
 	}
 	if strings.TrimSpace(input.Content) == "" && len(input.SambaPaths) == 0 {
 		return httpx.BadRequest("Hãy nhập nội dung hoặc chọn tệp đính kèm.")
@@ -194,7 +194,7 @@ func (s *Service) sambaAttachments(paths []string) ([]attachmentInput, error) {
 	attachments := make([]attachmentInput, 0, len(paths))
 	for _, relativePath := range paths {
 		if relativePath == "" || len(relativePath) > maxManagedPathLength {
-			return nil, errors.New("Danh sách tệp Samba không hợp lệ.")
+			return nil, errors.New("Danh sách tệp từ Storage không hợp lệ.")
 		}
 		clean, err := filesystem.CleanRelative(relativePath)
 		if err != nil || clean == "" || strings.HasPrefix(filepath.ToSlash(clean), ".remotee-chat/") || filepath.ToSlash(clean) == ".remotee-chat" {

@@ -285,11 +285,11 @@
 
   async function openTrash() {
     activeDriveView = 'trash';
-    openModal('Thùng rác', 'File xoá trong Samba được giữ lại để khôi phục.', '', '<button type="button" class="button button-danger" data-drive-empty-trash>Dọn sạch thùng rác</button><button type="button" class="button button-secondary" data-close-private-drive>Đóng</button>');
+    openModal('Thùng rác', 'File đã xoá trong Storage được giữ lại để khôi phục.', '', '<button type="button" class="button button-danger" data-drive-empty-trash>Dọn sạch thùng rác</button><button type="button" class="button button-secondary" data-close-private-drive>Đóng</button>');
     try {
       const data = await driveApi('/api/drive/trash');
       const items = Array.isArray(data.items) ? data.items : [];
-      setModalBody(items.length ? `<div class="private-drive-result-list">${items.map((item) => `<article class="private-drive-item-card"><div class="private-drive-item-main"><span class="private-drive-item-icon">${item.directory ? '▰' : '▱'}</span><span><strong>${html(item.name)}</strong><small>${html(item.originalPath)}</small></span></div><div class="private-drive-item-meta"><span>Xoá bởi ${html(item.deletedByName || '–')}</span><span>${html(formatDate(item.deletedAt))}</span><button class="button button-primary button-small" type="button" data-drive-restore-trash="${html(item.id)}">Khôi phục</button><button class="button button-danger button-small" type="button" data-drive-purge-trash="${html(item.id)}">Xoá vĩnh viễn</button></div></article>`).join('')}</div>` : driveEmpty('⌫', 'Thùng rác đang trống', 'File bị xoá từ Samba Workspace sẽ xuất hiện tại đây.'));
+      setModalBody(items.length ? `<div class="private-drive-result-list">${items.map((item) => `<article class="private-drive-item-card"><div class="private-drive-item-main"><span class="private-drive-item-icon">${item.directory ? '▰' : '▱'}</span><span><strong>${html(item.name)}</strong><small>${html(item.originalPath)}</small></span></div><div class="private-drive-item-meta"><span>Xoá bởi ${html(item.deletedByName || '–')}</span><span>${html(formatDate(item.deletedAt))}</span><button class="button button-primary button-small" type="button" data-drive-restore-trash="${html(item.id)}">Khôi phục</button><button class="button button-danger button-small" type="button" data-drive-purge-trash="${html(item.id)}">Xoá vĩnh viễn</button></div></article>`).join('')}</div>` : driveEmpty('⌫', 'Thùng rác đang trống', 'File bị xoá từ File Workspace sẽ xuất hiện tại đây.'));
     } catch (error) { setModalBody(driveEmpty('!', 'Không thể tải thùng rác', error.message)); }
   }
 
@@ -318,7 +318,7 @@
           <label>Tiêu đề<input name="title" maxlength="120" required placeholder="Ví dụ: Nhận hồ sơ dự án"></label>
           <label class="private-drive-form-full">Thư mục nhận
             <div class="private-drive-path-field"><input name="destinationPath" maxlength="1024" required readonly value="${html(destinationPath)}" placeholder="Chọn thư mục nhận file"><button class="button button-secondary" type="button" data-drive-open-request-folder-picker>Chọn thư mục</button></div>
-            <small>Chọn trực tiếp trong Samba Workspace, không cần nhập đường dẫn thủ công.</small>
+            <small>Chọn trực tiếp trong File Workspace, không cần nhập đường dẫn thủ công.</small>
           </label>
           <section id="private-drive-request-folder-picker" class="private-drive-folder-picker private-drive-form-full hidden" aria-label="Chọn thư mục nhận file">
             <header><div><span>THƯ MỤC ĐANG DUYỆT</span><strong id="private-drive-folder-current">Thư mục gốc</strong></div><div><button class="button button-secondary button-small" type="button" data-drive-folder-root>Gốc</button><button id="private-drive-folder-up" class="button button-secondary button-small" type="button" data-drive-folder-up disabled>Thư mục cha</button><button class="button button-primary button-small" type="button" data-drive-select-request-folder>Chọn thư mục này</button></div></header>

@@ -4,8 +4,8 @@
   <section class="files-workspace">
     <div class="file-toolbar storage-toolbar">
       <div class="storage-toolbar-primary">
-        <div class="file-location"><span class="workspace-icon file-icon" aria-hidden="true">▤</span><div><strong id="file-count">Đang tải</strong><small id="file-root">Samba Workspace</small></div></div>
-        <label class="file-volume-select-label" for="file-volume-select"><span data-i18n="storage.volume">Volume</span><select id="file-volume-select" aria-label="Chọn ổ đĩa" data-i18n-attrs="aria-label:storage.chooseDrive"><option value="samba">Samba Workspace</option></select></label>
+        <div class="file-location"><span class="workspace-icon file-icon" aria-hidden="true">▤</span><div><strong id="file-count">Đang tải</strong><small id="file-root">File Workspace</small></div></div>
+        <label class="file-volume-select-label" for="file-volume-select"><span data-i18n="storage.volume">Volume</span><select id="file-volume-select" aria-label="Chọn ổ đĩa" data-i18n-attrs="aria-label:storage.chooseDrive"><option value="samba">File Workspace</option></select></label>
         <div class="file-view-switch" role="group" aria-label="Kiểu hiển thị tệp" data-i18n-attrs="aria-label:storage.viewMode"><button id="file-list-view-button" type="button" data-file-view="list" aria-label="Xem dạng danh sách" aria-pressed="true" title="Danh sách" data-i18n-attrs="aria-label:storage.listView"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-list"></use></svg></button><button id="file-grid-view-button" type="button" data-file-view="grid" aria-label="Xem dạng lưới" aria-pressed="false" title="Lưới" data-i18n-attrs="aria-label:storage.gridView"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-grid"></use></svg></button></div>
       </div>
       <div class="storage-toolbar-actions">
@@ -54,7 +54,7 @@
   
     <div id="file-modal" class="modal-panel hidden" data-modal-panel role="dialog" aria-modal="true" aria-labelledby="file-modal-title" aria-hidden="true" tabindex="-1">
         <form id="file-form" class="modal-card">
-          <div class="modal-heading"><div><p class="eyebrow">SAMBA WORKSPACE</p><h3 id="file-modal-title">Tạo thư mục</h3></div><button type="button" class="icon-button" data-close-file-modal aria-label="Đóng">×</button></div>
+          <div class="modal-heading"><div><p class="eyebrow">FILE WORKSPACE</p><h3 id="file-modal-title">Tạo thư mục</h3></div><button type="button" class="icon-button" data-close-file-modal aria-label="Đóng">×</button></div>
           <input id="file-modal-mode" type="hidden" value="folder" />
           <input id="file-modal-path" type="hidden" />
           <label id="file-name-label">Tên thư mục<input id="file-name" required maxlength="255" autocomplete="off" placeholder="Ví dụ: tai-lieu" /></label>

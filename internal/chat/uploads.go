@@ -136,7 +136,7 @@ func (s *Service) uploadMessage(w http.ResponseWriter, r *http.Request) error {
 	var sambaPaths []string
 	if strings.TrimSpace(sambaJSON) != "" {
 		if err := json.Unmarshal([]byte(sambaJSON), &sambaPaths); err != nil {
-			return httpx.BadRequest("Danh sách tệp Samba không hợp lệ.")
+			return httpx.BadRequest("Danh sách tệp từ Storage không hợp lệ.")
 		}
 	}
 	if len(sambaPaths)+len(uploaded) > maxChatAttachments ||

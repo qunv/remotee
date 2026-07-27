@@ -191,7 +191,7 @@ func (s *Service) createDirectory(w http.ResponseWriter, r *http.Request) error 
 		if errors.Is(err, os.ErrExist) {
 			return httpx.Conflict("Tên này đã tồn tại trong thư mục.")
 		}
-		return internalMutationError("Không thể tạo thư mục trên Samba.", err)
+		return internalMutationError("Không thể tạo thư mục trong File Workspace.", err)
 	}
 	target := filepath.Join(volume.RootPath, filepath.FromSlash(targetPath))
 	details := map[string]any{"path": targetPath}
@@ -276,10 +276,10 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request) error {
 		return httpx.BadRequest("Hãy chọn đúng một tệp để tải lên.")
 	}
 	if err := spool.Sync(); err != nil {
-		return internalMutationError("Không thể ghi tệp lên Samba.", err)
+		return internalMutationError("Không thể ghi tệp vào File Workspace.", err)
 	}
 	if _, err := spool.Seek(0, io.SeekStart); err != nil {
-		return internalMutationError("Không thể ghi tệp lên Samba.", err)
+		return internalMutationError("Không thể ghi tệp vào File Workspace.", err)
 	}
 	volume, err := s.volumes.find(requestedVolumeID(r))
 	if err != nil {
