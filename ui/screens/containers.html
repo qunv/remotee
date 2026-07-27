@@ -67,4 +67,80 @@
     </div>
     <div class="panel table-panel operations-table-panel"><div class="table-wrap"><table><thead><tr><th data-i18n="docker.imageTag">Image / tag</th><th data-i18n="docker.imageId">Image ID</th><th data-i18n="docker.size">Size</th><th data-i18n="docker.containers">Containers</th><th data-i18n="docker.state">State</th><th class="actions-column" data-i18n="docker.actions">Actions</th></tr></thead><tbody id="images-table"><tr><td colspan="6" class="empty-state">Đang tải images…</td></tr></tbody></table></div></div>
   </section>
+
+
+  <!-- Domain overlays: mounted only while this screen is active. -->
+  <div id="container-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="container-modal-title">
+        <form id="container-form" class="modal-card modal-card-wide">
+          <div class="modal-heading"><div><p class="eyebrow">DOCKER CONTAINER</p><h3 id="container-modal-title">Tạo container mới</h3></div><button type="button" class="icon-button" data-close-container-modal aria-label="Đóng">×</button></div>
+          <div class="form-grid"><label>Tên container<input id="container-name" required minlength="2" maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9_.-]+" placeholder="Ví dụ: web-nginx" autocomplete="off" /></label><label>Image<input id="container-image" required maxlength="255" list="container-image-options" placeholder="Ví dụ: nginx:latest" autocomplete="off" /><datalist id="container-image-options"></datalist></label></div>
+          <label>Lệnh shell (tuỳ chọn)<textarea id="container-command" maxlength="4096" rows="2" placeholder="Ví dụ: nginx -g 'daemon off;'"></textarea></label>
+          <div class="form-grid container-options-grid"><label>Biến môi trường (mỗi dòng một biến)<textarea id="container-environment" maxlength="32768" rows="5" placeholder="NODE_ENV=production&#10;PORT=3000"></textarea><span class="field-help">Định dạng: <code>TEN=gia_tri</code>.</span></label><label>Ánh xạ port (mỗi dòng một port)<textarea id="container-ports" maxlength="4096" rows="5" placeholder="8080:80/tcp&#10;5353:53/udp"></textarea><span class="field-help">Định dạng: <code>port_host:port_container/tcp</code> hoặc <code>/udp</code>.</span></label></div>
+          <div class="form-grid container-footer-options"><label>Restart policy<select id="container-restart-policy"><option value="unless-stopped" selected>Unless stopped</option><option value="always">Always</option><option value="on-failure">On failure</option><option value="no">Không tự khởi động lại</option></select></label><label class="checkbox-label"><input id="container-start" type="checkbox" checked /> Khởi động ngay sau khi tạo</label></div>
+          <div class="modal-actions"><button type="button" class="button button-secondary" data-close-container-modal>Huỷ</button><button id="save-container-button" class="button button-primary" type="submit">Tạo container</button></div>
+        </form>
+      </div>
+  
+    <div id="image-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="image-modal-title">
+        <form id="image-form" class="modal-card">
+          <div class="modal-heading"><div><p class="eyebrow">DOCKER IMAGE</p><h3 id="image-modal-title">Thêm image từ registry</h3></div><button type="button" class="icon-button" data-close-image-modal aria-label="Đóng">×</button></div>
+          <input id="image-modal-mode" type="hidden" value="pull" />
+          <input id="image-source" type="hidden" />
+          <div id="image-pull-fields"><label>Image cần tải<input id="image-reference" required maxlength="255" placeholder="Ví dụ: nginx:latest" autocomplete="off" /></label><p class="field-help">Image sẽ được tải từ registry mà Docker Engine đang cấu hình.</p></div>
+          <div id="image-tag-fields" class="form-grid hidden"><label>Image nguồn<input id="image-source-display" disabled /></label><label>Repository<input id="image-repository" maxlength="255" placeholder="Ví dụ: my-org/nginx" autocomplete="off" /></label><label>Tag mới<input id="image-tag" maxlength="128" placeholder="Ví dụ: production" autocomplete="off" /></label></div>
+          <p id="image-tag-help" class="field-help hidden">Docker không sửa nội dung image; thao tác này thêm hoặc thay thế tag trỏ tới image hiện có.</p>
+          <div class="modal-actions"><button type="button" class="button button-secondary" data-close-image-modal>Huỷ</button><button id="save-image-button" class="button button-primary" type="submit">Tải image</button></div>
+        </form>
+      </div>
+  
+    <div id="stack-editor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stack-editor-title">
+        <form id="stack-editor-form" class="modal-card stack-editor-card">
+          <div class="modal-heading"><div><p class="eyebrow">DOCKER COMPOSE</p><h3 id="stack-editor-title">Tạo ứng dụng / Stack</h3><p id="stack-editor-subtitle" class="muted">Import compose.yaml hoặc tạo nhanh bằng thư viện service.</p></div><button type="button" class="icon-button" data-close-stack-editor aria-label="Đóng">×</button></div>
+          <input id="stack-editor-id" type="hidden" />
+          <div class="form-grid stack-meta-grid"><label>Tên ứng dụng<input id="stack-name" required maxlength="100" placeholder="Ví dụ: PostgreSQL & pgAdmin" /></label><label>Mã project Compose<input id="stack-key" required minlength="2" maxlength="63" pattern="[a-z0-9][a-z0-9_-]+" placeholder="postgres-admin" autocomplete="off" /></label></div>
+          <label>Mô tả<textarea id="stack-description" maxlength="2000" rows="2" placeholder="Mục đích và thành phần chính của ứng dụng"></textarea></label>
+          <div class="stack-editor-mode-tabs"><button class="is-active" type="button" data-stack-editor-mode="compose">Compose editor</button><button type="button" data-stack-editor-mode="builder">Trình tạo stack</button></div>
+          <section id="stack-compose-editor" class="stack-editor-section">
+            <div class="stack-compose-toolbar"><div><strong>compose.yaml</strong><small>Docker Compose sẽ kiểm tra cú pháp và chính sách an toàn trước khi lưu.</small></div><div><input id="stack-compose-file" class="hidden" type="file" accept=".yaml,.yml,text/yaml,application/yaml" /><button id="stack-import-compose" class="button button-secondary button-small" type="button">⇧ Import file</button></div></div>
+            <textarea id="stack-compose-yaml" class="stack-code-editor" required maxlength="1048576" spellcheck="false" rows="20"></textarea>
+          </section>
+          <section id="stack-builder" class="stack-editor-section hidden">
+            <div class="stack-builder-heading"><div><strong>Chọn thành phần</strong><small>Hệ thống sinh Compose có healthcheck, volume, network và secrets phù hợp.</small></div><button id="stack-generate-compose" class="button button-primary button-small" type="button">Tạo Compose</button></div>
+            <div class="stack-template-grid">
+              <label class="stack-template-option"><input type="checkbox" value="postgres" data-stack-template /><span class="stack-template-icon">PG</span><span><strong>PostgreSQL</strong><small>Database + volume + healthcheck</small></span></label>
+              <label class="stack-template-option"><input type="checkbox" value="pgadmin" data-stack-template /><span class="stack-template-icon">PA</span><span><strong>pgAdmin</strong><small>Web quản trị PostgreSQL</small></span></label>
+              <label class="stack-template-option"><input type="checkbox" value="redis" data-stack-template /><span class="stack-template-icon">R</span><span><strong>Redis</strong><small>Cache có password secret</small></span></label>
+              <label class="stack-template-option"><input type="checkbox" value="nginx" data-stack-template /><span class="stack-template-icon">N</span><span><strong>Nginx</strong><small>Reverse proxy / static web</small></span></label>
+              <label class="stack-template-option"><input type="checkbox" value="node" data-stack-template /><span class="stack-template-icon">JS</span><span><strong>Node.js</strong><small>Ứng dụng từ thư mục ./app</small></span></label>
+            </div>
+            <div class="form-grid stack-builder-options"><label>PostgreSQL host port<input id="stack-builder-postgres-port" type="number" min="1" max="65535" value="5432" /></label><label>pgAdmin host port<input id="stack-builder-pgadmin-port" type="number" min="1" max="65535" value="5050" /></label><label>Nginx host port<input id="stack-builder-nginx-port" type="number" min="1" max="65535" value="8080" /></label><label>Node.js host port<input id="stack-builder-node-port" type="number" min="1" max="65535" value="3000" /></label></div>
+          </section>
+          <div class="stack-config-grid">
+            <label>Environment (.env)<textarea id="stack-environment" rows="7" maxlength="262144" spellcheck="false" placeholder="POSTGRES_DB=app&#10;POSTGRES_USER=app"></textarea><span class="field-help">Mỗi dòng dạng <code>TEN=gia_tri</code>. Giá trị sẽ được mã hoá khi lưu phiên bản.</span></label>
+            <section class="stack-secrets-editor"><div class="stack-secrets-heading"><div><strong>Secrets</strong><small>Giá trị được mã hoá trong database và ghi thành file 0600 khi deploy.</small></div><button id="stack-add-secret" class="button button-secondary button-small" type="button">＋ Secret</button></div><div id="stack-secret-list" class="stack-secret-list"></div></section>
+          </div>
+          <div class="form-grid stack-save-options"><label>Ghi chú phiên bản<input id="stack-version-note" maxlength="200" placeholder="Ví dụ: cập nhật PostgreSQL 17" /></label><label class="checkbox-label"><input id="stack-deploy-now" type="checkbox" checked /> Deploy ngay sau khi lưu</label></div>
+          <div class="modal-actions"><button type="button" class="button button-secondary" data-close-stack-editor>Huỷ</button><button id="save-stack-button" class="button button-primary" type="submit">Lưu và deploy</button></div>
+        </form>
+      </div>
+  
+    <div id="stack-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stack-detail-title">
+        <section class="modal-card stack-detail-card">
+          <header class="stack-detail-header">
+            <div class="stack-detail-title-row"><span id="stack-detail-icon" class="stack-detail-icon">▦</span><div><p class="eyebrow">COMPOSE APPLICATION</p><h3 id="stack-detail-title">Docker stack</h3><p id="stack-detail-subtitle" class="muted">Đang tải cấu hình…</p></div></div>
+            <button type="button" class="icon-button" data-close-stack-detail aria-label="Đóng">×</button>
+          </header>
+          <div id="stack-detail-loading" class="stack-detail-loading"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang đọc service và trạng thái runtime…</strong></div>
+          <div id="stack-detail-content" class="hidden">
+            <div id="stack-detail-actions" class="stack-detail-actions"></div>
+            <nav class="stack-detail-tabs" aria-label="Chi tiết stack"><button class="is-active" type="button" data-stack-detail-tab="overview">Tổng quan</button><button type="button" data-stack-detail-tab="logs">Log tổng hợp</button><button type="button" data-stack-detail-tab="topology">Sơ đồ</button><button type="button" data-stack-detail-tab="config">Cấu hình</button><button type="button" data-stack-detail-tab="versions">Phiên bản</button></nav>
+            <section id="stack-detail-overview" class="stack-detail-pane"><div id="stack-service-summary" class="stack-service-summary"></div><div class="table-wrap stack-service-table"><table><thead><tr><th>Service</th><th>Container</th><th>Image</th><th>State</th><th>Health</th><th>Ports</th></tr></thead><tbody id="stack-services-table"></tbody></table></div></section>
+            <section id="stack-detail-logs" class="stack-detail-pane hidden"><div class="stack-log-toolbar"><span id="stack-log-status">Chưa tải log</span><div><select id="stack-log-tail"><option value="200">200 dòng</option><option value="400" selected>400 dòng</option><option value="1000">1.000 dòng</option><option value="2000">2.000 dòng</option></select><button id="stack-refresh-logs" class="button button-secondary button-small" type="button">↻ Làm mới</button></div></div><pre id="stack-log-output" class="stack-log-output">Chọn “Làm mới” để đọc log tổng hợp của mọi service.</pre></section>
+            <section id="stack-detail-topology" class="stack-detail-pane hidden"><div class="stack-topology-legend"><span class="service">Service</span><span class="network">Network</span><span class="volume">Volume</span><span class="dependency">depends_on</span></div><div class="stack-topology-scroll"><svg id="stack-topology-svg" class="stack-topology-svg" role="img" aria-label="Sơ đồ quan hệ service, network và volume"></svg></div></section>
+            <section id="stack-detail-config" class="stack-detail-pane hidden"><div id="stack-config-summary" class="stack-config-summary"></div><pre id="stack-compose-preview" class="stack-compose-preview"></pre></section>
+            <section id="stack-detail-versions" class="stack-detail-pane hidden"><div id="stack-version-list" class="stack-version-list"></div></section>
+          </div>
+          <footer class="modal-actions stack-detail-footer"><button id="stack-delete-button" class="button button-danger hidden" type="button">Xoá stack</button><span></span><button class="button button-secondary" type="button" data-close-stack-detail>Đóng</button></footer>
+        </section>
+      </div>
 </section>

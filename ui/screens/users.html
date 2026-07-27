@@ -21,4 +21,30 @@
   <section class="panel access-section site-directory access-sites" aria-labelledby="sites-heading">
     <div class="site-directory-heading access-section-heading"><div><p class="eyebrow" data-i18n="access.resourceScopes">RESOURCE SCOPES</p><h3 id="sites-heading">Sites được quản lý</h3><p data-i18n="access.sitesDetail">Khai báo scope một lần rồi cấp trực tiếp trong hồ sơ người dùng.</p></div><button id="add-site-button" class="button button-secondary" data-i18n="access.addSite">+ Thêm site</button></div><div id="sites-list" class="site-list"><p class="empty-state">Đang tải site…</p></div>
   </section>
+
+
+  <!-- Domain overlays: mounted only while this screen is active. -->
+  <div id="user-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+        <form id="user-form" class="modal-card modal-card-wide">
+          <div class="modal-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h3 id="user-modal-title">Thêm người dùng</h3></div><button type="button" class="icon-button" data-close-modal aria-label="Đóng">×</button></div>
+          <input id="user-id" type="hidden" />
+          <div class="form-grid"><label>Tên đăng nhập<input id="user-username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]+" /></label><label>Họ tên hiển thị<input id="user-display-name" required maxlength="80" /></label><label>Vai trò<select id="user-role"><option value="viewer">Viewer — chỉ xem</option><option value="operator">Operator — vận hành Docker</option><option value="admin">Admin — toàn quyền</option></select></label><label class="checkbox-label"><input id="user-active" type="checkbox" checked /> Tài khoản đang hoạt động</label></div>
+          <fieldset class="profile-fields"><legend>Thông tin cá nhân</legend><div class="form-grid"><label>Ngày sinh<input id="user-date-of-birth" type="date" min="1900-01-01" /></label><label>Quê quán<input id="user-hometown" maxlength="160" placeholder="Ví dụ: Đà Nẵng" /></label></div><label>Học vấn<textarea id="user-education" maxlength="500" rows="2" placeholder="Trường, chuyên ngành hoặc trình độ học vấn"></textarea></label><label>Giới thiệu bản thân<textarea id="user-description" maxlength="2000" rows="4" placeholder="Một vài dòng giới thiệu về thành viên"></textarea></label></fieldset>
+          <label id="password-label">Mật khẩu<input id="user-password" type="password" minlength="4" maxlength="256" placeholder="Tối thiểu 4 ký tự" /></label>
+          <p id="password-help" class="field-help">Mật khẩu sẽ được băm trước khi lưu.</p>
+          <fieldset class="site-access-fieldset"><legend>Quyền truy cập site</legend><p class="field-help">Admin luôn có quyền vào mọi site. Các vai trò khác chỉ truy cập site được chọn.</p><div id="user-site-accesses" class="site-access-grid"></div></fieldset>
+          <div class="modal-actions"><button type="button" class="button button-secondary" data-close-modal>Huỷ</button><button id="save-user-button" class="button button-primary" type="submit">Lưu người dùng</button></div>
+        </form>
+      </div>
+  
+    <div id="site-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="site-modal-title">
+        <form id="site-form" class="modal-card">
+          <div class="modal-heading"><div><p class="eyebrow">SITE DIRECTORY</p><h3 id="site-modal-title">Thêm site</h3></div><button type="button" class="icon-button" data-close-site-modal aria-label="Đóng">×</button></div>
+          <input id="site-id" type="hidden" />
+          <div class="form-grid"><label>Mã site<input id="site-key" required minlength="2" maxlength="64" pattern="[a-z0-9][a-z0-9-]+" placeholder="Ví dụ: monitoring" autocomplete="off" /></label><label>Tên hiển thị<input id="site-display-name" required maxlength="100" placeholder="Ví dụ: Monitoring" /></label></div>
+          <label>Địa chỉ site (tuỳ chọn)<input id="site-url" type="url" maxlength="255" placeholder="https://example.com" /></label>
+          <label class="checkbox-label"><input id="site-active" type="checkbox" checked /> Site đang hoạt động</label>
+          <div class="modal-actions"><button type="button" class="button button-secondary" data-close-site-modal>Huỷ</button><button id="save-site-button" class="button button-primary" type="submit">Lưu site</button></div>
+        </form>
+      </div>
 </section>

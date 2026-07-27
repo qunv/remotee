@@ -50,6 +50,34 @@ func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	}
 }
 
+func TestDomainOverlaysAreMountedWithOwningScreen(t *testing.T) {
+	root := uiRootForTest(t)
+	index := readUIFile(t, root, "index.html")
+	ownership := map[string][]string{
+		"containers.html": {"container-modal", "image-modal", "stack-editor-modal", "stack-detail-modal"},
+		"files.html":      {"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "file-context-menu", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "share-modal"},
+		"users.html":      {"user-modal", "site-modal"},
+		"security.html":   {"security-token-modal", "security-allowlist-modal", "security-vault-modal"},
+	}
+	for file, ids := range ownership {
+		screen := readUIFile(t, filepath.Join(root, "screens"), file)
+		for _, id := range ids {
+			marker := `id="` + id + `"`
+			if !strings.Contains(screen, marker) {
+				t.Errorf("screens/%s must own overlay %q", file, id)
+			}
+			if strings.Contains(index, marker) {
+				t.Errorf("index.html must not eagerly mount domain overlay %q", id)
+			}
+		}
+	}
+	for _, id := range []string{"command-palette-backdrop", "chat-image-lightbox", "samba-picker-modal", "security-reauth-modal"} {
+		if !strings.Contains(index, `id="`+id+`"`) {
+			t.Errorf("index.html missing global overlay %q", id)
+		}
+	}
+}
+
 func TestDashboardTelemetryGaugesExposeNumericReadings(t *testing.T) {
 	root := uiRootForTest(t)
 	dashboard := readUIFile(t, filepath.Join(root, "screens"), "dashboard.html")

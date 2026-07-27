@@ -35,4 +35,37 @@
     <header class="security-panel-heading"><div><p class="eyebrow" data-i18n="security.appendOnlyAudit">APPEND-ONLY AUDIT</p><h3 data-i18n="security.auditIntegrity">Toàn vẹn audit log</h3><p data-i18n="security.auditIntegrityDetail">Hash chain phát hiện bản ghi bị sửa, xoá hoặc chèn trái phép.</p></div><button id="security-verify-audit" class="button button-secondary button-small" type="button" data-i18n="security.verifyAgain">Kiểm tra lại</button></header>
     <div id="security-audit-integrity" class="security-integrity-card"><span>⌁</span><div><strong>Đang kiểm tra chuỗi audit…</strong><small>Vui lòng chờ.</small></div></div>
   </section>
+
+
+  <!-- Domain overlays: mounted only while this screen is active. -->
+  <div id="security-token-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-token-title">
+        <form id="security-token-form" class="modal-card security-form-card">
+          <div class="modal-heading"><div><p class="eyebrow">SCOPED API TOKEN</p><h3 id="security-token-title">Tạo API token</h3><p class="muted">Chỉ cấp đúng phạm vi cần thiết.</p></div><button type="button" class="icon-button" data-close-security-token aria-label="Đóng">×</button></div>
+          <label>Tên token<input id="security-token-name" maxlength="100" placeholder="Ví dụ: CI firmware builder" required></label>
+          <label>Hết hạn sau<select id="security-token-expiry"><option value="7">7 ngày</option><option value="30" selected>30 ngày</option><option value="90">90 ngày</option><option value="365">1 năm</option></select></label>
+          <fieldset class="security-scope-fieldset"><legend>Phạm vi quyền</legend><div id="security-token-scopes" class="security-scope-grid"></div></fieldset>
+          <div id="security-token-result" class="security-secret-result hidden"><strong>Token chỉ hiển thị một lần</strong><div><input id="security-token-raw" readonly><button id="security-copy-token" class="button button-secondary button-small" type="button">Sao chép</button></div></div>
+          <div class="modal-actions"><button type="button" class="button button-secondary" data-close-security-token>Đóng</button><button id="security-token-submit" class="button button-primary" type="submit">Tạo token</button></div>
+        </form>
+      </div>
+  
+    <div id="security-allowlist-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-allowlist-title">
+        <form id="security-allowlist-form" class="modal-card security-form-card">
+          <div class="modal-heading"><div><p class="eyebrow">ADMIN IP ALLOWLIST</p><h3 id="security-allowlist-title">Thêm CIDR được phép</h3></div><button type="button" class="icon-button" data-close-security-allowlist aria-label="Đóng">×</button></div>
+          <label>CIDR<input id="security-allowlist-cidr" maxlength="64" placeholder="192.168.1.0/24" required></label>
+          <label>Nhãn<input id="security-allowlist-label" maxlength="100" placeholder="Mạng văn phòng"></label>
+          <p class="field-help">Hệ thống sẽ từ chối nếu CIDR không chứa IP hiện tại để tránh tự khoá tài khoản.</p>
+          <div class="modal-actions"><button type="button" class="button button-secondary" data-close-security-allowlist>Huỷ</button><button class="button button-primary" type="submit">Thêm vào allowlist</button></div>
+        </form>
+      </div>
+  
+    <div id="security-vault-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-vault-title">
+        <form id="security-vault-form" class="modal-card security-form-card">
+          <div class="modal-heading"><div><p class="eyebrow">ENCRYPTED SECRETS VAULT</p><h3 id="security-vault-title">Lưu secret</h3><p class="muted">Giá trị được mã hoá trong database và không bao giờ trả lại qua API danh sách.</p></div><button type="button" class="icon-button" data-close-security-vault aria-label="Đóng">×</button></div>
+          <label>Tên secret<input id="security-vault-name" maxlength="64" placeholder="DEPLOY_TOKEN" required></label>
+          <label>Mô tả<input id="security-vault-description" maxlength="200" placeholder="Token dùng cho triển khai nội bộ"></label>
+          <label>Giá trị secret<textarea id="security-vault-secret" maxlength="65536" rows="4" autocomplete="off" required></textarea></label>
+          <div class="modal-actions"><button type="button" class="button button-secondary" data-close-security-vault>Huỷ</button><button class="button button-primary" type="submit">Mã hoá và lưu</button></div>
+        </form>
+      </div>
 </section>

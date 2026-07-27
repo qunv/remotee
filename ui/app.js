@@ -1186,6 +1186,7 @@ function hydrateScreen(screen) {
     $('#role-summary').innerHTML = `<span>${rolePill(state.user.role)}</span><span>${state.user.role === 'admin' ? 'Quản trị đầy đủ' : state.user.role === 'operator' ? 'Vận hành Docker' : 'Chỉ xem'}</span>`;
     setupMetricChartInteractions();
   }
+  if (screen === 'files') mountFileViewerControls();
   if (screen === 'settings') initSettingsSectionNavigation();
   if (screen === 'profile' && Number(state.profileId) === Number(state.user.id)) {
     setAvatarElement($('#profile-avatar'), state.user.displayName, state.user.avatarUrl);
@@ -6391,6 +6392,13 @@ document.addEventListener('input', (event) => {
 });
 
 document.addEventListener('submit', (event) => {
+  if (event.target.matches('#user-form')) { saveUser(event); return; }
+  if (event.target.matches('#site-form')) { saveSite(event); return; }
+  if (event.target.matches('#stack-editor-form')) { saveStack(event); return; }
+  if (event.target.matches('#container-form')) { saveContainer(event); return; }
+  if (event.target.matches('#image-form')) { saveImage(event); return; }
+  if (event.target.matches('#file-form')) { saveFile(event); return; }
+  if (event.target.matches('#share-form')) { saveShare(event); return; }
   if (event.target.matches('#security-reauth-form')) { submitSecurityReauth(event); return; }
   if (event.target.matches('#security-token-form')) { submitSecurityToken(event); return; }
   if (event.target.matches('#security-allowlist-form')) { submitSecurityAllowlist(event); return; }
@@ -6582,103 +6590,100 @@ $('#friends-sidebar-backdrop')?.addEventListener('click', (event) => {
   closeFriendsSidebar();
 });
 $('#theme-toggle').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
-$('#user-form').addEventListener('submit', saveUser);
-$('#site-form').addEventListener('submit', saveSite);
-$('#stack-editor-form').addEventListener('submit', saveStack);
-$('#container-form').addEventListener('submit', saveContainer);
-$('#image-form').addEventListener('submit', saveImage);
-$('#file-form').addEventListener('submit', saveFile);
-$('#share-form').addEventListener('submit', saveShare);
 
-const fileImagePreview = $('#file-image-preview');
-const fileImageStage = $('#file-image-stage');
-fileImagePreview.addEventListener('load', () => {
-  fileImageStage.classList.remove('is-loading');
-  $('#file-image-details').textContent = tr('storage.imageDimensions', { width: window.RemoteeI18n?.formatNumber(fileImagePreview.naturalWidth) || String(fileImagePreview.naturalWidth), height: window.RemoteeI18n?.formatNumber(fileImagePreview.naturalHeight) || String(fileImagePreview.naturalHeight) });
-  fitImageViewer();
-});
-fileImagePreview.addEventListener('error', () => {
-  fileImageStage.classList.remove('is-loading');
-  $('#file-image-details').textContent = 'Không thể hiển thị ảnh';
-  toast('Trình duyệt không hỗ trợ định dạng ảnh này hoặc tệp bị lỗi.');
-});
-fileImageStage.addEventListener('wheel', (event) => {
-  if ($('#file-image-viewer-modal').classList.contains('hidden')) return;
-  event.preventDefault();
-  zoomImageViewer(event.deltaY < 0 ? 1.12 : 0.89, event.clientX, event.clientY);
-}, { passive: false });
-fileImageStage.addEventListener('dblclick', (event) => { event.preventDefault(); fitImageViewer(); });
-fileImageStage.addEventListener('pointerdown', (event) => {
-  if (event.button !== 0 || event.target !== fileImagePreview) return;
-  imageViewerState.dragging = true;
-  imageViewerState.pointerId = event.pointerId;
-  imageViewerState.startX = event.clientX;
-  imageViewerState.startY = event.clientY;
-  imageViewerState.originX = imageViewerState.x;
-  imageViewerState.originY = imageViewerState.y;
-  fileImageStage.setPointerCapture?.(event.pointerId);
-  fileImageStage.classList.add('is-dragging');
-});
-fileImageStage.addEventListener('pointermove', (event) => {
-  if (!imageViewerState.dragging || imageViewerState.pointerId !== event.pointerId) return;
-  imageViewerState.x = imageViewerState.originX + event.clientX - imageViewerState.startX;
-  imageViewerState.y = imageViewerState.originY + event.clientY - imageViewerState.startY;
-  applyImageViewerTransform();
-});
-const stopImageDragging = (event) => {
-  if (!imageViewerState.dragging || (event.pointerId !== undefined && imageViewerState.pointerId !== event.pointerId)) return;
-  imageViewerState.dragging = false;
-  imageViewerState.pointerId = null;
-  fileImageStage.classList.remove('is-dragging');
-};
-fileImageStage.addEventListener('pointerup', stopImageDragging);
-fileImageStage.addEventListener('pointercancel', stopImageDragging);
+function mountFileViewerControls() {
+  const fileImagePreview = $('#file-image-preview');
+  const fileImageStage = $('#file-image-stage');
+  const fileVideoPlayer = $('#file-video-player');
+  if (!fileImagePreview || !fileImageStage || !fileVideoPlayer) return;
 
-const fileVideoPlayer = $('#file-video-player');
-['timeupdate', 'play', 'pause', 'ended', 'volumechange', 'ratechange', 'durationchange'].forEach((eventName) => fileVideoPlayer.addEventListener(eventName, updateVideoControls));
-fileVideoPlayer.addEventListener('timeupdate', scheduleVideoProgressSave);
-fileVideoPlayer.addEventListener('pause', () => { if (!fileVideoPlayer.ended) void persistVideoProgress({ force: true }); });
-fileVideoPlayer.addEventListener('seeked', () => void persistVideoProgress({ force: true }));
-fileVideoPlayer.addEventListener('ended', () => void persistVideoProgress({ force: true }));
-fileVideoPlayer.addEventListener('loadedmetadata', () => {
-  $('#file-video-loading').classList.add('hidden');
-  updateVideoControls();
+  fileImagePreview.addEventListener('load', () => {
+    fileImageStage.classList.remove('is-loading');
+    $('#file-image-details').textContent = tr('storage.imageDimensions', { width: window.RemoteeI18n?.formatNumber(fileImagePreview.naturalWidth) || String(fileImagePreview.naturalWidth), height: window.RemoteeI18n?.formatNumber(fileImagePreview.naturalHeight) || String(fileImagePreview.naturalHeight) });
+    fitImageViewer();
+  });
+  fileImagePreview.addEventListener('error', () => {
+    fileImageStage.classList.remove('is-loading');
+    $('#file-image-details').textContent = 'Không thể hiển thị ảnh';
+    toast('Trình duyệt không hỗ trợ định dạng ảnh này hoặc tệp bị lỗi.');
+  });
+  fileImageStage.addEventListener('wheel', (event) => {
+    if ($('#file-image-viewer-modal')?.classList.contains('hidden')) return;
+    event.preventDefault();
+    zoomImageViewer(event.deltaY < 0 ? 1.12 : 0.89, event.clientX, event.clientY);
+  }, { passive: false });
+  fileImageStage.addEventListener('dblclick', (event) => { event.preventDefault(); fitImageViewer(); });
+  fileImageStage.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.target !== fileImagePreview) return;
+    imageViewerState.dragging = true;
+    imageViewerState.pointerId = event.pointerId;
+    imageViewerState.startX = event.clientX;
+    imageViewerState.startY = event.clientY;
+    imageViewerState.originX = imageViewerState.x;
+    imageViewerState.originY = imageViewerState.y;
+    fileImageStage.setPointerCapture?.(event.pointerId);
+    fileImageStage.classList.add('is-dragging');
+  });
+  fileImageStage.addEventListener('pointermove', (event) => {
+    if (!imageViewerState.dragging || imageViewerState.pointerId !== event.pointerId) return;
+    imageViewerState.x = imageViewerState.originX + event.clientX - imageViewerState.startX;
+    imageViewerState.y = imageViewerState.originY + event.clientY - imageViewerState.startY;
+    applyImageViewerTransform();
+  });
+  const stopImageDragging = (event) => {
+    if (!imageViewerState.dragging || (event.pointerId !== undefined && imageViewerState.pointerId !== event.pointerId)) return;
+    imageViewerState.dragging = false;
+    imageViewerState.pointerId = null;
+    fileImageStage.classList.remove('is-dragging');
+  };
+  fileImageStage.addEventListener('pointerup', stopImageDragging);
+  fileImageStage.addEventListener('pointercancel', stopImageDragging);
+
+  ['timeupdate', 'play', 'pause', 'ended', 'volumechange', 'ratechange', 'durationchange'].forEach((eventName) => fileVideoPlayer.addEventListener(eventName, updateVideoControls));
+  fileVideoPlayer.addEventListener('timeupdate', scheduleVideoProgressSave);
+  fileVideoPlayer.addEventListener('pause', () => { if (!fileVideoPlayer.ended) void persistVideoProgress({ force: true }); });
+  fileVideoPlayer.addEventListener('seeked', () => void persistVideoProgress({ force: true }));
+  fileVideoPlayer.addEventListener('ended', () => void persistVideoProgress({ force: true }));
+  fileVideoPlayer.addEventListener('loadedmetadata', () => {
+    $('#file-video-loading')?.classList.add('hidden');
+    updateVideoControls();
+    syncVideoPictureInPictureUi();
+    if (videoProgressState) {
+      videoProgressState.metadataReady = true;
+      videoProgressState.durationSeconds = Number(fileVideoPlayer.duration) || videoProgressState.durationSeconds;
+      maybeShowVideoResumePrompt();
+    }
+  });
+  fileVideoPlayer.addEventListener('canplay', () => $('#file-video-loading')?.classList.add('hidden'));
+  fileVideoPlayer.addEventListener('waiting', () => $('#file-video-loading')?.classList.remove('hidden'));
+  fileVideoPlayer.addEventListener('playing', () => $('#file-video-loading')?.classList.add('hidden'));
+  fileVideoPlayer.addEventListener('error', () => {
+    $('#file-video-loading')?.classList.add('hidden');
+    syncVideoPictureInPictureUi();
+    toast('Không thể phát video. Codec của tệp có thể không được trình duyệt hỗ trợ.');
+  });
+  fileVideoPlayer.addEventListener('enterpictureinpicture', () => {
+    videoViewerPipMinimized = true;
+    $('#file-video-viewer-modal')?.classList.add('is-pip-minimized');
+    syncVideoPictureInPictureUi();
+    toast('Video đang tiếp tục phát ở cửa sổ Picture-in-Picture.', 'success');
+  });
+  fileVideoPlayer.addEventListener('leavepictureinpicture', () => {
+    const shouldClose = videoViewerPipMinimized && !videoViewerClosing && Boolean(fileVideoPlayer.currentSrc);
+    videoViewerPipMinimized = false;
+    $('#file-video-viewer-modal')?.classList.remove('is-pip-minimized');
+    if (shouldClose) {
+      void closeVideoViewer();
+      return;
+    }
+    syncVideoPictureInPictureUi();
+  });
+  fileVideoPlayer.addEventListener('click', toggleVideoPlayback);
   syncVideoPictureInPictureUi();
-  if (videoProgressState) {
-    videoProgressState.metadataReady = true;
-    videoProgressState.durationSeconds = Number(fileVideoPlayer.duration) || videoProgressState.durationSeconds;
-    maybeShowVideoResumePrompt();
-  }
-});
-fileVideoPlayer.addEventListener('canplay', () => $('#file-video-loading').classList.add('hidden'));
-fileVideoPlayer.addEventListener('waiting', () => $('#file-video-loading').classList.remove('hidden'));
-fileVideoPlayer.addEventListener('playing', () => $('#file-video-loading').classList.add('hidden'));
-fileVideoPlayer.addEventListener('error', () => {
-  $('#file-video-loading').classList.add('hidden');
-  syncVideoPictureInPictureUi();
-  toast('Không thể phát video. Codec của tệp có thể không được trình duyệt hỗ trợ.');
-});
-fileVideoPlayer.addEventListener('enterpictureinpicture', () => {
-  videoViewerPipMinimized = true;
-  $('#file-video-viewer-modal')?.classList.add('is-pip-minimized');
-  syncVideoPictureInPictureUi();
-  toast('Video đang tiếp tục phát ở cửa sổ Picture-in-Picture.', 'success');
-});
-fileVideoPlayer.addEventListener('leavepictureinpicture', () => {
-  const shouldClose = videoViewerPipMinimized && !videoViewerClosing && Boolean(fileVideoPlayer.currentSrc);
-  videoViewerPipMinimized = false;
-  $('#file-video-viewer-modal')?.classList.remove('is-pip-minimized');
-  if (shouldClose) {
-    void closeVideoViewer();
-    return;
-  }
-  syncVideoPictureInPictureUi();
-});
-fileVideoPlayer.addEventListener('click', toggleVideoPlayback);
-syncVideoPictureInPictureUi();
+}
 
 // Operational screens keep native scrolling; elastic page overscroll is intentionally disabled.
-window.addEventListener('resize', () => { closeFileActionMenu(); if (!$('#file-image-viewer-modal').classList.contains('hidden')) fitImageViewer(); });
+window.addEventListener('resize', () => { closeFileActionMenu(); if (!$('#file-image-viewer-modal')?.classList.contains('hidden')) fitImageViewer(); });
 document.addEventListener('fullscreenchange', syncVideoFullscreenUi);
 document.addEventListener('webkitfullscreenchange', syncVideoFullscreenUi);
 document.addEventListener('scroll', closeFileActionMenu, true);
