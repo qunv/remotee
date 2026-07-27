@@ -1,0 +1,109 @@
+/* Remotee operational design tokens.
+ * Loaded after the legacy stylesheet so semantic tokens become the source of
+ * truth while the UI is migrated screen by screen.
+ */
+
+:root {
+  --canvas: #f5f7fa;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-raised: #ffffff;
+  --surface-inverse: #111827;
+  --ink: #172033;
+  --ink-soft: #334155;
+  --muted: #667085;
+  --muted-light: #98a2b3;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --sidebar: #111827;
+  --sidebar-raised: #1f2937;
+  --sidebar-text: #cbd5e1;
+
+  --primary: #315fd6;
+  --primary-dark: #244aa9;
+  --primary-soft: #edf3ff;
+  --success: #087a55;
+  --success-soft: #e8f7f1;
+  --warning: #a15c06;
+  --warning-soft: #fff4df;
+  --danger: #c4384b;
+  --danger-soft: #fff0f2;
+  --info: #315fd6;
+  --info-soft: #edf3ff;
+
+  --status-healthy: var(--success);
+  --status-healthy-bg: var(--success-soft);
+  --status-warning: var(--warning);
+  --status-warning-bg: var(--warning-soft);
+  --status-critical: var(--danger);
+  --status-critical-bg: var(--danger-soft);
+  --status-neutral: #5f6b7a;
+  --status-neutral-bg: #eef2f6;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  --shadow-overlay: 0 22px 60px rgba(15, 23, 42, 0.18);
+
+  --sidebar-width: 232px;
+  --topbar-height: 88px;
+  --content-max: 1760px;
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --ease-standard: cubic-bezier(.2, 0, 0, 1);
+}
+
+:root[data-theme="dark"] {
+  --canvas: #0f1724;
+  --surface: #162132;
+  --surface-subtle: #1a2739;
+  --surface-raised: #1c293b;
+  --surface-inverse: #f8fafc;
+  --ink: #edf2f7;
+  --ink-soft: #d4dce8;
+  --muted: #9aa8bc;
+  --muted-light: #738197;
+  --line: #29384d;
+  --line-strong: #3a4b62;
+  --sidebar: #0b1220;
+  --sidebar-raised: #151f30;
+  --sidebar-text: #c4cfdd;
+  --primary-soft: #1d3156;
+  --success-soft: #173a31;
+  --warning-soft: #43331b;
+  --danger-soft: #48252e;
+  --info-soft: #1d3156;
+  --status-neutral-bg: #263244;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow: 0 12px 30px rgba(0, 0, 0, 0.26);
+  --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.42);
+}
+
+:root[data-density="compact"] {
+  --space-3: 10px;
+  --space-4: 13px;
+  --space-5: 17px;
+  --space-6: 20px;
+  --topbar-height: 76px;
+}
+
+code,
+pre,
+.monospace,
+[data-monospace] {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}

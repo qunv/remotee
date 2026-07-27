@@ -7,7 +7,9 @@
     <title>Remotee</title>
     <link rel="icon" href="/assets/symbol/favicon.svg?v=20260714-01" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/styles.css?v=20260715-05" />
-    <link rel="stylesheet" href="/assets/motion.css?v=20260714-20" />
+    <link rel="stylesheet" href="/assets/tokens.css?v=20260727-01" />
+    <link rel="stylesheet" href="/assets/shell.css?v=20260727-01" />
+    <link rel="stylesheet" href="/assets/motion.css?v=20260727-01" />
     <link rel="stylesheet" href="/assets/private-drive.css?v=20260715-01" />
   </head>
   <body>
@@ -83,34 +85,58 @@
 
     <div id="app-shell" class="app-shell hidden">
       <aside class="sidebar">
-        <a class="brand brand-home-link" href="/dashboard" data-screen="dashboard" aria-label="Về trang Tổng quan"><img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" /><span>Remotee</span></a>
+        <a class="brand brand-home-link" href="/dashboard" data-screen="dashboard" aria-label="Về trang Tổng quan">
+          <img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" />
+          <span class="brand-product-copy"><strong>Remotee</strong><small>Server operations</small></span>
+        </a>
         <nav class="navigation" aria-label="Điều hướng chính">
-          <a class="nav-item active" href="/dashboard" data-screen="dashboard"><span>▦</span> Tổng quan</a>
-          <a class="nav-item" href="/containers" data-screen="containers"><span>◫</span> Docker</a>
-          <a class="nav-item" href="/files" data-screen="files"><span>▤</span> Private Drive</a>
-          <a class="nav-item" href="/chat" data-screen="chat"><span>✉</span> Nhắn tin <b id="chat-nav-badge" class="nav-badge hidden">0</b></a>
-          <a class="nav-item" href="/members" data-screen="members"><span>♧</span> Thành viên</a>
-          <a class="nav-item admin-only" href="/users" data-screen="users"><span>♙</span> Người dùng</a>
-          <a class="nav-item admin-only" href="/activity" data-screen="activity"><span>◷</span> Nhật ký hoạt động</a>
+          <section class="nav-group" aria-labelledby="nav-monitor-label">
+            <span id="nav-monitor-label" class="nav-group-label">Monitor</span>
+            <a class="nav-item active" href="/dashboard" data-screen="dashboard"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-activity"></use></svg></span> Tổng quan</a>
+            <a class="nav-item admin-only" href="/activity" data-screen="activity"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-clock"></use></svg></span> Hoạt động</a>
+          </section>
+          <section class="nav-group" aria-labelledby="nav-infrastructure-label">
+            <span id="nav-infrastructure-label" class="nav-group-label">Infrastructure</span>
+            <a class="nav-item" href="/containers" data-screen="containers"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-grid"></use></svg></span> Docker</a>
+            <a class="nav-item" href="/files" data-screen="files"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-folder"></use></svg></span> Storage</a>
+          </section>
+          <section class="nav-group admin-only" aria-labelledby="nav-access-label">
+            <span id="nav-access-label" class="nav-group-label">Access &amp; Security</span>
+            <a class="nav-item" href="/users" data-screen="users"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-shield-check"></use></svg></span> Truy cập</a>
+          </section>
+          <section class="nav-group" aria-labelledby="nav-collaboration-label">
+            <span id="nav-collaboration-label" class="nav-group-label">Collaboration</span>
+            <a class="nav-item" href="/chat" data-screen="chat"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message"></use></svg></span> Nhắn tin <b id="chat-nav-badge" class="nav-badge hidden">0</b></a>
+            <a class="nav-item" href="/members" data-screen="members"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-users"></use></svg></span> Thành viên</a>
+          </section>
         </nav>
         <div class="sidebar-footer">
-          <a class="nav-item" href="/profile" data-screen="profile"><span>◎</span> Hồ sơ của tôi</a>
-          <a class="nav-item" href="/settings" data-screen="settings"><span>⚙</span> Cài đặt</a>
-          <button id="logout-button" class="nav-item nav-danger"><span>↪</span> Đăng xuất</button>
+          <div class="sidebar-account-actions">
+            <a class="nav-item" href="/profile" data-screen="profile"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-user-circle"></use></svg></span> Hồ sơ</a>
+            <a class="nav-item" href="/settings" data-screen="settings"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-settings"></use></svg></span> Cài đặt</a>
+            <button id="logout-button" class="nav-item nav-danger"><span class="nav-icon" aria-hidden="true">↪</span> Đăng xuất</button>
+          </div>
           <div class="signed-in"><span id="sidebar-avatar" class="avatar">A</span><div><strong id="sidebar-name">Administrator</strong><small id="sidebar-role">admin</small></div></div>
         </div>
       </aside>
 
       <main class="main-content">
         <header class="topbar">
-          <div class="topbar-title"><p id="page-kicker" class="eyebrow">OVERVIEW</p><h2 id="page-title">Tổng quan</h2></div>
+          <div class="topbar-context">
+            <div class="environment-switcher" aria-label="Môi trường và máy chủ hiện tại">
+              <span class="environment-indicator" aria-hidden="true"></span>
+              <span class="environment-copy"><small id="workspace-environment">Environment</small><strong id="workspace-server">Đang xác định máy chủ…</strong></span>
+            </div>
+            <span class="topbar-divider" aria-hidden="true"></span>
+            <div class="topbar-title"><p id="page-kicker" class="eyebrow">OVERVIEW</p><h2 id="page-title">Tổng quan</h2></div>
+          </div>
           <button id="command-palette-trigger" class="command-palette-trigger" type="button" aria-haspopup="dialog" aria-controls="command-palette-backdrop">
             <span class="command-palette-trigger-icon" aria-hidden="true">⌕</span>
             <span class="command-palette-trigger-text">Tìm kiếm hoặc chạy lệnh…</span>
             <kbd>Ctrl K</kbd>
           </button>
           <div class="topbar-actions">
-            <span id="docker-status" class="status-chip neutral">● Đang kiểm tra Docker</span>
+            <div class="operations-status"><span id="docker-status" class="status-chip neutral">● Đang kiểm tra hệ thống</span><small id="workspace-updated-at">Chưa cập nhật</small></div>
             <div id="chat-quick-center" class="notification-center chat-quick-center">
               <button id="chat-quick-button" class="notification-button" type="button" aria-label="Tin nhắn" aria-controls="chat-quick-panel" aria-expanded="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message"></use></svg>

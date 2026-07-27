@@ -1147,6 +1147,8 @@ async function showApp(user) {
   $('#boot-screen')?.classList.add('hidden');
   $('#login-screen').classList.add('hidden');
   $('#app-shell').classList.remove('hidden');
+  syncWorkspaceContext();
+  closeFriendsSidebar();
   $('#sidebar-name').textContent = user.displayName;
   $('#sidebar-role').textContent = roleLabel(user.role);
   syncCurrentUserAvatar();
@@ -1598,11 +1600,34 @@ async function resetLocalSettings() {
   } catch (_) { /* Error is already shown by persistUserPreferencesNow. */ }
 }
 
+function syncWorkspaceContext() {
+  const hostname = window.location.hostname || 'remotee-server';
+  const local = ['localhost', '127.0.0.1', '::1'].includes(hostname) || hostname.endsWith('.local');
+  const environment = $('#workspace-environment');
+  const server = $('#workspace-server');
+  if (environment) environment.textContent = local ? 'Local environment' : 'Production environment';
+  if (server) {
+    server.textContent = hostname;
+    server.title = hostname;
+  }
+  $('#app-shell')?.setAttribute('data-role', state.user?.role || 'viewer');
+}
+
+function markWorkspaceUpdated(value = new Date()) {
+  const target = $('#workspace-updated-at');
+  if (!target) return;
+  const date = value instanceof Date ? value : new Date(value);
+  target.textContent = Number.isNaN(date.getTime())
+    ? 'Thời điểm không xác định'
+    : `Cập nhật ${new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(date)}`;
+}
+
 function setDockerStatus(online, message = '') {
   const element = $('#docker-status');
   if (!element) return;
   element.className = `status-chip ${online ? 'online' : 'offline'}`;
   element.textContent = online ? '● Docker online' : `● ${message || 'Docker offline'}`;
+  markWorkspaceUpdated();
 }
 
 async function loadDashboard() {
@@ -1665,6 +1690,7 @@ function startHealthNotificationPolling() {
     const [dashboardResult, metricsResult] = await Promise.allSettled([api('/api/dashboard'), api('/api/system/metrics')]);
     if (!state.user) return;
     if (dashboardResult.status === 'fulfilled') monitorDockerNotifications(dashboardResult.value.docker);
+    markWorkspaceUpdated();
     if (metricsResult.status === 'fulfilled' && metricsResult.value.available) {
       state.systemMetrics = metricsResult.value;
       monitorSystemNotifications(metricsResult.value);
@@ -6603,11 +6629,7 @@ fileVideoPlayer.addEventListener('leavepictureinpicture', () => {
 fileVideoPlayer.addEventListener('click', toggleVideoPlayback);
 syncVideoPictureInPictureUi();
 
-window.addEventListener('wheel', handlePageOverscrollWheel, { passive: false });
-window.addEventListener('touchstart', handlePageOverscrollTouchStart, { passive: true });
-window.addEventListener('touchmove', handlePageOverscrollTouchMove, { passive: false });
-window.addEventListener('touchend', handlePageOverscrollTouchEnd, { passive: true });
-window.addEventListener('touchcancel', handlePageOverscrollTouchEnd, { passive: true });
+// Operational screens keep native scrolling; elastic page overscroll is intentionally disabled.
 window.addEventListener('resize', () => { closeFileActionMenu(); if (!$('#file-image-viewer-modal').classList.contains('hidden')) fitImageViewer(); });
 document.addEventListener('fullscreenchange', syncVideoFullscreenUi);
 document.addEventListener('webkitfullscreenchange', syncVideoFullscreenUi);

@@ -1,31 +1,20 @@
-/* Remotee motion layer
- * Keeps the existing visual language while making interactions softer,
- * springier and more responsive. Loaded after styles.css.
+/* Remotee operational motion layer.
+ * Motion communicates state changes without making data-heavy screens move.
  */
 
 :root {
-  --motion-fast: 170ms;
-  --motion-base: 240ms;
-  --motion-slow: 360ms;
-  --ease-smooth: cubic-bezier(.22, 1, .36, 1);
-  --ease-spring: cubic-bezier(.18, 1.28, .36, 1);
-  --ease-press: cubic-bezier(.3, .7, .4, 1);
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --ease-smooth: cubic-bezier(.2, 0, 0, 1);
+  --ease-spring: var(--ease-smooth);
+  --ease-press: cubic-bezier(.2, 0, 0, 1);
 }
 
-/* Page and login entrances */
 .screen-root > :not(.screen-loading) {
-  animation: screen-content-enter var(--motion-slow) var(--ease-smooth) both;
+  animation: screen-content-enter var(--motion-base) var(--ease-smooth) both;
 }
 
-.login-card {
-  transform-origin: 50% 58%;
-  animation: login-card-enter 560ms var(--ease-spring) both;
-}
-
-.orb-one { animation: ambient-orb-one 9s ease-in-out infinite alternate; }
-.orb-two { animation: ambient-orb-two 11s ease-in-out infinite alternate; }
-
-/* Shared interactive controls */
 .button,
 .icon-button,
 .nav-item,
@@ -46,27 +35,20 @@
 .file-viewer-icon-button,
 .file-image-toolbar button,
 .file-video-controls button,
-.settings-repository-remove {
+.settings-repository-remove,
+.metric-card,
+.panel,
+.member-card,
+.site-card,
+.file-grid-card,
+.resource-gauge,
+.network-speed,
+.settings-select-card,
+.settings-switch-card,
+.settings-account-grid article,
+.settings-repository-card {
   transition-duration: var(--motion-fast);
   transition-timing-function: var(--ease-smooth);
-}
-
-.button,
-.icon-button,
-.notification-button,
-.topbar-profile-button,
-.file-view-switch button,
-.file-more-button,
-.chat-tool-button,
-.chat-pip-heading > button,
-.chat-pip-tool-button,
-.chat-pip-send,
-.file-viewer-close,
-.file-viewer-icon-button,
-.file-image-toolbar button,
-.file-video-controls button,
-.settings-repository-remove {
-  transform-origin: center;
 }
 
 .button:hover,
@@ -80,8 +62,15 @@
 .file-viewer-close:hover,
 .file-viewer-icon-button:hover,
 .file-image-toolbar button:hover,
-.file-video-controls button:hover {
-  transform: translateY(-2px) scale(1.015);
+.file-video-controls button:hover,
+.nav-item:hover,
+.metric-card:hover,
+.resource-gauge:hover,
+.network-speed:hover,
+.member-card:hover,
+.site-card:hover,
+.file-grid-card:hover {
+  transform: none;
 }
 
 .button:active,
@@ -99,299 +88,59 @@
 .file-image-toolbar button:active,
 .file-video-controls button:active,
 .settings-repository-remove:active {
-  transform: translateY(1px) scale(.96);
-  transition-duration: 90ms;
-  transition-timing-function: var(--ease-press);
-}
-
-.button:disabled,
-.chat-tool-button:disabled,
-.chat-pip-composer button:disabled,
-.file-video-controls button:disabled {
   transform: none;
-}
-
-.nav-item:hover { transform: translateX(3px); }
-.nav-item:active { transform: translateX(1px) scale(.985); }
-
-/* Cards */
-.metric-card,
-.panel,
-.member-card,
-.site-card,
-.file-grid-card,
-.resource-gauge,
-.network-speed,
-.settings-select-card,
-.settings-switch-card,
-.settings-account-grid article,
-.settings-repository-card,
-.file-info-metadata > div,
-.file-info-share-card {
-  transition: transform var(--motion-base) var(--ease-spring),
-              border-color var(--motion-fast) var(--ease-smooth),
-              box-shadow var(--motion-base) var(--ease-smooth),
-              background-color var(--motion-fast) var(--ease-smooth);
-}
-
-.metric-card:hover,
-.resource-gauge:hover,
-.network-speed:hover,
-.settings-select-card:hover,
-.settings-switch-card:hover,
-.settings-account-grid article:hover,
-.settings-repository-card:hover,
-.file-info-metadata > div:hover,
-.file-info-share-card:hover {
-  transform: translateY(-3px) scale(1.006);
-  box-shadow: 0 13px 30px rgba(25, 38, 62, .09);
-}
-
-.member-card:hover,
-.site-card:hover,
-.file-grid-card:hover,
-.file-grid-card:focus-within {
-  transform: translateY(-3px) scale(1.008);
-}
-
-.member-card:active,
-.site-card:active,
-.file-grid-card:active,
-.metric-card:active {
-  transform: translateY(0) scale(.992);
-  transition-duration: 100ms;
-}
-
-.friend-item,
-.chat-conversation,
-.chat-quick-item,
-.chat-user-option,
-.settings-nav a {
-  transition: transform var(--motion-fast) var(--ease-spring),
-              background-color var(--motion-fast) var(--ease-smooth),
-              box-shadow var(--motion-fast) var(--ease-smooth);
-}
-
-.friend-item:hover,
-.friend-item:focus-within { transform: translateX(-4px) scale(1.01); }
-.chat-conversation:hover,
-.chat-quick-item:hover,
-.chat-user-option:hover { transform: translateX(3px); }
-.chat-conversation:active,
-.chat-quick-item:active { transform: translateX(1px) scale(.985); }
-
-/* Switches */
-.presence-switch span,
-.settings-switch i {
-  transition-duration: var(--motion-base);
-  transition-timing-function: var(--ease-smooth);
-}
-
-.presence-switch span::after,
-.settings-switch i::after {
-  transition-duration: var(--motion-base);
-  transition-timing-function: var(--ease-spring);
-}
-
-.presence-switch input:checked + span::after { transform: translateX(16px) scale(1.06); }
-.settings-switch input:checked + i::after { transform: translateX(18px) scale(1.06); }
-
-/* Drawers and floating surfaces */
-.friends-sidebar {
-  transition-duration: 300ms;
-  transition-timing-function: var(--ease-smooth);
+  opacity: .84;
 }
 
 .notification-panel,
+.file-context-menu,
 .chat-pip,
-.chat-bubbles,
-.chat-bubble-button {
-  transform-origin: top right;
+.modal-card,
+.chat-image-lightbox-content,
+.file-viewer-card,
+.file-drop-overlay-card,
+.toast {
+  animation: floating-surface-enter var(--motion-base) var(--ease-smooth) both;
 }
 
-.file-context-menu[data-placement="above"] { transform-origin: bottom right; }
-.file-context-menu[data-placement="below"] { transform-origin: top right; }
-
-.notification-panel { animation: notification-panel-enter 300ms var(--ease-spring) both; }
-.file-context-menu { animation: file-menu-enter 360ms cubic-bezier(.2, .9, .22, 1.18) both; }
-.chat-pip { animation: chat-pip-enter 340ms var(--ease-spring) both; }
-
-/* Animate the stable container instead of each bubble. Chat polling rebuilds the
- * bubble buttons regularly, which would otherwise replay the entrance forever. */
-.chat-bubbles:not(.hidden) {
-  animation: chat-bubble-enter 330ms var(--ease-spring) both;
-}
-
-.chat-bubbles {
-  transition-duration: 300ms;
-  transition-timing-function: var(--ease-smooth);
-}
-
-.chat-bubble-button {
-  transition-duration: var(--motion-base);
-  transition-timing-function: var(--ease-spring);
-}
-
-.chat-bubble-button:hover {
-  transform: translateY(-4px) scale(1.075);
-}
-
-.chat-bubble-button:active {
-  transform: translateY(0) scale(.93);
-  transition-duration: 90ms;
-}
-
-/* Modals, viewers and overlays */
 .modal-backdrop,
 .chat-image-lightbox,
 .file-viewer-backdrop,
 .file-drop-overlay {
-  animation: backdrop-enter var(--motion-base) var(--ease-smooth) both;
+  animation: backdrop-enter var(--motion-fast) var(--ease-smooth) both;
 }
 
-.modal-card,
-.chat-image-lightbox-content,
-.file-viewer-card,
-.file-drop-overlay-card {
-  transform-origin: center;
-  animation: floating-surface-enter 360ms var(--ease-spring) both;
+.friends-sidebar {
+  transition: transform var(--motion-base) var(--ease-smooth), visibility var(--motion-base) step-end;
 }
 
-.chat-image-lightbox-close {
-  transition: transform var(--motion-fast) var(--ease-spring),
-              background-color var(--motion-fast) var(--ease-smooth);
+.friends-sidebar.is-open {
+  transition: transform var(--motion-base) var(--ease-smooth), visibility 0s step-start;
 }
 
-.chat-image-lightbox-close:hover { transform: rotate(5deg) scale(1.08); }
-.chat-image-lightbox-close:active { transform: scale(.92); }
-
-/* Toasts and chat */
-.toast { animation: toast-enter 360ms var(--ease-spring) both; }
-
-.chat-message-list > .chat-message:last-child,
-.chat-pip-messages > .chat-pip-message:last-child,
-.chat-pending-files > .chat-pending-file,
-.chat-pip-pending-files > .chat-pending-file {
-  animation: message-enter 300ms var(--ease-spring) both;
-}
-
-.chat-typing-indicator:not(.hidden) {
-  animation: typing-indicator-enter var(--motion-base) var(--ease-spring) both;
-}
-
-.chat-message-actions {
-  transform: translateY(3px) scale(.96);
-  transition: opacity var(--motion-fast) var(--ease-smooth),
-              transform var(--motion-fast) var(--ease-spring);
-}
-
-.chat-message:hover .chat-message-actions,
-.chat-message:focus-within .chat-message-actions {
-  transform: translateY(0) scale(1);
-}
-
-/* Continuous values remain smooth rather than elastic. */
 .gauge-value {
-  transition-duration: 720ms, var(--motion-base);
+  transition-duration: 520ms, var(--motion-base);
   transition-timing-function: var(--ease-smooth), var(--ease-smooth);
 }
 
 .upload-progress-track span {
-  transition-duration: 220ms;
+  transition-duration: var(--motion-base);
   transition-timing-function: var(--ease-smooth);
 }
 
-.file-grid-card.is-file-drop-target,
-.files-table tr.is-file-drop-target .file-entry-icon,
-.file-grid-card.is-file-drop-target .file-grid-icon {
-  animation: drop-target-bounce 620ms var(--ease-spring) infinite alternate;
-}
-
 @keyframes screen-content-enter {
-  from { opacity: 0; transform: translateY(12px) scale(.992); }
-  72% { opacity: 1; transform: translateY(-1px) scale(1.002); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes login-card-enter {
-  from { opacity: 0; transform: translateY(26px) scale(.94); }
-  68% { opacity: 1; transform: translateY(-4px) scale(1.012); }
-  84% { transform: translateY(2px) scale(.996); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes ambient-orb-one {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-22px, 18px, 0) scale(1.05); }
-}
-
-@keyframes ambient-orb-two {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(25px, -16px, 0) scale(1.06); }
-}
-
-@keyframes notification-panel-enter {
-  from { opacity: 0; transform: translateY(-12px) scale(.94); }
-  68% { opacity: 1; transform: translateY(2px) scale(1.012); }
-  84% { transform: translateY(-1px) scale(.997); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes file-menu-enter {
-  0% { opacity: 0; transform: translateY(-7px) scale(.90); }
-  56% { opacity: 1; transform: translateY(2px) scale(1.035); }
-  76% { transform: translateY(-1px) scale(.988); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes chat-bubble-enter {
-  from { opacity: 0; transform: translateY(18px) scale(.68); }
-  65% { opacity: 1; transform: translateY(-4px) scale(1.08); }
-  82% { transform: translateY(2px) scale(.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes chat-pip-enter {
-  from { opacity: 0; transform: translateY(26px) scale(.9); }
-  68% { opacity: 1; transform: translateY(-4px) scale(1.018); }
-  84% { transform: translateY(2px) scale(.994); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes backdrop-enter {
-  from { opacity: 0; backdrop-filter: blur(0); }
-  to { opacity: 1; }
-}
-
-@keyframes floating-surface-enter {
-  from { opacity: 0; transform: translateY(24px) scale(.91); }
-  66% { opacity: 1; transform: translateY(-5px) scale(1.018); }
-  83% { transform: translateY(2px) scale(.995); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes toast-enter {
-  from { opacity: 0; transform: translateX(28px) scale(.92); }
-  68% { opacity: 1; transform: translateX(-5px) scale(1.018); }
-  84% { transform: translateX(2px) scale(.996); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
-}
-
-@keyframes message-enter {
-  from { opacity: 0; transform: translateY(11px) scale(.94); }
-  72% { opacity: 1; transform: translateY(-2px) scale(1.01); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes typing-indicator-enter {
-  from { opacity: 0; transform: translateY(5px); }
-  70% { opacity: 1; transform: translateY(-1px); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes drop-target-bounce {
-  from { transform: translateY(-2px) scale(1.018); }
-  to { transform: translateY(-5px) scale(1.035); }
+@keyframes floating-surface-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

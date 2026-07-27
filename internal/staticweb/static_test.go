@@ -1,12 +1,43 @@
 package staticweb
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 )
+
+func TestOperationalShellAssetsAreServed(t *testing.T) {
+	root := t.TempDir()
+	for name, content := range map[string]string{
+		"index.html": "<!doctype html><title>Remotee</title>",
+		"404.html":   "not found",
+		"tokens.css": ":root{--canvas:#fff}",
+		"shell.css":  ".app-shell{display:grid}",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+	mux := http.NewServeMux()
+	if err := Register(mux, root); err != nil {
+		t.Fatalf("register static UI: %v", err)
+	}
+	for _, route := range []string{"/assets/tokens.css", "/assets/shell.css"} {
+		request := httptest.NewRequest(http.MethodGet, route, nil)
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("GET %s status = %d", route, response.Code)
+		}
+		if contentType := response.Header().Get("Content-Type"); !strings.Contains(contentType, "text/css") {
+			t.Fatalf("GET %s content type = %q", route, contentType)
+		}
+	}
+}
 
 func TestStackCreatorNameIsEscapedBeforeInnerHTML(t *testing.T) {
 	_, testFile, _, ok := runtime.Caller(0)
