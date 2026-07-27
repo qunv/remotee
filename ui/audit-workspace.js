@@ -1,5 +1,7 @@
 /* Remotee Audit workspace domain. Loaded after app.js. */
 
+let auditDetailPreviousFocus = null;
+
 function auditCategory(action = '') {
   const value = String(action).toLowerCase();
   if (/(docker|stack|container|image|deploy|restart|rebuild|compose)/.test(value)) return 'infrastructure';
@@ -41,11 +43,16 @@ function closeAuditDetail() {
   const drawer = $('#audit-detail-drawer');
   drawer?.classList.remove('is-open');
   drawer?.setAttribute('aria-hidden', 'true');
+  const previousFocus = auditDetailPreviousFocus;
+  auditDetailPreviousFocus = null;
+  if (previousFocus?.isConnected) previousFocus.focus();
+  else $('#screen-root')?.focus();
 }
 
 function openAuditDetail(id) {
   const event = state.auditEvents.find((item) => Number(item.id) === Number(id));
   if (!event || !isMounted('activity')) return;
+  auditDetailPreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const category = auditCategory(event.action);
   $('#audit-detail-title').textContent = event.action;
   $('#audit-detail-metadata').innerHTML = [
@@ -57,16 +64,44 @@ function openAuditDetail(id) {
   $('#audit-detail-backdrop').classList.add('is-open');
   $('#audit-detail-drawer').classList.add('is-open');
   $('#audit-detail-drawer').setAttribute('aria-hidden', 'false');
+  window.setTimeout(() => $('#audit-detail-close')?.focus(), 0);
 }
 
 async function loadAudit() {
-  const data = await api('/api/audit');
-  if (!isMounted('activity')) return;
-  state.auditEvents = data.items || [];
-  const actorFilter = $('#audit-actor-filter');
-  const selected = actorFilter.value || 'all';
-  const actors = [...new Set(state.auditEvents.map((event) => event.actor))].sort((left, right) => left.localeCompare(right, 'vi'));
-  actorFilter.innerHTML = '<option value="all">Tất cả actors</option>' + actors.map((actor) => `<option value="${escapeHtml(actor)}">${escapeHtml(actor)}</option>`).join('');
-  actorFilter.value = actors.includes(selected) ? selected : 'all';
-  renderAudit();
+  const button = $('#audit-refresh-button');
+  const panel = $('#audit-table-body')?.closest('.audit-table-panel');
+  panel?.setAttribute('aria-busy', 'true');
+  if (button) {
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+  }
+  try {
+    const data = await api('/api/audit');
+    if (!isMounted('activity')) return;
+    state.auditEvents = data.items || [];
+    const actorFilter = $('#audit-actor-filter');
+    const selected = actorFilter?.value || 'all';
+    const actors = [...new Set(state.auditEvents.map((event) => event.actor))].sort((left, right) => left.localeCompare(right, 'vi'));
+    if (actorFilter) {
+      actorFilter.innerHTML = '<option value="all">Tất cả actors</option>' + actors.map((actor) => `<option value="${escapeHtml(actor)}">${escapeHtml(actor)}</option>`).join('');
+      actorFilter.value = actors.includes(selected) ? selected : 'all';
+    }
+    renderAudit();
+  } catch (error) {
+    if (isMounted('activity')) {
+      state.auditEvents = [];
+      $('#audit-count').textContent = '–';
+      $('#audit-visible-count').textContent = '–';
+      $('#audit-actor-count').textContent = '–';
+      $('#audit-category-count').textContent = '–';
+      $('#audit-table-body').innerHTML = `<tr><td colspan="6" class="empty-state is-error">${escapeHtml(error.message || 'Không thể đọc audit log.')}</td></tr>`;
+    }
+    throw error;
+  } finally {
+    if (button?.isConnected) {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+    }
+    if (panel?.isConnected) panel.setAttribute('aria-busy', 'false');
+  }
 }

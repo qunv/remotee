@@ -2108,6 +2108,7 @@ async function loadSystemMetrics() {
 const stackKeepSecretMarker = '__REMOTEE_KEEP_SECRET__';
 const dockerViewStorageKey = 'remotee-docker-view';
 let stackHealthFilter = 'all';
+let stackDetailPreviousFocus = null;
 
 function setDockerView(view, persist = true) {
   const next = ['stacks', 'containers', 'images'].includes(view) ? view : 'stacks';
@@ -2348,7 +2349,15 @@ async function openStackEditor(stackId = null, discoveredKey = '') {
 }
 
 function closeStackEditor() { $('#stack-editor-modal').classList.add('hidden'); }
-function closeStackDetail() { $('#stack-detail-modal').classList.add('hidden'); document.body.classList.remove('stack-detail-open'); state.stackDetail = null; }
+function closeStackDetail() {
+  $('#stack-detail-modal').classList.add('hidden');
+  document.body.classList.remove('stack-detail-open');
+  state.stackDetail = null;
+  const previousFocus = stackDetailPreviousFocus;
+  stackDetailPreviousFocus = null;
+  if (previousFocus?.isConnected) previousFocus.focus();
+  else $('#screen-root')?.focus();
+}
 
 async function saveStack(event) {
   event.preventDefault();
@@ -2479,8 +2488,10 @@ function renderStackDetail(detail) {
 }
 
 async function openStackDetail(id) {
+  stackDetailPreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   $('#stack-detail-modal').classList.remove('hidden');
   document.body.classList.add('stack-detail-open');
+  window.setTimeout(() => $('[data-close-stack-detail]')?.focus(), 0);
   $('#stack-detail-loading').classList.remove('hidden');
   $('#stack-detail-content').classList.add('hidden');
   $('#stack-detail-title').textContent = 'Docker stack';
@@ -6100,6 +6111,8 @@ async function logout() {
 }
 
 document.addEventListener('click', async (event) => {
+  const openStorageActions = $('.storage-more-actions[open]');
+  if (openStorageActions && !event.target.closest('.storage-more-actions')) openStorageActions.open = false;
   const auditEventButton = event.target.closest('[data-audit-event-id]');
   if (auditEventButton) openAuditDetail(Number(auditEventButton.dataset.auditEventId));
   if (event.target.closest('#audit-detail-close') || event.target.closest('#audit-detail-backdrop')) closeAuditDetail();
@@ -6177,8 +6190,8 @@ document.addEventListener('click', async (event) => {
   if (event.target.closest('#settings-reset-local')) resetLocalSettings();
   if (event.target.closest('#security-refresh-center')) loadSecurityCenter().catch(e=>toast(e.message));
   if (event.target.closest('#security-open-token-form')) openSecurityTokenForm();
-  if (event.target.closest('#security-open-allowlist-form')) { $('#security-allowlist-form').reset(); $('#security-allowlist-modal').classList.remove('hidden'); $('#security-allowlist-cidr').focus(); }
-  if (event.target.closest('#security-open-vault-form')) { $('#security-vault-form').reset(); $('#security-vault-modal').classList.remove('hidden'); $('#security-vault-name').focus(); }
+  if (event.target.closest('#security-open-allowlist-form')) openSecurityAllowlistForm();
+  if (event.target.closest('#security-open-vault-form')) openSecurityVaultForm();
   if (event.target.closest('#security-read-notifications')) { api('/api/security/notifications/read',{method:'POST'}).then(loadSecurityCenter).catch(e=>toast(e.message)); }
   if (event.target.closest('#security-revoke-other-sessions') && await confirmAction({ title: 'Đăng xuất thiết bị khác', message: 'Đăng xuất tất cả phiên đăng nhập trên các thiết bị khác?', confirmText: 'Đăng xuất thiết bị khác', tone: 'warning' })) { api('/api/security/sessions/revoke-others',{method:'POST'}).then(loadSecurityCenter).catch(e=>toast(e.message)); }
   if (event.target.closest('#security-verify-audit')) api('/api/security/audit-integrity').then((data)=>{ renderSecurityAudit(data); renderSecurityPosture(); }).catch(e=>toast(e.message));
@@ -6505,7 +6518,64 @@ document.addEventListener('change', async (event) => {
   event.target.value = '';
 });
 
+function trapKeyboardFocus(container, event) {
+  if (event.key !== 'Tab' || !container) return false;
+  const focusable = [...container.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')]
+    .filter((element) => !element.closest('.hidden') && element.getClientRects().length > 0);
+  if (!focusable.length) return false;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+    return true;
+  }
+  if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
 document.addEventListener('keydown', (event) => {
+  for (const id of ['security-reauth-modal', 'security-token-modal', 'security-allowlist-modal', 'security-vault-modal']) {
+    const modal = $(`#${id}`);
+    if (modal && !modal.classList.contains('hidden') && trapKeyboardFocus(modal, event)) return;
+  }
+  if (event.key === 'Escape' && !$('#security-reauth-modal')?.classList.contains('hidden')) {
+    event.preventDefault();
+    closeSecurityReauth(true);
+    return;
+  }
+  for (const id of ['security-token-modal', 'security-allowlist-modal', 'security-vault-modal']) {
+    if (event.key === 'Escape' && !$(`#${id}`)?.classList.contains('hidden')) {
+      event.preventDefault();
+      closeSecurityModal(id);
+      return;
+    }
+  }
+  const auditDrawer = $('#audit-detail-drawer');
+  if (auditDrawer?.classList.contains('is-open') && trapKeyboardFocus(auditDrawer, event)) return;
+  const stackDetailModal = $('#stack-detail-modal');
+  if (stackDetailModal && !stackDetailModal.classList.contains('hidden') && trapKeyboardFocus(stackDetailModal, event)) return;
+  if (event.key === 'Escape' && $('#audit-detail-drawer')?.classList.contains('is-open')) {
+    event.preventDefault();
+    if (typeof closeAuditDetail === 'function') closeAuditDetail();
+    return;
+  }
+  if (event.key === 'Escape' && !$('#stack-detail-modal')?.classList.contains('hidden')) {
+    event.preventDefault();
+    closeStackDetail();
+    return;
+  }
+  const storageActions = $('.storage-more-actions[open]');
+  if (event.key === 'Escape' && storageActions) {
+    event.preventDefault();
+    storageActions.open = false;
+    storageActions.querySelector('summary')?.focus();
+    return;
+  }
   if (event.key === 'Escape' && !$('#file-move-picker-modal')?.classList.contains('hidden')) { event.preventDefault(); closeFileMovePicker(); return; }
   const textModalOpen = !$('#file-text-modal')?.classList.contains('hidden');
   const imageModalOpen = !$('#file-image-viewer-modal')?.classList.contains('hidden');

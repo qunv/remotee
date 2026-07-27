@@ -15,7 +15,7 @@
   </section>
 
   <button id="audit-detail-backdrop" class="audit-detail-backdrop" type="button" tabindex="-1" aria-label="Đóng chi tiết audit"></button>
-  <aside id="audit-detail-drawer" class="audit-detail-drawer" aria-labelledby="audit-detail-title" aria-hidden="true">
+  <aside id="audit-detail-drawer" class="audit-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="audit-detail-title" aria-hidden="true">
     <header><div><p class="eyebrow">AUDIT EVENT</p><h3 id="audit-detail-title">Event detail</h3></div><button id="audit-detail-close" type="button" aria-label="Đóng">×</button></header>
     <dl id="audit-detail-metadata" class="audit-detail-metadata"></dl>
     <section><div class="audit-detail-section-heading"><strong>Details</strong><button id="audit-copy-details" class="button button-secondary button-small" type="button">Copy JSON</button></div><pre id="audit-detail-json">{}</pre></section>

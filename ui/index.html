@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="/assets/docker-operations.css?v=20260727-01" />
     <link rel="stylesheet" href="/assets/security-access.css?v=20260727-01" />
     <link rel="stylesheet" href="/assets/activity-storage.css?v=20260727-01" />
+    <link rel="stylesheet" href="/assets/quality.css?v=20260727-01" />
     <link rel="stylesheet" href="/assets/motion.css?v=20260727-01" />
     <link rel="stylesheet" href="/assets/private-drive.css?v=20260715-01" />
   </head>
@@ -88,6 +89,7 @@
     </section>
 
     <div id="app-shell" class="app-shell hidden">
+      <a class="skip-link" href="#screen-root">Bỏ qua điều hướng</a>
       <aside class="sidebar">
         <a class="brand brand-home-link" href="/dashboard" data-screen="dashboard" aria-label="Về trang Tổng quan">
           <img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" />
@@ -187,7 +189,7 @@
           </div>
         </header>
 
-        <section id="screen-root" class="screen-root" aria-live="polite" aria-busy="false"></section>
+        <section id="screen-root" class="screen-root" tabindex="-1" aria-live="polite" aria-busy="false"></section>
       </main>
 
       <button id="friends-sidebar-backdrop" class="friends-sidebar-backdrop" type="button" tabindex="-1" aria-label="Đóng danh sách bạn bè"></button>

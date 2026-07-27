@@ -68,7 +68,7 @@ func TestOperationalDomainScriptsRemainSplit(t *testing.T) {
 
 func TestOperationalStylesDeclareResponsiveLayouts(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"shell.css", "dashboard.css", "docker-operations.css", "security-access.css", "activity-storage.css"} {
+	for _, name := range []string{"shell.css", "dashboard.css", "docker-operations.css", "security-access.css", "activity-storage.css", "quality.css"} {
 		source := readUIFile(t, root, name)
 		if !strings.Contains(source, "@media") {
 			t.Fatalf("%s must define responsive behavior", name)
@@ -86,13 +86,44 @@ func TestOperationalLandmarksExposeAccessibleState(t *testing.T) {
 		source   string
 		required []string
 	}{
-		{"index.html", index, []string{`aria-label="Điều hướng chính"`, `aria-live="polite"`}},
+		{"index.html", index, []string{`class="skip-link"`, `href="#screen-root"`, `id="screen-root" class="screen-root" tabindex="-1"`, `aria-label="Điều hướng chính"`, `aria-live="polite"`}},
 		{"security.html", security, []string{`id="security-posture-banner"`, `aria-live="polite"`}},
-		{"activity.html", audit, []string{`aria-labelledby="audit-detail-title"`, `aria-hidden="true"`}},
+		{"activity.html", audit, []string{`role="dialog"`, `aria-modal="true"`, `aria-labelledby="audit-detail-title"`, `aria-hidden="true"`}},
 	} {
 		for _, marker := range contract.required {
 			if !strings.Contains(contract.source, marker) {
 				t.Fatalf("%s missing accessibility contract %s", contract.name, marker)
+			}
+		}
+	}
+}
+
+func TestQualityLayerSupportsAssistiveDisplayModes(t *testing.T) {
+	root := uiRootForTest(t)
+	quality := readUIFile(t, root, "quality.css")
+	for _, marker := range []string{"prefers-contrast: more", "forced-colors: active", "@media print", ":focus-visible"} {
+		if !strings.Contains(quality, marker) {
+			t.Fatalf("quality.css missing assistive display contract %q", marker)
+		}
+	}
+}
+
+func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
+	root := uiRootForTest(t)
+	app := readUIFile(t, root, "app.js")
+	audit := readUIFile(t, root, "audit-workspace.js")
+	security := readUIFile(t, root, "security-center.js")
+	for name, contract := range map[string]struct {
+		source  string
+		markers []string
+	}{
+		"app.js":             {app, []string{"function trapKeyboardFocus", "stackDetailPreviousFocus", "closeStackDetail()"}},
+		"audit-workspace.js": {audit, []string{"auditDetailPreviousFocus", "aria-busy", "is-error"}},
+		"security-center.js": {security, []string{"securityReauthPreviousFocus", "securityModalPreviousFocus", "securityLoadFailures"}},
+	} {
+		for _, marker := range contract.markers {
+			if !strings.Contains(contract.source, marker) {
+				t.Fatalf("%s missing focus or failure-state contract %q", name, marker)
 			}
 		}
 	}

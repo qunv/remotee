@@ -1,0 +1,119 @@
+/* Final accessibility and release-quality layer. */
+
+.skip-link {
+  position: fixed;
+  z-index: 200;
+  top: 10px;
+  left: 12px;
+  padding: 9px 13px;
+  border: 2px solid var(--primary);
+  border-radius: 8px;
+  color: #fff;
+  background: var(--primary-dark);
+  box-shadow: var(--shadow-overlay);
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+  transform: translateY(-160%);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 38%, transparent);
+  outline-offset: 2px;
+}
+
+#screen-root:focus {
+  outline: none;
+}
+
+[aria-busy="true"] {
+  cursor: progress;
+}
+
+.button[aria-busy="true"],
+button[aria-busy="true"] {
+  opacity: .68;
+  pointer-events: none;
+}
+
+.security-empty.is-error,
+.empty-state.is-error {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --line: #aeb8c7;
+    --line-strong: #7f8b9d;
+  }
+  :root[data-theme="dark"] {
+    --line: #63728a;
+    --line-strong: #8c9bb0;
+  }
+  .state-pill,
+  .status-chip,
+  .stack-runtime-pill,
+  .audit-category {
+    border: 1px solid currentColor;
+  }
+}
+
+@media (forced-colors: active) {
+  .environment-indicator,
+  .operations-domain-heading i,
+  .attention-marker,
+  .presence-dot {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Highlight;
+  }
+  .button,
+  .nav-item,
+  .panel,
+  .security-posture-banner,
+  .operations-health {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}
+
+@media print {
+  .sidebar,
+  .topbar-actions,
+  .command-palette-trigger,
+  .friends-sidebar,
+  .friends-sidebar-backdrop,
+  .chat-pip,
+  .chat-bubbles,
+  .button,
+  button,
+  .skip-link {
+    display: none !important;
+  }
+  .app-shell,
+  .main-content {
+    display: block;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .topbar {
+    position: static;
+    margin: 0 0 18px;
+    padding: 0;
+    background: transparent;
+  }
+  body,
+  .panel {
+    color: #000;
+    background: #fff;
+    box-shadow: none;
+  }
+}

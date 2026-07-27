@@ -21,6 +21,7 @@ func TestOperationalShellAssetsAreServed(t *testing.T) {
 		"docker-operations.css": ".docker-workspace-shell{display:grid}",
 		"security-access.css":   ".security-workspace{display:grid}",
 		"activity-storage.css":  ".audit-workspace{display:grid}",
+		"quality.css":           ".skip-link{position:fixed}",
 		"security-center.js":    "function loadSecurityCenter(){}",
 		"audit-workspace.js":    "function loadAudit(){}",
 	} {
@@ -44,7 +45,7 @@ func TestOperationalShellAssetsAreServed(t *testing.T) {
 			t.Fatalf("GET %s content type = %q", route, contentType)
 		}
 	}
-	for _, route := range []string{"/assets/tokens.css", "/assets/shell.css", "/assets/dashboard.css", "/assets/docker-operations.css", "/assets/security-access.css", "/assets/activity-storage.css"} {
+	for _, route := range []string{"/assets/tokens.css", "/assets/shell.css", "/assets/dashboard.css", "/assets/docker-operations.css", "/assets/security-access.css", "/assets/activity-storage.css", "/assets/quality.css"} {
 		assertAsset(route, "text/css")
 	}
 	for _, route := range []string{"/assets/security-center.js", "/assets/audit-workspace.js"} {
