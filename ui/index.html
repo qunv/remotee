@@ -24,8 +24,8 @@
       <div class="login-card">
         <div class="brand brand-large"><img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" />Remotee</div>
         <span class="upload-spinner" aria-hidden="true"></span>
-        <h1>Đang khôi phục phiên đăng nhập…</h1>
-        <p class="muted">Đang xác thực và mở lại trang bạn vừa sử dụng.</p>
+        <h1 data-i18n="auth.restoring">Đang khôi phục phiên đăng nhập…</h1>
+        <p class="muted" data-i18n="auth.restoringDetail">Đang xác thực và mở lại trang bạn vừa sử dụng.</p>
       </div>
     </section>
 
@@ -36,92 +36,92 @@
         <span class="orb orb-two"></span>
       </div>
       <label class="login-language-picker language-picker">
-        <span>Ngôn ngữ</span>
-        <select data-language-select aria-label="Ngôn ngữ giao diện">
-          <option value="vi">Tiếng Việt</option>
-          <option value="en">English</option>
+        <span data-i18n="language.name">Ngôn ngữ</span>
+        <select data-language-select aria-label="Ngôn ngữ giao diện" data-i18n-attrs="aria-label:language.interface">
+          <option value="vi" data-i18n="language.vi">Tiếng Việt</option>
+          <option value="en" data-i18n="language.en">English</option>
         </select>
       </label>
       <div class="login-layout">
         <aside class="login-intro">
           <div class="login-intro-brand"><img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" /><span>Remotee</span></div>
           <div class="login-intro-copy">
-            <span class="login-security-badge"><span></span> Trung tâm điều khiển bảo mật</span>
-            <h1>Mọi dịch vụ máy chủ.<br />Một nơi quản lý.</h1>
-            <p>Theo dõi tài nguyên, vận hành container và quản lý dữ liệu nội bộ trên một nền tảng thống nhất.</p>
+            <span class="login-security-badge"><span></span><span data-i18n="auth.securityBadge">Trung tâm điều khiển bảo mật</span></span>
+            <h1><span data-i18n="auth.heroLine1">Mọi dịch vụ máy chủ.</span><br /><span data-i18n="auth.heroLine2">Một nơi quản lý.</span></h1>
+            <p data-i18n="auth.heroDetail">Theo dõi tài nguyên, vận hành container và quản lý dữ liệu nội bộ trên một nền tảng thống nhất.</p>
           </div>
           <div class="login-feature-grid" aria-hidden="true">
             <div><strong>Docker</strong><span>Container &amp; images</span></div>
-            <div><strong>Samba</strong><span>Tệp và chia sẻ</span></div>
-            <div><strong>Realtime</strong><span>Giám sát hệ thống</span></div>
+            <div><strong>Samba</strong><span data-i18n="auth.filesSharing">Tệp và chia sẻ</span></div>
+            <div><strong>Realtime</strong><span data-i18n="auth.realtimeMonitoring">Giám sát hệ thống</span></div>
           </div>
-          <p class="login-intro-footer">Private infrastructure management platform</p>
+          <p class="login-intro-footer" data-i18n="auth.infrastructurePlatform">Private infrastructure management platform</p>
         </aside>
 
         <form id="login-form" class="login-card">
           <div class="login-form-heading">
-            <p class="eyebrow">WELCOME BACK</p>
-            <h2>Đăng nhập hệ thống</h2>
-            <p class="muted">Nhập thông tin tài khoản để tiếp tục vào bảng điều khiển.</p>
+            <p class="eyebrow" data-i18n="auth.welcomeBack">WELCOME BACK</p>
+            <h2 data-i18n="auth.signInTitle">Đăng nhập hệ thống</h2>
+            <p class="muted" data-i18n="auth.signInDetail">Nhập thông tin tài khoản để tiếp tục vào bảng điều khiển.</p>
           </div>
           <label>
-            <span>Tên đăng nhập</span>
+            <span data-i18n="auth.username">Tên đăng nhập</span>
             <span class="login-input-shell">
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-user"></use></svg>
-              <input id="login-username" name="username" autocomplete="username" placeholder="Nhập tên đăng nhập" value="" required />
+              <input id="login-username" name="username" autocomplete="username" placeholder="Nhập tên đăng nhập" data-i18n-attrs="placeholder:auth.usernamePlaceholder" value="" required />
             </span>
           </label>
           <label>
-            <span>Mật khẩu</span>
+            <span data-i18n="auth.password">Mật khẩu</span>
             <span class="login-input-shell">
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-lock"></use></svg>
-              <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" value="" required />
+              <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" data-i18n-attrs="placeholder:auth.passwordPlaceholder" value="" required />
             </span>
           </label>
           <label class="login-remember">
             <input id="login-remember" name="remember-username" type="checkbox" />
-            <span>Nhớ tên đăng nhập trên thiết bị này</span>
+            <span data-i18n="auth.remember">Nhớ tên đăng nhập trên thiết bị này</span>
           </label>
-          <button id="login-submit" class="button button-primary button-wide login-submit" type="submit"><span>Đăng nhập</span><span aria-hidden="true">→</span></button>
-          <div class="login-trust"><span>✓</span> Kết nối được bảo vệ và phiên đăng nhập được mã hoá</div>
+          <button id="login-submit" class="button button-primary button-wide login-submit" type="submit"><span data-i18n="auth.signIn">Đăng nhập</span><span aria-hidden="true">→</span></button>
+          <div class="login-trust"><span>✓</span><span data-i18n="auth.trust">Kết nối được bảo vệ và phiên đăng nhập được mã hoá</span></div>
         </form>
       </div>
     </section>
 
     <div id="app-shell" class="app-shell hidden">
-      <a class="skip-link" href="#screen-root">Bỏ qua điều hướng</a>
+      <a class="skip-link" href="#screen-root" data-i18n="nav.skip">Bỏ qua điều hướng</a>
       <aside class="sidebar">
         <a class="brand brand-home-link" href="/dashboard" data-screen="dashboard" aria-label="Về trang Tổng quan">
           <img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260714-01" alt="" />
-          <span class="brand-product-copy"><strong>Remotee</strong><small>Server operations</small></span>
+          <span class="brand-product-copy"><strong>Remotee</strong><small data-i18n="shell.serverOperations">Server operations</small></span>
         </a>
-        <nav class="navigation" aria-label="Điều hướng chính">
+        <nav class="navigation" aria-label="Điều hướng chính" data-i18n-attrs="aria-label:nav.main">
           <section class="nav-group" aria-labelledby="nav-monitor-label">
-            <span id="nav-monitor-label" class="nav-group-label">Monitor</span>
-            <a class="nav-item active" href="/dashboard" data-screen="dashboard"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-activity"></use></svg></span> Tổng quan</a>
-            <a class="nav-item admin-only" href="/activity" data-screen="activity"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-clock"></use></svg></span> Hoạt động</a>
+            <span id="nav-monitor-label" class="nav-group-label" data-i18n="nav.monitor">Monitor</span>
+            <a class="nav-item active" href="/dashboard" data-screen="dashboard"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-activity"></use></svg></span> <span data-i18n="nav.overview">Tổng quan</span></a>
+            <a class="nav-item admin-only" href="/activity" data-screen="activity"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-clock"></use></svg></span> <span data-i18n="nav.activity">Hoạt động</span></a>
           </section>
           <section class="nav-group" aria-labelledby="nav-infrastructure-label">
-            <span id="nav-infrastructure-label" class="nav-group-label">Infrastructure</span>
-            <a class="nav-item" href="/containers" data-screen="containers"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-grid"></use></svg></span> Docker</a>
-            <a class="nav-item" href="/files" data-screen="files"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-folder"></use></svg></span> Storage</a>
+            <span id="nav-infrastructure-label" class="nav-group-label" data-i18n="nav.infrastructure">Infrastructure</span>
+            <a class="nav-item" href="/containers" data-screen="containers"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-grid"></use></svg></span> <span data-i18n="nav.docker">Docker</span></a>
+            <a class="nav-item" href="/files" data-screen="files"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-folder"></use></svg></span> <span data-i18n="nav.storage">Storage</span></a>
           </section>
           <section class="nav-group" aria-labelledby="nav-access-label">
-            <span id="nav-access-label" class="nav-group-label">Access &amp; Security</span>
-            <a class="nav-item" href="/security" data-screen="security"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-shield-check"></use></svg></span> Security</a>
-            <a class="nav-item admin-only" href="/users" data-screen="users"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-users"></use></svg></span> Access</a>
+            <span id="nav-access-label" class="nav-group-label" data-i18n="nav.accessSecurity">Access &amp; Security</span>
+            <a class="nav-item" href="/security" data-screen="security"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-shield-check"></use></svg></span> <span data-i18n="nav.security">Security</span></a>
+            <a class="nav-item admin-only" href="/users" data-screen="users"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-users"></use></svg></span> <span data-i18n="nav.access">Access</span></a>
           </section>
           <section class="nav-group" aria-labelledby="nav-collaboration-label">
-            <span id="nav-collaboration-label" class="nav-group-label">Collaboration</span>
-            <a class="nav-item" href="/chat" data-screen="chat"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message"></use></svg></span> Nhắn tin <b id="chat-nav-badge" class="nav-badge hidden">0</b></a>
-            <a class="nav-item" href="/members" data-screen="members"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-users"></use></svg></span> Thành viên</a>
+            <span id="nav-collaboration-label" class="nav-group-label" data-i18n="nav.collaboration">Collaboration</span>
+            <a class="nav-item" href="/chat" data-screen="chat"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message"></use></svg></span> <span data-i18n="nav.messages">Nhắn tin</span> <b id="chat-nav-badge" class="nav-badge hidden">0</b></a>
+            <a class="nav-item" href="/members" data-screen="members"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-users"></use></svg></span> <span data-i18n="nav.members">Thành viên</span></a>
           </section>
         </nav>
         <div class="sidebar-footer">
           <div class="sidebar-account-actions">
-            <a class="nav-item" href="/profile" data-screen="profile"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-user-circle"></use></svg></span> Hồ sơ</a>
-            <a class="nav-item" href="/settings" data-screen="settings"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-settings"></use></svg></span> Cài đặt</a>
-            <button id="logout-button" class="nav-item nav-danger"><span class="nav-icon" aria-hidden="true">↪</span> Đăng xuất</button>
+            <a class="nav-item" href="/profile" data-screen="profile"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-user-circle"></use></svg></span> <span data-i18n="nav.profile">Hồ sơ</span></a>
+            <a class="nav-item" href="/settings" data-screen="settings"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-settings"></use></svg></span> <span data-i18n="nav.settings">Cài đặt</span></a>
+            <button id="logout-button" class="nav-item nav-danger"><span class="nav-icon" aria-hidden="true">↪</span> <span data-i18n="nav.signOut">Đăng xuất</span></button>
           </div>
           <div class="signed-in"><span id="sidebar-avatar" class="avatar">A</span><div><strong id="sidebar-name">Administrator</strong><small id="sidebar-role">admin</small></div></div>
         </div>
@@ -130,20 +130,20 @@
       <main class="main-content">
         <header class="topbar">
           <div class="topbar-context">
-            <div class="environment-switcher" aria-label="Môi trường và máy chủ hiện tại">
+            <div class="environment-switcher" aria-label="Môi trường và máy chủ hiện tại" data-i18n-attrs="aria-label:shell.environmentServer">
               <span class="environment-indicator" aria-hidden="true"></span>
-              <span class="environment-copy"><small id="workspace-environment">Environment</small><strong id="workspace-server">Đang xác định máy chủ…</strong></span>
+              <span class="environment-copy"><small id="workspace-environment">Environment</small><strong id="workspace-server" data-i18n="shell.resolvingServer">Đang xác định máy chủ…</strong></span>
             </div>
             <span class="topbar-divider" aria-hidden="true"></span>
             <div class="topbar-title"><p id="page-kicker" class="eyebrow">OVERVIEW</p><h2 id="page-title">Tổng quan</h2></div>
           </div>
           <button id="command-palette-trigger" class="command-palette-trigger" type="button" aria-haspopup="dialog" aria-controls="command-palette-backdrop">
             <span class="command-palette-trigger-icon" aria-hidden="true">⌕</span>
-            <span class="command-palette-trigger-text">Tìm kiếm hoặc chạy lệnh…</span>
+            <span class="command-palette-trigger-text" data-i18n="shell.commandPlaceholder">Tìm kiếm hoặc chạy lệnh…</span>
             <kbd>Ctrl K</kbd>
           </button>
           <div class="topbar-actions">
-            <div class="operations-status"><span id="docker-status" class="status-chip neutral">● Đang kiểm tra hệ thống</span><small id="workspace-updated-at">Chưa cập nhật</small></div>
+            <div class="operations-status"><span id="docker-status" class="status-chip neutral" data-i18n="shell.checkingSystem">● Đang kiểm tra hệ thống</span><small id="workspace-updated-at" data-i18n="shell.noUpdates">Chưa cập nhật</small></div>
             <div id="chat-quick-center" class="notification-center chat-quick-center">
               <button id="chat-quick-button" class="notification-button" type="button" aria-label="Tin nhắn" aria-controls="chat-quick-panel" aria-expanded="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message"></use></svg>
@@ -185,7 +185,7 @@
                 </div>
               </section>
             </div>
-            <button id="theme-toggle" class="button button-secondary" type="button" aria-pressed="false"><span id="theme-toggle-icon" aria-hidden="true">◐</span><span id="theme-toggle-label" class="topbar-action-label">Giao diện tối</span></button>
+            <button id="theme-toggle" class="button button-secondary" type="button" aria-pressed="false"><span id="theme-toggle-icon" aria-hidden="true">◐</span><span id="theme-toggle-label" class="topbar-action-label" data-i18n="shell.darkMode">Giao diện tối</span></button>
           </div>
         </header>
 
@@ -223,20 +223,20 @@
       <section class="command-palette" role="dialog" aria-modal="true" aria-labelledby="command-palette-title">
         <header class="command-palette-search">
           <span aria-hidden="true">⌕</span>
-          <input id="command-palette-input" type="search" autocomplete="off" spellcheck="false" placeholder="Tìm container, tệp, thành viên, cuộc trò chuyện, build…" aria-label="Tìm kiếm toàn hệ thống" />
-          <button id="command-palette-close" type="button" aria-label="Đóng Command Palette">Esc</button>
+          <input id="command-palette-input" type="search" autocomplete="off" spellcheck="false" placeholder="Tìm container, tệp, thành viên, cuộc trò chuyện, build…" aria-label="Tìm kiếm toàn hệ thống" data-i18n-attrs="aria-label:shell.mainSearch" />
+          <button id="command-palette-close" type="button" aria-label="Đóng Command Palette" data-i18n-attrs="aria-label:shell.paletteClose">Esc</button>
         </header>
         <div class="command-palette-heading">
-          <div><p class="eyebrow">COMMAND PALETTE</p><h2 id="command-palette-title">Tìm kiếm toàn hệ thống</h2></div>
-          <span id="command-palette-status" role="status">Sẵn sàng</span>
+          <div><p class="eyebrow">COMMAND PALETTE</p><h2 id="command-palette-title" data-i18n="shell.mainSearch">Tìm kiếm toàn hệ thống</h2></div>
+          <span id="command-palette-status" role="status" data-i18n="common.ready">Sẵn sàng</span>
         </div>
         <div id="command-palette-results" class="command-palette-results"></div>
         <section id="command-palette-confirm" class="command-palette-confirm hidden" aria-live="polite">
           <span class="command-palette-confirm-icon" aria-hidden="true">!</span>
-          <div><p class="eyebrow">CONFIRMATION</p><h3 id="command-palette-confirm-title">Xác nhận thao tác</h3><p id="command-palette-confirm-message"></p></div>
-          <div class="command-palette-confirm-actions"><button id="command-palette-confirm-cancel" class="button button-secondary" type="button">Quay lại</button><button id="command-palette-confirm-action" class="button button-primary" type="button">Thực hiện</button></div>
+          <div><p class="eyebrow">CONFIRMATION</p><h3 id="command-palette-confirm-title" data-i18n="shell.paletteConfirm">Xác nhận thao tác</h3><p id="command-palette-confirm-message"></p></div>
+          <div class="command-palette-confirm-actions"><button id="command-palette-confirm-cancel" class="button button-secondary" type="button" data-i18n="common.back">Quay lại</button><button id="command-palette-confirm-action" class="button button-primary" type="button" data-i18n="shell.paletteRun">Thực hiện</button></div>
         </section>
-        <footer class="command-palette-footer"><span id="command-palette-hint">Nhập lệnh như “restart postgres” hoặc “share UPDATE_LOG_CN.md”.</span><span><kbd>↑↓</kbd> Chọn <kbd>↵</kbd> Mở <kbd>Esc</kbd> Đóng</span></footer>
+        <footer class="command-palette-footer"><span id="command-palette-hint" data-i18n="shell.paletteHint">Nhập lệnh như “restart postgres” hoặc “share UPDATE_LOG_CN.md”.</span><span><kbd>↑↓</kbd> Chọn <kbd>↵</kbd> Mở <kbd>Esc</kbd> Đóng</span></footer>
       </section>
     </div>
 

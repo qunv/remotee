@@ -51,21 +51,26 @@ let pageOverscrollTouchScrollable = false;
 let profileMediaBusy = false;
 let userSettingsSaveTimer = null;
 let userSettingsSaveGeneration = 0;
+let settingsStatusMessage = { key: 'settings.synced', params: {} };
+let workspaceUpdatedAt = null;
 const friendActionsInFlight = new Set();
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
+const tr = (key, params = {}, options = {}) => window.RemoteeI18n?.t(key, params, options) ?? options.defaultValue ?? key;
+const localizeText = (value) => window.RemoteeI18n?.legacy(value) ?? String(value ?? '');
+const currentLocale = () => window.RemoteeI18n?.getLocale?.() || 'vi-VN';
 const screenDefinitions = {
-  dashboard: { kicker: 'OVERVIEW', title: 'Tổng quan', template: '/assets/screens/dashboard.html', path: '/dashboard' },
-  containers: { kicker: 'DOCKER', title: 'Docker workspace', template: '/assets/screens/containers.html', path: '/containers' },
-  files: { kicker: 'SAMBA WORKSPACE', title: 'Quản lý tệp', template: '/assets/screens/files.html', path: '/files' },
-  chat: { kicker: 'TEAM MESSAGING', title: 'Nhắn tin', template: '/assets/screens/chat.html', path: '/chat' },
-  members: { kicker: 'TEAM DIRECTORY', title: 'Thành viên', template: '/assets/screens/members.html', path: '/members' },
-  users: { kicker: 'ACCESS CONTROL', title: 'Người dùng', template: '/assets/screens/users.html', path: '/users' },
-  activity: { kicker: 'AUDIT TRAIL', title: 'Nhật ký hoạt động', template: '/assets/screens/activity.html', path: '/activity' },
-  profile: { kicker: 'ACCOUNT', title: 'Hồ sơ của tôi', template: '/assets/screens/profile.html', path: '/profile' },
-  settings: { kicker: 'PREFERENCES', title: 'Cài đặt', template: '/assets/screens/settings.html', path: '/settings' },
-  security: { kicker: 'SECURITY POSTURE', title: 'Security Center', template: '/assets/screens/security.html', path: '/security' }
+  dashboard: { kickerKey: 'screen.dashboard.kicker', titleKey: 'screen.dashboard.title', template: '/assets/screens/dashboard.html', path: '/dashboard' },
+  containers: { kickerKey: 'screen.containers.kicker', titleKey: 'screen.containers.title', template: '/assets/screens/containers.html', path: '/containers' },
+  files: { kickerKey: 'screen.files.kicker', titleKey: 'screen.files.title', template: '/assets/screens/files.html', path: '/files' },
+  chat: { kickerKey: 'screen.chat.kicker', titleKey: 'screen.chat.title', template: '/assets/screens/chat.html', path: '/chat' },
+  members: { kickerKey: 'screen.members.kicker', titleKey: 'screen.members.title', template: '/assets/screens/members.html', path: '/members' },
+  users: { kickerKey: 'screen.users.kicker', titleKey: 'screen.users.title', template: '/assets/screens/users.html', path: '/users' },
+  activity: { kickerKey: 'screen.activity.kicker', titleKey: 'screen.activity.title', template: '/assets/screens/activity.html', path: '/activity' },
+  profile: { kickerKey: 'screen.profile.kicker', titleKey: 'screen.profile.title', template: '/assets/screens/profile.html', path: '/profile' },
+  settings: { kickerKey: 'screen.settings.kicker', titleKey: 'screen.settings.title', template: '/assets/screens/settings.html', path: '/settings' },
+  security: { kickerKey: 'screen.security.kicker', titleKey: 'screen.security.title', template: '/assets/screens/security.html', path: '/security' }
 };
 const screenTemplates = new Map();
 const themeStorageKey = 'remotee-theme';
@@ -159,12 +164,12 @@ function userPreferencesPayload(value = uiSettings) {
   return { version: 1, ...normalized };
 }
 
-async function persistUserPreferencesNow(message = 'Đã lưu cài đặt cá nhân vào database', value = uiSettings) {
+async function persistUserPreferencesNow(messageKey = 'settings.saved', value = uiSettings) {
   if (!state.user) return null;
   const generation = ++userSettingsSaveGeneration;
   if (userSettingsSaveTimer) window.clearTimeout(userSettingsSaveTimer);
   userSettingsSaveTimer = null;
-  settingsSaveState('Đang lưu cài đặt vào database…');
+  settingsSaveState('settings.saving');
   try {
     const data = await api('/api/settings/preferences', {
       method: 'PUT',
@@ -175,22 +180,22 @@ async function persistUserPreferencesNow(message = 'Đã lưu cài đặt cá nh
     persistUiSettings();
     applyUiSettings();
     syncSettingsControls();
-    settingsSaveState(message);
+    settingsSaveState(messageKey);
     return data;
   } catch (error) {
     if (generation === userSettingsSaveGeneration) {
-      settingsSaveState('Không thể lưu cài đặt vào database');
+      settingsSaveState('settings.saveFailed');
       toast(error.message);
     }
     throw error;
   }
 }
 
-function scheduleUserPreferencesSave(message = 'Đã lưu cài đặt cá nhân vào database') {
+function scheduleUserPreferencesSave(messageKey = 'settings.saved') {
   if (!state.user) return;
   const generation = ++userSettingsSaveGeneration;
   if (userSettingsSaveTimer) window.clearTimeout(userSettingsSaveTimer);
-  settingsSaveState('Đang lưu cài đặt vào database…');
+  settingsSaveState('settings.saving');
   userSettingsSaveTimer = window.setTimeout(async () => {
     userSettingsSaveTimer = null;
     try {
@@ -203,10 +208,10 @@ function scheduleUserPreferencesSave(message = 'Đã lưu cài đặt cá nhân 
       persistUiSettings();
       applyUiSettings();
       syncSettingsControls();
-      settingsSaveState(message);
+      settingsSaveState(messageKey);
     } catch (error) {
       if (generation !== userSettingsSaveGeneration) return;
-      settingsSaveState('Không thể lưu cài đặt vào database');
+      settingsSaveState('settings.saveFailed');
       toast(error.message);
     }
   }, 350);
@@ -248,15 +253,15 @@ function applyTheme(theme, persist = true) {
   applyAccentPalette(isDark ? 'dark' : 'light');
   $('#theme-color').content = isDark ? '#101827' : '#f4f7fb';
   $('#theme-toggle').setAttribute('aria-pressed', String(isDark));
-  $('#theme-toggle').setAttribute('aria-label', isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối');
+  $('#theme-toggle').setAttribute('aria-label', tr(isDark ? 'shell.switchLight' : 'shell.switchDark'));
   $('#theme-toggle-icon').textContent = isDark ? '☀' : '◐';
-  $('#theme-toggle-label').textContent = isDark ? 'Giao diện sáng' : 'Giao diện tối';
+  $('#theme-toggle-label').textContent = tr(isDark ? 'shell.lightMode' : 'shell.darkMode');
   if (!persist) return;
   uiSettings.themeMode = isDark ? 'dark' : 'light';
   persistUiSettings();
   try { window.localStorage.setItem(themeStorageKey, isDark ? 'dark' : 'light'); } catch (_) { /* Theme cache is optional. */ }
   writeCookie(themeStorageKey, isDark ? 'dark' : 'light');
-  scheduleUserPreferencesSave('Đã lưu chế độ hiển thị vào database');
+  scheduleUserPreferencesSave('settings.themeSaved');
 }
 
 function applyUiSettings(restartPolling = false) {
@@ -266,7 +271,7 @@ function applyUiSettings(restartPolling = false) {
   document.documentElement.dataset.reduceMotion = String(uiSettings.reduceMotion);
   document.documentElement.dataset.contacts = uiSettings.showContacts ? 'shown' : 'hidden';
   applyTheme(preferredTheme(), false);
-  window.RemoteeI18n?.setLanguage(uiSettings.language, { dispatch: false });
+  window.RemoteeI18n?.setLanguage(uiSettings.language);
   if (!uiSettings.showContacts) closeFriendsSidebar();
   if (restartPolling && state.user) {
     startHealthNotificationPolling();
@@ -274,12 +279,12 @@ function applyUiSettings(restartPolling = false) {
   }
 }
 
-function updateUiSetting(name, value, restartPolling = false, savedMessage = 'Đã lưu cài đặt cá nhân vào database') {
+function updateUiSetting(name, value, restartPolling = false, savedMessageKey = 'settings.saved') {
   uiSettings = normalizeUiSettings({ ...uiSettings, [name]: value });
   persistUiSettings();
   applyUiSettings(restartPolling);
   if (isMounted('settings')) syncSettingsControls();
-  scheduleUserPreferencesSave(savedMessage);
+  scheduleUserPreferencesSave(savedMessageKey);
 }
 
 function restoreLoginPreference() {
@@ -1280,8 +1285,8 @@ async function navigate(screen, options = {}) {
   state.profile = null;
   state.mountedScreen = null;
   const version = ++state.screenVersion;
-  $('#page-kicker').textContent = screenDefinitions[screen].kicker;
-  $('#page-title').textContent = screenDefinitions[screen].title;
+  $('#page-kicker').textContent = tr(screenDefinitions[screen].kickerKey);
+  $('#page-title').textContent = tr(screenDefinitions[screen].titleKey);
   $$('.nav-item[data-screen]').forEach((item) => {
     const isActive = item.dataset.screen === screen;
     item.classList.toggle('active', isActive);
@@ -1289,7 +1294,7 @@ async function navigate(screen, options = {}) {
     else item.removeAttribute('aria-current');
   });
   $('#screen-root').setAttribute('aria-busy', 'true');
-  $('#screen-root').innerHTML = '<div class="screen-loading">Đang tải màn hình…</div>';
+  $('#screen-root').innerHTML = `<div class="screen-loading">${escapeHtml(tr('screen.loading'))}</div>`;
   try {
     const template = await getScreenTemplate(screen);
     if (version !== state.screenVersion || state.screen !== screen) return;
@@ -1360,9 +1365,11 @@ async function writeClipboardText(text) {
   if (!copied) throw new Error('Trình duyệt không cho phép sao chép vào clipboard.');
 }
 
-function settingsSaveState(message = 'Cài đặt cá nhân được đồng bộ với database') {
+function settingsSaveState(messageKey = 'settings.synced', params = {}) {
+  settingsStatusMessage = { key: messageKey, params: { ...params } };
   const element = $('#settings-save-state span');
-  if (element) element.textContent = message;
+  if (!element) return;
+  element.textContent = window.RemoteeI18n?.has(messageKey) ? tr(messageKey, params) : localizeText(messageKey);
 }
 
 function syncSettingsControls() {
@@ -1469,7 +1476,7 @@ function initSettingsSectionNavigation() {
 
 async function loadSettingsWorkspace() {
   syncSettingsControls();
-  settingsSaveState('Đang đồng bộ cài đặt từ database…');
+  settingsSaveState('settings.loading');
   const data = await api('/api/settings');
   if (!isMounted('settings')) return;
 
@@ -1477,23 +1484,23 @@ async function loadSettingsWorkspace() {
   persistUiSettings();
   applyUiSettings(true);
   syncSettingsControls();
-  settingsSaveState('Cài đặt cá nhân đã đồng bộ với database');
+  settingsSaveState('settings.loaded');
 
   scheduleSettingsSectionSync();
 }
 
 async function resetLocalSettings() {
-  if (!await confirmAction({ title: 'Khôi phục cài đặt mặc định', message: 'Toàn bộ tuỳ chọn giao diện và giám sát sẽ được đặt lại trên mọi thiết bị.', detail: 'Cài đặt đã tuỳ chỉnh hiện tại sẽ bị thay thế.', confirmText: 'Khôi phục mặc định', tone: 'warning' })) return;
+  if (!await confirmAction({ title: tr('settings.resetTitle'), message: tr('settings.resetMessage'), detail: tr('settings.resetDetail'), confirmText: tr('settings.restoreDefaults'), tone: 'warning' })) return;
   const defaults = normalizeUiSettings();
   try {
-    await persistUserPreferencesNow('Đã lưu cài đặt mặc định vào database', defaults);
+    await persistUserPreferencesNow('settings.defaultsSaved', defaults);
     uiSettings = defaults;
     try { window.localStorage.removeItem(themeStorageKey); } catch (_) { /* Legacy cache is optional. */ }
     deleteCookie(themeStorageKey);
     persistUiSettings();
     applyUiSettings(true);
     syncSettingsControls();
-    toast('Đã khôi phục cài đặt cá nhân trên database.', 'success');
+    toast(tr('settings.defaultsRestored'), 'success');
   } catch (_) { /* Error is already shown by persistUserPreferencesNow. */ }
 }
 
@@ -1502,7 +1509,7 @@ function syncWorkspaceContext() {
   const local = ['localhost', '127.0.0.1', '::1'].includes(hostname) || hostname.endsWith('.local');
   const environment = $('#workspace-environment');
   const server = $('#workspace-server');
-  if (environment) environment.textContent = local ? 'Local environment' : 'Production environment';
+  if (environment) environment.textContent = tr(local ? 'shell.localEnvironment' : 'shell.productionEnvironment');
   if (server) {
     server.textContent = hostname;
     server.title = hostname;
@@ -1514,9 +1521,10 @@ function markWorkspaceUpdated(value = new Date()) {
   const target = $('#workspace-updated-at');
   if (!target) return;
   const date = value instanceof Date ? value : new Date(value);
+  workspaceUpdatedAt = Number.isNaN(date.getTime()) ? null : date;
   target.textContent = Number.isNaN(date.getTime())
-    ? 'Thời điểm không xác định'
-    : `Cập nhật ${new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(date)}`;
+    ? tr('shell.unknownTime')
+    : tr('time.updatedAt', { time: window.RemoteeI18n?.formatDate(date, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) || date.toLocaleTimeString(currentLocale()) });
 }
 
 function setDockerStatus(online, message = '') {
@@ -6476,7 +6484,7 @@ document.addEventListener('change', async (event) => {
   if (event.target.matches('#file-video-speed')) { $('#file-video-player').playbackRate = Number(event.target.value) || 1; return; }
   if (event.target.matches('#file-video-resolution')) { applyVideoDisplayHeight(event.target.value); return; }
   if (event.target.matches('[data-language-select]')) {
-    updateUiSetting('language', event.target.value, false, 'Đã lưu ngôn ngữ giao diện vào database');
+    updateUiSetting('language', event.target.value, false, 'settings.languageSaved');
     return;
   }
   if (event.target.matches('[data-setting-theme]')) {
@@ -6484,29 +6492,28 @@ document.addEventListener('change', async (event) => {
     persistUiSettings();
     applyUiSettings();
     syncSettingsControls();
-    const label = event.target.value === 'system' ? 'hệ thống' : event.target.value === 'dark' ? 'tối' : 'sáng';
-    scheduleUserPreferencesSave(`Đã lưu chế độ ${label} vào database`);
+    scheduleUserPreferencesSave('settings.themeChoiceSaved');
     return;
   }
-  if (event.target.matches('#settings-density')) { updateUiSetting('density', event.target.value, false, 'Đã lưu mật độ giao diện vào database'); return; }
-  if (event.target.matches('#settings-font-size')) { updateUiSetting('fontSize', event.target.value, false, 'Đã lưu cỡ chữ hiển thị vào database'); return; }
-  if (event.target.matches('#settings-reduce-motion')) { updateUiSetting('reduceMotion', event.target.checked, false, 'Đã lưu tùy chọn chuyển động vào database'); return; }
-  if (event.target.matches('#settings-show-contacts')) { updateUiSetting('showContacts', event.target.checked, false, 'Đã lưu tùy chọn liên hệ vào database'); return; }
-  if (event.target.matches('#settings-dashboard-refresh')) { updateUiSetting('dashboardRefreshSeconds', Number(event.target.value), true, 'Đã lưu nhịp Dashboard vào database'); return; }
-  if (event.target.matches('#settings-health-refresh')) { updateUiSetting('healthRefreshSeconds', Number(event.target.value), true, 'Đã lưu nhịp kiểm tra sức khỏe vào database'); return; }
+  if (event.target.matches('#settings-density')) { updateUiSetting('density', event.target.value, false, 'settings.densitySaved'); return; }
+  if (event.target.matches('#settings-font-size')) { updateUiSetting('fontSize', event.target.value, false, 'settings.fontSizeSaved'); return; }
+  if (event.target.matches('#settings-reduce-motion')) { updateUiSetting('reduceMotion', event.target.checked, false, 'settings.motionSaved'); return; }
+  if (event.target.matches('#settings-show-contacts')) { updateUiSetting('showContacts', event.target.checked, false, 'settings.contactsSaved'); return; }
+  if (event.target.matches('#settings-dashboard-refresh')) { updateUiSetting('dashboardRefreshSeconds', Number(event.target.value), true, 'settings.dashboardRefreshSaved'); return; }
+  if (event.target.matches('#settings-health-refresh')) { updateUiSetting('healthRefreshSeconds', Number(event.target.value), true, 'settings.healthRefreshSaved'); return; }
   if (event.target.matches('#settings-warning-threshold')) {
     const warning = Number(event.target.value);
     const critical = Math.max(uiSettings.criticalThreshold, warning + 1);
     uiSettings = normalizeUiSettings({ ...uiSettings, warningThreshold: warning, criticalThreshold: critical });
     persistUiSettings(); applyUiSettings(); syncSettingsControls();
-    scheduleUserPreferencesSave('Đã lưu ngưỡng cảnh báo vào database'); return;
+    scheduleUserPreferencesSave('settings.warningSaved'); return;
   }
   if (event.target.matches('#settings-critical-threshold')) {
     const critical = Number(event.target.value);
     const warning = Math.min(uiSettings.warningThreshold, critical - 1);
     uiSettings = normalizeUiSettings({ ...uiSettings, warningThreshold: warning, criticalThreshold: critical });
     persistUiSettings(); applyUiSettings(); syncSettingsControls();
-    scheduleUserPreferencesSave('Đã lưu ngưỡng nguy cấp vào database'); return;
+    scheduleUserPreferencesSave('settings.criticalSaved'); return;
   }
   if (event.target.matches('#activity-visibility-toggle')) {
     await updateActivityVisibility(event.target.checked);
@@ -6775,6 +6782,21 @@ document.addEventListener('visibilitychange', () => {
 });
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
   if (uiSettings.themeMode === 'system') applyTheme(preferredTheme(), false);
+});
+
+document.addEventListener('remotee-language-change', () => {
+  const definition = screenDefinitions[state.screen];
+  if (definition) {
+    $('#page-kicker').textContent = tr(definition.kickerKey);
+    $('#page-title').textContent = tr(definition.titleKey);
+  }
+  applyTheme(preferredTheme(), false);
+  if (state.user) syncWorkspaceContext();
+  if (workspaceUpdatedAt) markWorkspaceUpdated(workspaceUpdatedAt);
+  if (isMounted('settings')) {
+    syncSettingsControls();
+    settingsSaveState(settingsStatusMessage.key, settingsStatusMessage.params);
+  }
 });
 window.RemoteeCommandBridge = {
   api,

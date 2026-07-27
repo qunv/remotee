@@ -186,9 +186,14 @@
     if (!(element instanceof Element) || element.closest('[data-i18n-ignore]')) return;
     const params = elementParams(element);
     const key = element.getAttribute('data-i18n');
-    if (key) element.textContent = t(key, params);
+    if (key) {
+      const translated = t(key, params);
+      if (element.textContent !== translated) element.textContent = translated;
+    }
     for (const [attribute, attributeKey] of parseAttributeBindings(element)) {
-      if (attribute && attributeKey) element.setAttribute(attribute, t(attributeKey, params));
+      if (!attribute || !attributeKey) continue;
+      const translated = t(attributeKey, params);
+      if (element.getAttribute(attribute) !== translated) element.setAttribute(attribute, translated);
     }
   }
 
