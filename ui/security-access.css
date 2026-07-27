@@ -1,0 +1,70 @@
+/* Security Center and Access Control */
+.security-workspace,.access-workspace { display:grid; gap:16px; }
+.security-posture-banner { display:grid; min-height:112px; padding:20px 22px; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:20px; border-left:4px solid var(--success); }
+.security-posture-banner.is-warning { border-left-color:var(--warning); }
+.security-posture-banner.is-critical { border-left-color:var(--danger); }
+.security-posture-main { display:flex; min-width:0; align-items:flex-start; gap:14px; }
+.security-posture-icon { display:grid; width:44px; height:44px; flex:0 0 auto; border-radius:11px; color:var(--success); background:var(--success-soft); font-size:19px; font-weight:850; place-items:center; }
+.is-warning .security-posture-icon { color:var(--warning); background:var(--warning-soft); }
+.is-critical .security-posture-icon { color:var(--danger); background:var(--danger-soft); }
+.security-posture-main h2 { margin:1px 0 5px; color:var(--ink); font-size:21px; letter-spacing:-.03em; }
+.security-posture-main p:last-child { margin:0; color:var(--muted); font-size:11px; }
+.security-posture-metrics { display:flex; align-items:center; justify-content:flex-end; gap:18px; }
+.security-posture-metrics > div { display:grid; gap:2px; text-align:right; }
+.security-posture-metrics strong { color:var(--ink); font-size:17px; }
+.security-posture-metrics small { color:var(--muted); font-size:8px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; }
+.security-overview-operations { grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; }
+.security-overview-operations article { min-height:76px; padding:14px 16px; border-radius:var(--radius-lg); background:var(--surface); }
+.security-overview-operations article > span { width:35px; height:35px; border-radius:9px; font-size:15px; }
+.security-main-grid { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:16px; }
+.security-section,.security-checklist-panel,.security-alerts-panel { min-width:0; overflow:hidden; }
+.security-panel-heading { display:flex; min-height:72px; padding:15px 17px; align-items:flex-start; justify-content:space-between; gap:14px; border-bottom:1px solid var(--line); }
+.security-panel-heading h3 { margin:0; color:var(--ink); font-size:15px; }
+.security-panel-heading p:last-child { margin:4px 0 0; color:var(--muted); font-size:9px; line-height:1.5; }
+.security-posture-checks { display:grid; }
+.security-posture-check { display:grid; min-height:62px; padding:11px 15px; grid-template-columns:30px minmax(0,1fr) auto; align-items:center; gap:10px; border-bottom:1px solid var(--line); }
+.security-posture-check:last-child { border-bottom:0; }
+.security-posture-check-icon { display:grid; width:28px; height:28px; border-radius:8px; color:var(--success); background:var(--success-soft); font-weight:850; place-items:center; }
+.security-posture-check.is-warning .security-posture-check-icon { color:var(--warning); background:var(--warning-soft); }
+.security-posture-check.is-critical .security-posture-check-icon { color:var(--danger); background:var(--danger-soft); }
+.security-posture-check-copy { min-width:0; }
+.security-posture-check-copy strong,.security-posture-check-copy small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.security-posture-check-copy strong { color:var(--ink-soft); font-size:10px; }
+.security-posture-check-copy small { margin-top:3px; color:var(--muted); font-size:8px; }
+.security-posture-check-state { color:var(--muted); font-size:8px; font-weight:800; text-transform:uppercase; }
+.security-list-table .security-list-item { min-height:68px; padding:12px 15px; background:var(--surface); }
+.security-list-item { border-bottom:1px solid var(--line); }
+.security-list-item:last-child { border-bottom:0; }
+.security-list-item.is-current { box-shadow:inset 3px 0 var(--primary); background:var(--primary-soft); }
+.security-list-item.is-unread { box-shadow:inset 3px 0 var(--warning); }
+.security-admin-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.security-current-ip { margin:12px 15px 0; padding:8px 10px; border-radius:7px; background:var(--surface-subtle); font:9px ui-monospace,SFMono-Regular,Menlo,monospace; }
+.security-integrity-card { margin:15px; }
+
+.access-header { display:flex; min-height:72px; align-items:flex-start; justify-content:space-between; gap:18px; }
+.access-header h3 { margin:0; color:var(--ink); font-size:22px; letter-spacing:-.03em; }
+.access-header p { max-width:720px; margin:5px 0 0; color:var(--muted); font-size:11px; }
+.access-overview.operations-access-overview { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:0; background:transparent; }
+.operations-access-overview article { min-height:76px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--surface); }
+.operations-access-overview .access-principle { grid-column:1/-1; min-height:auto; padding:12px 15px; border:1px solid var(--line); border-radius:var(--radius-lg); color:var(--muted); background:var(--surface-subtle); font-size:10px; }
+.access-section { overflow:hidden; }
+.access-section-heading { display:flex; min-height:68px; padding:14px 16px; align-items:flex-start; justify-content:space-between; gap:14px; border-bottom:1px solid var(--line); }
+.access-section-heading h3 { margin:0; color:var(--ink); font-size:15px; }
+.access-section-heading p { margin:4px 0 0; color:var(--muted); font-size:9px; }
+.permission-matrix-wrap { overflow-x:auto; }
+.permission-matrix { width:100%; border-collapse:collapse; }
+.permission-matrix th,.permission-matrix td { padding:10px 13px; border-bottom:1px solid var(--line); font-size:9px; text-align:center; }
+.permission-matrix th:first-child,.permission-matrix td:first-child { text-align:left; }
+.permission-matrix th { color:var(--muted); background:var(--surface-subtle); font-size:8px; text-transform:uppercase; letter-spacing:.05em; }
+.permission-matrix td:first-child { color:var(--ink-soft); font-weight:700; }
+.permission-yes { color:var(--success); font-weight:850; }
+.permission-no { color:var(--muted-light); }
+.users-table-panel { border:0; border-radius:0; box-shadow:none; }
+.users-table-panel table th { position:sticky; top:0; background:var(--surface-subtle); font-size:8px; letter-spacing:.04em; text-transform:uppercase; }
+.site-directory.access-sites { margin:0; padding:0; border:0; background:transparent; }
+.access-sites .site-directory-heading { padding:14px 16px; border-bottom:1px solid var(--line); }
+.access-sites #sites-list { padding:14px; }
+
+@media(max-width:1000px){.security-main-grid,.security-admin-grid{grid-template-columns:1fr}.security-overview-operations{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.security-posture-banner{grid-template-columns:1fr}.security-posture-metrics{justify-content:flex-start}.security-posture-metrics>div{text-align:left}.access-header{flex-direction:column}.access-header .button{width:100%}.access-overview.operations-access-overview{grid-template-columns:1fr}.operations-access-overview .access-principle{grid-column:auto}}
+@media(max-width:520px){.security-overview-operations{grid-template-columns:1fr}.security-panel-heading{flex-direction:column}.security-panel-heading .button{width:100%}.security-posture-metrics{flex-wrap:wrap}.security-posture-metrics .button{width:100%}.security-posture-check{grid-template-columns:28px minmax(0,1fr)}.security-posture-check-state{grid-column:2}}

@@ -18,7 +18,7 @@ func Register(mux *http.ServeMux, root string) error {
 		return err
 	}
 	notFound, _ := os.ReadFile(filepath.Join(root, "404.html"))
-	pages := []string{"/", "/login", "/dashboard", "/containers", "/files", "/chat", "/members", "/users", "/activity", "/profile", "/settings"}
+	pages := []string{"/", "/login", "/dashboard", "/containers", "/files", "/chat", "/members", "/users", "/activity", "/profile", "/settings", "/security"}
 	for _, p := range pages {
 		page := p
 		mux.HandleFunc("GET "+page, func(w http.ResponseWriter, r *http.Request) {
@@ -27,12 +27,12 @@ func Register(mux *http.ServeMux, root string) error {
 			_, _ = w.Write(index)
 		})
 	}
-	assets := map[string]string{"/assets/favicon.svg": "symbol/favicon.svg", "/assets/styles.css": "styles.css", "/assets/tokens.css": "tokens.css", "/assets/shell.css": "shell.css", "/assets/dashboard.css": "dashboard.css", "/assets/docker-operations.css": "docker-operations.css", "/assets/motion.css": "motion.css", "/assets/private-drive.css": "private-drive.css", "/assets/i18n.js": "i18n.js", "/assets/ui-feedback.js": "ui-feedback.js", "/assets/app.js": "app.js", "/assets/private-drive.js": "private-drive.js", "/assets/chat.js": "chat.js", "/assets/command-palette.js": "command-palette.js"}
+	assets := map[string]string{"/assets/favicon.svg": "symbol/favicon.svg", "/assets/styles.css": "styles.css", "/assets/tokens.css": "tokens.css", "/assets/shell.css": "shell.css", "/assets/dashboard.css": "dashboard.css", "/assets/docker-operations.css": "docker-operations.css", "/assets/security-access.css": "security-access.css", "/assets/motion.css": "motion.css", "/assets/private-drive.css": "private-drive.css", "/assets/i18n.js": "i18n.js", "/assets/ui-feedback.js": "ui-feedback.js", "/assets/app.js": "app.js", "/assets/private-drive.js": "private-drive.js", "/assets/chat.js": "chat.js", "/assets/command-palette.js": "command-palette.js"}
 	for route, name := range assets {
 		file := filepath.Join(root, name)
 		mux.HandleFunc("GET "+route, func(w http.ResponseWriter, r *http.Request) { serve(w, r, file) })
 	}
-	screens := []string{"dashboard", "containers", "users", "activity", "profile", "files", "chat", "members", "settings"}
+	screens := []string{"dashboard", "containers", "users", "activity", "profile", "files", "chat", "members", "settings", "security"}
 	for _, name := range screens {
 		file := filepath.Join(root, "screens", name+".html")
 		route := "/assets/screens/" + name + ".html"

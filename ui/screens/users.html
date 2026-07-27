@@ -1,9 +1,24 @@
-<div class="section-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h3>Người dùng</h3><p class="muted">Tạo tài khoản, phân vai và cấp quyền vào từng site.</p></div><button id="add-user-button" class="button button-primary">+ Thêm người dùng</button></div>
-<section class="access-overview" aria-label="Tổng quan phân quyền">
-  <article><span class="access-icon icon-blue">♙</span><div><strong id="user-total">–</strong><small>Tổng tài khoản</small></div></article>
-  <article><span class="access-icon icon-violet">★</span><div><strong id="user-admin-count">–</strong><small>Quản trị viên</small></div></article>
-  <article><span class="access-icon icon-green">✓</span><div><strong id="user-active-count">–</strong><small>Đang hoạt động</small></div></article>
-  <p><strong>Nguyên tắc quyền</strong> Admin quản lý access và có quyền mọi site; operator vận hành Docker, viewer chỉ có thể quan sát.</p>
+<section class="access-workspace">
+  <header class="access-header"><div><p class="eyebrow">ACCESS CONTROL</p><h3>Users, roles and sites</h3><p>Tạo danh tính, gán vai trò và xác định phạm vi truy cập. Quyền vận hành hiệu lực luôn là kết hợp giữa role, site access và read-only policy.</p></div><button id="add-user-button" class="button button-primary">+ Thêm người dùng</button></header>
+
+  <section class="access-overview operations-access-overview" aria-label="Tổng quan phân quyền">
+    <article><span class="access-icon icon-blue">♙</span><div><strong id="user-total">–</strong><small>Tổng tài khoản</small></div></article>
+    <article><span class="access-icon icon-violet">★</span><div><strong id="user-admin-count">–</strong><small>Administrators</small></div></article>
+    <article><span class="access-icon icon-green">✓</span><div><strong id="user-active-count">–</strong><small>Đang hoạt động</small></div></article>
+    <p class="access-principle"><strong>Least privilege:</strong> Admin quản lý access và security; Operator vận hành Docker; Viewer chỉ quan sát. Site access giới hạn phạm vi tài nguyên được cấp.</p>
+  </section>
+
+  <section class="panel access-section">
+    <header class="access-section-heading"><div><p class="eyebrow">ROLE CAPABILITIES</p><h3>Permission matrix</h3><p>Hiển thị quyền mặc định của từng role trước khi áp dụng site scope.</p></div></header>
+    <div class="permission-matrix-wrap"><table class="permission-matrix"><thead><tr><th>Capability</th><th>Admin</th><th>Operator</th><th>Viewer</th></tr></thead><tbody><tr><td>Xem infrastructure và metrics</td><td class="permission-yes">✓</td><td class="permission-yes">✓</td><td class="permission-yes">✓</td></tr><tr><td>Start, restart và deploy workloads</td><td class="permission-yes">✓</td><td class="permission-yes">✓</td><td class="permission-no">—</td></tr><tr><td>Quản lý users và sites</td><td class="permission-yes">✓</td><td class="permission-no">—</td><td class="permission-no">—</td></tr><tr><td>Network policy, vault và audit</td><td class="permission-yes">✓</td><td class="permission-no">—</td><td class="permission-no">—</td></tr></tbody></table></div>
+  </section>
+
+  <section class="panel access-section">
+    <header class="access-section-heading"><div><p class="eyebrow">IDENTITIES</p><h3>Người dùng</h3><p>Role, site access, trạng thái tài khoản và thời điểm khởi tạo.</p></div></header>
+    <div class="table-panel users-table-panel"><div class="table-wrap"><table><thead><tr><th>Người dùng</th><th>Vai trò</th><th>Site được cấp</th><th>Trạng thái</th><th>Khởi tạo</th><th class="actions-column">Actions</th></tr></thead><tbody id="users-table"><tr><td colspan="6" class="empty-state">Đang tải người dùng…</td></tr></tbody></table></div></div>
+  </section>
+
+  <section class="panel access-section site-directory access-sites" aria-labelledby="sites-heading">
+    <div class="site-directory-heading access-section-heading"><div><p class="eyebrow">RESOURCE SCOPES</p><h3 id="sites-heading">Sites được quản lý</h3><p>Khai báo scope một lần rồi cấp trực tiếp trong hồ sơ người dùng.</p></div><button id="add-site-button" class="button button-secondary">+ Thêm site</button></div><div id="sites-list" class="site-list"><p class="empty-state">Đang tải site…</p></div>
+  </section>
 </section>
-<div class="panel table-panel users-table-panel"><div class="table-wrap"><table><thead><tr><th>Người dùng</th><th>Vai trò</th><th>Site được cấp</th><th>Trạng thái</th><th>Khởi tạo</th><th class="actions-column">Thao tác</th></tr></thead><tbody id="users-table"><tr><td colspan="6" class="empty-state">Đang tải người dùng…</td></tr></tbody></table></div></div>
-<section class="site-directory" aria-labelledby="sites-heading"><div class="site-directory-heading"><div><p class="eyebrow">SITE DIRECTORY</p><h3 id="sites-heading">Site được quản lý</h3><p class="muted">Khai báo site một lần, rồi cấp quyền trực tiếp trong hồ sơ người dùng.</p></div><button id="add-site-button" class="button button-secondary">+ Thêm site</button></div><div id="sites-list" class="site-list"><p class="empty-state">Đang tải site…</p></div></section>

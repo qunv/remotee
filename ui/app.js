@@ -21,6 +21,7 @@ let securityTokens = [];
 let securityNotifications = [];
 let securityAllowlist = [];
 let securityVault = [];
+let securityAuditIntegrity = null;
 let fileInfoRequestVersion = 0;
 let fileDirectoryRequestVersion = 0;
 let fileVolumePollingTimer = null;
@@ -63,7 +64,8 @@ const screenDefinitions = {
   users: { kicker: 'ACCESS CONTROL', title: 'Người dùng', template: '/assets/screens/users.html', path: '/users' },
   activity: { kicker: 'AUDIT TRAIL', title: 'Nhật ký hoạt động', template: '/assets/screens/activity.html', path: '/activity' },
   profile: { kicker: 'ACCOUNT', title: 'Hồ sơ của tôi', template: '/assets/screens/profile.html', path: '/profile' },
-  settings: { kicker: 'PREFERENCES', title: 'Cài đặt', template: '/assets/screens/settings.html', path: '/settings' }
+  settings: { kicker: 'PREFERENCES', title: 'Cài đặt', template: '/assets/screens/settings.html', path: '/settings' },
+  security: { kicker: 'SECURITY POSTURE', title: 'Security Center', template: '/assets/screens/security.html', path: '/security' }
 };
 const screenTemplates = new Map();
 const themeStorageKey = 'remotee-theme';
@@ -1101,7 +1103,7 @@ function showLogin() {
   $('#screen-root').replaceChildren();
   const currentPath = `${window.location.pathname}${window.location.search}`;
   if (window.location.pathname !== '/login') {
-    const next = /^\/(?:dashboard|containers|files|chat|members|users|activity|profile|settings)(?:\?|$)/.test(currentPath)
+    const next = /^\/(?:dashboard|containers|files|chat|members|users|activity|profile|settings|security)(?:\?|$)/.test(currentPath)
       ? `?next=${encodeURIComponent(currentPath)}`
       : '';
     window.history.replaceState({}, '', `/login${next}`);
@@ -1323,6 +1325,7 @@ async function refreshScreen() {
     if (screen === 'profile') await loadProfile();
     if (screen === 'activity') await loadAudit();
     if (screen === 'settings') await loadSettingsWorkspace();
+    if (screen === 'security') await loadSecurityCenter();
   } catch (error) { toast(error.message); }
 }
 
@@ -1452,6 +1455,7 @@ function renderSecurityTokens() {
 function renderSecurityAllowlist(currentIp='') {
   const list=$('#security-allowlist-list'); if(!list) return;
   $('#security-current-ip').textContent=`IP hiện tại: ${currentIp || 'không xác định'}`;
+  if ($('#security-allowlist-count')) $('#security-allowlist-count').textContent=String(securityAllowlist.filter(item=>item.enabled).length);
   list.innerHTML=securityAllowlist.length ? securityAllowlist.map(item=>`<article class="security-list-item"><span class="security-list-icon">⌾</span><div class="security-list-copy"><div><strong>${escapeHtml(item.cidr)}</strong><span class="state-pill ${item.enabled?'active-pill':'inactive-pill'}">${item.enabled?'Đang áp dụng':'Tắt'}</span></div><small>${escapeHtml(item.label||'Không có nhãn')} · Tạo ${escapeHtml(dateTime(item.createdAt))}</small></div><button class="button button-danger button-small" type="button" data-security-delete-allowlist="${item.id}">Xoá</button></article>`).join('') : '<div class="security-empty">Allowlist đang trống. Admin được phép truy cập từ mọi IP.</div>';
 }
 
@@ -1461,15 +1465,83 @@ function renderSecurityVault() {
 }
 
 function renderSecurityAudit(data) {
-  const card=$('#security-audit-integrity'); if(!card) return;
+  securityAuditIntegrity = data || null;
+  const card=$('#security-audit-integrity');
+  if(!card) return;
   const valid=Boolean(data.valid); $('#security-audit-state').textContent=valid?'Toàn vẹn':'Có dấu hiệu can thiệp';
   card.className=`security-integrity-card ${valid?'is-valid':'is-invalid'}`;
   card.innerHTML=`<span>${valid?'✓':'!'}</span><div><strong>${valid?'Chuỗi audit hợp lệ':'Phát hiện chuỗi audit không hợp lệ'}</strong><small>${Number(data.entryCount)||0} bản ghi · Head hash ${escapeHtml(String(data.headHash||'').slice(0,16))}…</small></div>`;
 }
 
+function securityPostureCheck(level, title, detail) {
+  const icon = level === 'critical' ? '!' : level === 'warning' ? '!' : '✓';
+  const stateLabel = level === 'critical' ? 'Critical' : level === 'warning' ? 'Review' : 'Healthy';
+  return { level, title, detail, icon, stateLabel };
+}
+
+function securityPostureChecks() {
+  const checks = [];
+  const activeSessions = securitySessions.filter((item) => item.active);
+  const staleCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const staleSessions = activeSessions.filter((item) => !item.current && new Date(item.lastSeenAt || 0).getTime() < staleCutoff);
+  checks.push(staleSessions.length
+    ? securityPostureCheck('warning', `${staleSessions.length} phiên lâu không hoạt động`, 'Review và thu hồi các thiết bị không còn được sử dụng.')
+    : securityPostureCheck('healthy', 'Các phiên đăng nhập đang được kiểm soát', `${activeSessions.length} phiên còn hiệu lực.`));
+
+  const activeTokens = securityTokens.filter((item) => item.active);
+  const broadScopes = new Set(['docker:write', 'files:write', 'users:manage', 'settings:manage', 'security:manage']);
+  const broadTokens = activeTokens.filter((item) => (item.scopes || []).some((scope) => broadScopes.has(scope)));
+  checks.push(broadTokens.length
+    ? securityPostureCheck('warning', `${broadTokens.length} token có write/manage scope`, 'Xác nhận token vẫn cần quyền rộng và thời hạn hiện tại.')
+    : securityPostureCheck('healthy', 'API token tuân theo least privilege', `${activeTokens.length} token còn hiệu lực.`));
+
+  const unreadAlerts = securityNotifications.filter((item) => !item.read);
+  checks.push(unreadAlerts.length
+    ? securityPostureCheck('warning', `${unreadAlerts.length} cảnh báo đăng nhập chưa review`, 'Kiểm tra thiết bị, IP và thời điểm đăng nhập mới.')
+    : securityPostureCheck('healthy', 'Không có login alert chưa xử lý', 'Các cảnh báo đăng nhập đã được review.'));
+
+  if (state.user?.role === 'admin') {
+    const enabledRules = securityAllowlist.filter((item) => item.enabled);
+    checks.push(enabledRules.length
+      ? securityPostureCheck('healthy', 'Admin IP allowlist đang hoạt động', `${enabledRules.length} CIDR rule đang được áp dụng.`)
+      : securityPostureCheck('warning', 'Admin IP allowlist đang trống', 'Admin hiện có thể đăng nhập từ mọi địa chỉ mạng.'));
+    checks.push(securityAuditIntegrity?.valid
+      ? securityPostureCheck('healthy', 'Audit hash chain hợp lệ', `${Number(securityAuditIntegrity.entryCount) || 0} bản ghi đã được xác minh.`)
+      : securityAuditIntegrity
+        ? securityPostureCheck('critical', 'Audit hash chain không hợp lệ', 'Có dấu hiệu bản ghi audit bị thay đổi hoặc mất liên kết.')
+        : securityPostureCheck('warning', 'Chưa xác minh audit hash chain', 'Chạy lại security check để xác nhận tính toàn vẹn.'));
+  }
+  return checks;
+}
+
+function renderSecurityPosture() {
+  if (!isMounted('security')) return;
+  const checks = securityPostureChecks();
+  const critical = checks.filter((item) => item.level === 'critical').length;
+  const warning = checks.filter((item) => item.level === 'warning').length;
+  const banner = $('#security-posture-banner');
+  banner.classList.toggle('is-critical', critical > 0);
+  banner.classList.toggle('is-warning', critical === 0 && warning > 0);
+  $('#security-posture-icon').textContent = critical ? '!' : warning ? '!' : '✓';
+  $('#security-posture-title').textContent = critical ? 'Phát hiện rủi ro nghiêm trọng' : warning ? 'Có mục cần review' : 'Không có phát hiện nghiêm trọng';
+  $('#security-posture-summary').textContent = critical
+    ? 'Một hoặc nhiều kiểm tra bảo mật không đạt và cần được xử lý ngay.'
+    : warning
+      ? 'Hệ thống vẫn hoạt động nhưng có chính sách hoặc access cần được xác nhận.'
+      : 'Phiên đăng nhập, token và các kiểm tra quản trị đang ở trạng thái tốt.';
+  $('#security-posture-critical').textContent = String(critical);
+  $('#security-posture-warning').textContent = String(warning);
+  $('#security-posture-checks').innerHTML = checks.map((item) => `<article class="security-posture-check ${item.level === 'healthy' ? '' : `is-${item.level}`}"><span class="security-posture-check-icon">${item.icon}</span><div class="security-posture-check-copy"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.detail)}</small></div><span class="security-posture-check-state">${item.stateLabel}</span></article>`).join('');
+}
+
 async function loadSecurityCenter() {
-  if (!isMounted('settings')) return;
+  if (!isMounted('security')) return;
   const admin=state.user?.role==='admin';
+  securityAuditIntegrity = null;
+  if (!admin) {
+    securityAllowlist = [];
+    securityVault = [];
+  }
   const jobs=[
     api('/api/security/sessions').then(d=>{securitySessions=d.items||[];renderSecuritySessions();}),
     api('/api/security/notifications').then(d=>{securityNotifications=d.items||[];renderSecurityNotifications();}),
@@ -1481,6 +1553,7 @@ async function loadSecurityCenter() {
     api('/api/security/audit-integrity').then(renderSecurityAudit)
   );
   await Promise.allSettled(jobs);
+  if (isMounted('security')) renderSecurityPosture();
 }
 
 function openSecurityTokenForm() {
@@ -1582,7 +1655,7 @@ async function loadSettingsWorkspace() {
   syncSettingsControls();
   settingsSaveState('Cài đặt cá nhân đã đồng bộ với database');
 
-  void loadSecurityCenter().finally(scheduleSettingsSectionSync);
+  scheduleSettingsSectionSync();
 }
 
 async function resetLocalSettings() {
@@ -6278,12 +6351,13 @@ document.addEventListener('click', async (event) => {
       `Đã lưu màu ${accentButton.getAttribute('aria-label') || ''} vào database`.trim());
   }
   if (event.target.closest('#settings-reset-local')) resetLocalSettings();
+  if (event.target.closest('#security-refresh-center')) loadSecurityCenter().catch(e=>toast(e.message));
   if (event.target.closest('#security-open-token-form')) openSecurityTokenForm();
   if (event.target.closest('#security-open-allowlist-form')) { $('#security-allowlist-form').reset(); $('#security-allowlist-modal').classList.remove('hidden'); $('#security-allowlist-cidr').focus(); }
   if (event.target.closest('#security-open-vault-form')) { $('#security-vault-form').reset(); $('#security-vault-modal').classList.remove('hidden'); $('#security-vault-name').focus(); }
   if (event.target.closest('#security-read-notifications')) { api('/api/security/notifications/read',{method:'POST'}).then(loadSecurityCenter).catch(e=>toast(e.message)); }
   if (event.target.closest('#security-revoke-other-sessions') && await confirmAction({ title: 'Đăng xuất thiết bị khác', message: 'Đăng xuất tất cả phiên đăng nhập trên các thiết bị khác?', confirmText: 'Đăng xuất thiết bị khác', tone: 'warning' })) { api('/api/security/sessions/revoke-others',{method:'POST'}).then(loadSecurityCenter).catch(e=>toast(e.message)); }
-  if (event.target.closest('#security-verify-audit')) api('/api/security/audit-integrity').then(renderSecurityAudit).catch(e=>toast(e.message));
+  if (event.target.closest('#security-verify-audit')) api('/api/security/audit-integrity').then((data)=>{ renderSecurityAudit(data); renderSecurityPosture(); }).catch(e=>toast(e.message));
   const revokeSecuritySession=event.target.closest('[data-security-revoke-session]'); if(revokeSecuritySession&&await confirmAction({ title: 'Thu hồi phiên đăng nhập', message: 'Phiên đăng nhập này sẽ bị vô hiệu hoá ngay lập tức.', confirmText: 'Thu hồi phiên', tone: 'danger' })) api(`/api/security/sessions?sessionId=${encodeURIComponent(revokeSecuritySession.dataset.securityRevokeSession)}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
   const revokeSecurityToken=event.target.closest('[data-security-revoke-token]'); if(revokeSecurityToken&&await confirmAction({ title: 'Thu hồi API token', message: 'Các ứng dụng đang dùng token này sẽ không thể tiếp tục xác thực.', confirmText: 'Thu hồi token', tone: 'danger' })) api(`/api/security/tokens/${revokeSecurityToken.dataset.securityRevokeToken}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
   const deleteAllowlist=event.target.closest('[data-security-delete-allowlist]'); if(deleteAllowlist&&await confirmAction({ title: 'Xoá CIDR khỏi allowlist', message: 'Địa chỉ mạng này sẽ không còn được phép truy cập theo chính sách allowlist.', confirmText: 'Xoá CIDR', tone: 'danger' })) api(`/api/security/allowlist/${deleteAllowlist.dataset.securityDeleteAllowlist}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
