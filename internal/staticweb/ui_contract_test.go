@@ -50,6 +50,28 @@ func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	}
 }
 
+func TestDashboardTelemetryGaugesExposeNumericReadings(t *testing.T) {
+	root := uiRootForTest(t)
+	dashboard := readUIFile(t, filepath.Join(root, "screens"), "dashboard.html")
+	app := readUIFile(t, root, "app.js")
+
+	for _, name := range []string{"cpu", "memory", "disk-load", "disk-use"} {
+		for _, marker := range []string{`id="gauge-` + name + `-arc"`, `id="gauge-` + name + `-value"`} {
+			if !strings.Contains(dashboard, marker) {
+				t.Fatalf("dashboard telemetry gauge %q missing %s", name, marker)
+			}
+		}
+	}
+	for _, id := range []string{"dashboard-memory-value", "dashboard-disk-load-value", "dashboard-disk-use-value"} {
+		if !strings.Contains(dashboard, `id="`+id+`"`) {
+			t.Fatalf("dashboard summary missing %q", id)
+		}
+		if !strings.Contains(app, "$('#"+id+"').textContent") {
+			t.Fatalf("renderSystemMetrics does not update %q", id)
+		}
+	}
+}
+
 func loadI18nMessages(t *testing.T, root string) map[string]map[string]any {
 	t.Helper()
 	catalog := readUIFile(t, root, "i18n-catalog.js")

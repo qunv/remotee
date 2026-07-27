@@ -2087,6 +2087,9 @@ function renderSystemMetrics(data) {
   const diskUseValue = percent(disk.usagePercent);
   $('#dashboard-host-detail').textContent = `CPU ${cpuValue.toFixed(1)}% · RAM ${memoryValue.toFixed(1)}% · I/O ${diskLoadValue.toFixed(1)}%`;
   $('#metric-cpu').textContent = `${cpuValue.toFixed(1)}%`;
+  $('#dashboard-memory-value').textContent = `${memoryValue.toFixed(1)}%`;
+  $('#dashboard-disk-load-value').textContent = `${diskLoadValue.toFixed(1)}%`;
+  $('#dashboard-disk-use-value').textContent = `${diskUseValue.toFixed(1)}%`;
   const hostPeak = Math.max(cpuValue, memoryValue, diskLoadValue);
   $('#dashboard-host-card').classList.toggle('is-critical', hostPeak >= uiSettings.criticalThreshold);
   $('#dashboard-host-card').classList.toggle('is-warning', hostPeak >= uiSettings.warningThreshold && hostPeak < uiSettings.criticalThreshold);
