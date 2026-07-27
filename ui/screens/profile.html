@@ -1,8 +1,8 @@
 <div class="section-heading profile-page-heading">
   <div>
     <p class="eyebrow">ACCOUNT</p>
-    <h3 id="profile-page-title">Hồ sơ thành viên</h3>
-    <p id="profile-page-subtitle" class="muted">Thông tin cá nhân trong đội ngũ.</p>
+    <h3 id="profile-page-title" data-i18n="profile.memberProfile">Hồ sơ thành viên</h3>
+    <p id="profile-page-subtitle" class="muted" data-i18n="profile.teamInfo">Thông tin cá nhân trong đội ngũ.</p>
   </div>
 </div>
 
@@ -14,24 +14,24 @@
     <span class="profile-cover-pattern"></span>
     <span class="profile-cover-label">REMOTEE</span>
     <div id="profile-cover-actions" class="profile-cover-actions hidden">
-      <button class="profile-media-button" type="button" data-profile-media-select="cover" aria-label="Chọn ảnh bìa">▧ <span>Đổi ảnh bìa</span></button>
-      <button id="profile-cover-remove" class="profile-media-button profile-media-remove hidden" type="button" data-profile-media-remove="cover" aria-label="Xóa ảnh bìa">×</button>
+      <button class="profile-media-button" type="button" data-profile-media-select="cover" aria-label="Chọn ảnh bìa" data-i18n-attrs="aria-label:profile.chooseCover">▧ <span data-i18n="profile.changeCover">Đổi ảnh bìa</span></button>
+      <button id="profile-cover-remove" class="profile-media-button profile-media-remove hidden" type="button" data-profile-media-remove="cover" aria-label="Xóa ảnh bìa" data-i18n-attrs="aria-label:profile.removeCover">×</button>
     </div>
   </div>
 
   <div class="profile-card-body">
     <div class="profile-avatar-shell">
       <div id="profile-avatar" class="profile-avatar">?</div>
-      <span class="profile-avatar-status" title="Tài khoản đang hoạt động" aria-label="Tài khoản đang hoạt động"></span>
+      <span class="profile-avatar-status" title="Tài khoản đang hoạt động" aria-label="Tài khoản đang hoạt động" data-i18n-attrs="aria-label:profile.activeAccount"></span>
       <div id="profile-avatar-actions" class="profile-avatar-actions hidden">
-        <button class="profile-avatar-edit" type="button" data-profile-media-select="avatar" aria-label="Đổi ảnh đại diện" title="Đổi ảnh đại diện">⌑</button>
-        <button id="profile-avatar-remove" class="profile-avatar-remove hidden" type="button" data-profile-media-remove="avatar" aria-label="Xóa ảnh đại diện" title="Xóa ảnh đại diện">×</button>
+        <button class="profile-avatar-edit" type="button" data-profile-media-select="avatar" aria-label="Đổi ảnh đại diện" title="Đổi ảnh đại diện" data-i18n-attrs="aria-label:profile.changeAvatar">⌑</button>
+        <button id="profile-avatar-remove" class="profile-avatar-remove hidden" type="button" data-profile-media-remove="avatar" aria-label="Xóa ảnh đại diện" title="Xóa ảnh đại diện" data-i18n-attrs="aria-label:profile.removeAvatar">×</button>
       </div>
     </div>
 
     <div class="profile-identity">
       <div class="profile-identity-heading">
-        <h3 id="profile-name">Đang tải…</h3>
+        <h3 id="profile-name" data-i18n="common.loading">Đang tải…</h3>
         <span id="profile-role" class="role-pill role-viewer">Viewer</span>
       </div>
       <p id="profile-username" class="muted">@...</p>
@@ -41,7 +41,7 @@
       <button id="profile-friend-button" class="button button-secondary profile-action-button hidden" type="button"></button>
       <button id="profile-message-button" class="button button-primary profile-action-button hidden" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message"></use></svg>
-        <span>Nhắn tin</span>
+        <span data-i18n="profile.message">Nhắn tin</span>
       </button>
     </div>
   </div>
@@ -51,8 +51,8 @@
       <svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message-lines"></use></svg>
     </span>
     <div>
-      <span>Giới thiệu</span>
-      <p id="profile-description">Thành viên chưa bổ sung lời giới thiệu.</p>
+      <span data-i18n="profile.about">Giới thiệu</span>
+      <p id="profile-description" data-i18n="profile.noDescription">Thành viên chưa bổ sung lời giới thiệu.</p>
     </div>
   </div>
 </article>
@@ -66,27 +66,27 @@
             <svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-user"></use></svg>
           </span>
           <div>
-            <p class="eyebrow">THÔNG TIN</p>
-            <h3>Chi tiết cá nhân</h3>
+            <p class="eyebrow" data-i18n="profile.information">THÔNG TIN</p>
+            <h3 data-i18n="profile.details">Chi tiết cá nhân</h3>
           </div>
         </div>
       </div>
 
       <dl class="profile-details-list">
         <div class="profile-detail-card detail-birthday">
-          <dt><span class="profile-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-calendar"></use></svg></span><span>Ngày sinh</span></dt>
+          <dt><span class="profile-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-calendar"></use></svg></span><span data-i18n="profile.birthday">Ngày sinh</span></dt>
           <dd id="profile-date-of-birth">Chưa cập nhật</dd>
         </div>
         <div class="profile-detail-card detail-hometown">
-          <dt><span class="profile-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-location"></use></svg></span><span>Quê quán</span></dt>
+          <dt><span class="profile-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-location"></use></svg></span><span data-i18n="profile.hometown">Quê quán</span></dt>
           <dd id="profile-hometown">Chưa cập nhật</dd>
         </div>
         <div class="profile-detail-card detail-education">
-          <dt><span class="profile-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-education"></use></svg></span><span>Học vấn</span></dt>
+          <dt><span class="profile-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-education"></use></svg></span><span data-i18n="profile.education">Học vấn</span></dt>
           <dd id="profile-education">Chưa cập nhật</dd>
         </div>
         <div class="profile-detail-card detail-joined">
-          <dt><span class="profile-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-clock"></use></svg></span><span>Tham gia</span></dt>
+          <dt><span class="profile-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-clock"></use></svg></span><span data-i18n="profile.joined">Tham gia</span></dt>
           <dd id="profile-created-at">–</dd>
         </div>
       </dl>
@@ -101,40 +101,40 @@
             <svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-edit"></use></svg>
           </span>
           <div>
-            <p class="eyebrow">CHỈNH SỬA</p>
-            <h3>Cập nhật hồ sơ</h3>
+            <p class="eyebrow" data-i18n="profile.edit">CHỈNH SỬA</p>
+            <h3 data-i18n="profile.updateProfile">Cập nhật hồ sơ</h3>
           </div>
         </div>
       </div>
 
       <div class="profile-form-grid">
         <label class="profile-field-full">
-          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-user"></use></svg>Họ và tên</span>
+          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-user"></use></svg><span data-i18n="profile.fullName">Họ và tên</span></span>
           <input id="profile-display-name-input" required maxlength="80" />
         </label>
         <label>
-          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-calendar"></use></svg>Ngày sinh</span>
+          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-calendar"></use></svg><span data-i18n="profile.birthday">Ngày sinh</span></span>
           <input id="profile-date-of-birth-input" type="date" min="1900-01-01" />
         </label>
         <label>
-          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-location"></use></svg>Quê quán</span>
-          <input id="profile-hometown-input" maxlength="160" placeholder="Tỉnh/thành phố hoặc quê quán" />
+          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-location"></use></svg><span data-i18n="profile.hometown">Quê quán</span></span>
+          <input id="profile-hometown-input" maxlength="160" placeholder="Tỉnh/thành phố hoặc quê quán" / data-i18n-attrs="placeholder:profile.hometownPlaceholder">
         </label>
         <label class="profile-field-full">
-          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-education"></use></svg>Học vấn</span>
-          <textarea id="profile-education-input" maxlength="500" rows="3" placeholder="Trường, chuyên ngành hoặc trình độ học vấn"></textarea>
+          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-education"></use></svg><span data-i18n="profile.education">Học vấn</span></span>
+          <textarea id="profile-education-input" maxlength="500" rows="3" placeholder="Trường, chuyên ngành hoặc trình độ học vấn" data-i18n-attrs="placeholder:profile.educationPlaceholder"></textarea>
         </label>
         <label class="profile-field-full">
-          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message-lines"></use></svg>Giới thiệu bản thân</span>
-          <textarea id="profile-description-input" maxlength="2000" rows="4" placeholder="Chia sẻ đôi điều về bản thân"></textarea>
+          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message-lines"></use></svg><span data-i18n="profile.description">Giới thiệu bản thân</span></span>
+          <textarea id="profile-description-input" maxlength="2000" rows="4" placeholder="Chia sẻ đôi điều về bản thân" data-i18n-attrs="placeholder:profile.descriptionPlaceholder"></textarea>
         </label>
       </div>
 
       <div class="profile-form-actions">
-        <p class="profile-form-hint">Thông tin này được hiển thị cho các thành viên trong hệ thống.</p>
+        <p class="profile-form-hint" data-i18n="profile.visibilityHint">Thông tin này được hiển thị cho các thành viên trong hệ thống.</p>
         <button id="save-profile-button" class="button button-primary" type="submit">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-check"></use></svg>
-          <span>Lưu thay đổi</span>
+          <span data-i18n="profile.saveChanges">Lưu thay đổi</span>
         </button>
       </div>
     </form>
@@ -146,37 +146,37 @@
             <svg viewBox="0 0 24 24"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-lock-key"></use></svg>
           </span>
           <div>
-            <p class="eyebrow">BẢO MẬT</p>
-            <h3>Đổi mật khẩu</h3>
+            <p class="eyebrow" data-i18n="profile.security">BẢO MẬT</p>
+            <h3 data-i18n="profile.changePassword">Đổi mật khẩu</h3>
           </div>
         </div>
       </div>
 
       <div class="profile-security-note">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-shield-check"></use></svg>
-        <p>Dùng ít nhất 8 ký tự và không đặt lại mật khẩu đang sử dụng.</p>
+        <p data-i18n="profile.passwordHint">Dùng ít nhất 8 ký tự và không đặt lại mật khẩu đang sử dụng.</p>
       </div>
 
       <div class="profile-password-grid">
         <label class="profile-password-current">
-          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-lock"></use></svg>Mật khẩu hiện tại</span>
+          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-lock"></use></svg><span data-i18n="profile.currentPassword">Mật khẩu hiện tại</span></span>
           <input id="profile-current-password" name="currentPassword" type="password" autocomplete="current-password" maxlength="256" required />
         </label>
         <label>
-          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-lock-new"></use></svg>Mật khẩu mới</span>
+          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-lock-new"></use></svg><span data-i18n="profile.newPassword">Mật khẩu mới</span></span>
           <input id="profile-new-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="256" required />
         </label>
         <label>
-          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-confirm"></use></svg>Xác nhận mật khẩu</span>
+          <span class="profile-field-label"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-confirm"></use></svg><span data-i18n="profile.confirmPassword">Xác nhận mật khẩu</span></span>
           <input id="profile-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="256" required />
         </label>
       </div>
 
       <div class="profile-form-actions profile-password-actions">
-        <p class="profile-form-hint">Phiên đăng nhập hiện tại vẫn được giữ sau khi đổi thành công.</p>
+        <p class="profile-form-hint" data-i18n="profile.sessionHint">Phiên đăng nhập hiện tại vẫn được giữ sau khi đổi thành công.</p>
         <button id="change-password-button" class="button button-primary" type="submit">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-lock-new"></use></svg>
-          <span>Đổi mật khẩu</span>
+          <span data-i18n="profile.changePassword">Đổi mật khẩu</span>
         </button>
       </div>
     </form>

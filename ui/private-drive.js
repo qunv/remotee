@@ -251,7 +251,8 @@
       const items = Array.isArray(data.items) ? data.items : [];
       if (data.indexStatus === 'indexing' || data.indexStatus === 'pending') {
         const progress = Number(data.indexedEntries) || 0;
-        setModalBody(`<div class="private-drive-index-note"><span class="upload-spinner" aria-hidden="true"></span><div><strong>Đang xây dựng chỉ mục tìm kiếm</strong><p>Đã lập chỉ mục ${progress.toLocaleString('vi-VN')} mục. Kết quả hiện tại có thể chưa đầy đủ.</p></div></div>${items.length ? `<div class="private-drive-result-list">${items.map((item) => driveItemCard(item)).join('')}</div>` : ''}`);
+        const progressLabel = window.RemoteeI18n?.formatNumber(progress) || String(progress);
+        setModalBody(`<div class="private-drive-index-note"><span class="upload-spinner" aria-hidden="true"></span><div><strong>${html(window.RemoteeI18n?.legacy('Đang xây dựng chỉ mục tìm kiếm') || 'Đang xây dựng chỉ mục tìm kiếm')}</strong><p>${html(window.RemoteeI18n?.t('storage.indexProgress', { count: progressLabel }) || '')}</p></div></div>${items.length ? `<div class="private-drive-result-list">${items.map((item) => driveItemCard(item)).join('')}</div>` : ''}`);
         return;
       }
       setModalBody(items.length ? `<div class="private-drive-result-list">${items.map((item) => driveItemCard(item)).join('')}</div>` : driveEmpty('⌕', 'Không tìm thấy nội dung', 'Thử đổi từ khoá, loại file hoặc tag.'));

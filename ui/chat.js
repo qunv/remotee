@@ -15,6 +15,9 @@ let chatTypingIdleTimer = null;
 let chatTypingRequestChain = Promise.resolve();
 let chatMobileConversationOpen = false;
 
+const chatTr = (key, params = {}) => window.RemoteeI18n?.t(key, params) || key;
+const chatLocale = () => window.RemoteeI18n?.getLocale?.() || Intl.DateTimeFormat().resolvedOptions().locale;
+
 function stopChatPolling() {
   stopChatTyping();
   if (chatMessagePollingTimer) window.clearInterval(chatMessagePollingTimer);
@@ -52,8 +55,10 @@ function startChatPolling() {
 function chatClock(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  if (date.toDateString() === new Date().toDateString()) return new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(date);
-  return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' }).format(date);
+  const options = date.toDateString() === new Date().toDateString()
+    ? { hour: '2-digit', minute: '2-digit' }
+    : { day: '2-digit', month: '2-digit' };
+  return window.RemoteeI18n?.formatDate(date, options) || '';
 }
 
 function currentChatConversation() {
@@ -77,9 +82,9 @@ function showChatConversationList() {
 function chatTypingText(conversation) {
   const names = (conversation?.typingUsers || []).map((user) => String(user.displayName || '').trim()).filter(Boolean);
   if (!names.length) return '';
-  if (names.length === 1) return `${names[0]} đang nhập...`;
-  if (names.length === 2) return `${names[0]} và ${names[1]} đang nhập...`;
-  return `${names[0]} và ${names.length - 1} người khác đang nhập...`;
+  if (names.length === 1) return chatTr('chat.typingOne', { name: names[0] });
+  if (names.length === 2) return chatTr('chat.typingTwo', { first: names[0], second: names[1] });
+  return chatTr('chat.typingMany', { name: names[0], count: names.length - 1 });
 }
 
 function updateChatTypingIndicator(element, conversation) {
@@ -137,7 +142,7 @@ function updateChatBadge(unreadCount) {
     badge.textContent = total > 99 ? '99+' : String(total);
     badge.classList.toggle('hidden', total === 0);
   }
-  if ($('#chat-quick-unread')) $('#chat-quick-unread').textContent = `${total} mới`;
+  if ($('#chat-quick-unread')) $('#chat-quick-unread').textContent = chatTr('count.new', { count: total });
   $('#chat-quick-button')?.classList.toggle('has-unread', total > 0);
 }
 
@@ -149,8 +154,8 @@ function addIncomingChatNotification(conversation) {
     condition: `chat-${conversation.id}`,
     type: 'chat',
     conversationId: Number(conversation.id),
-    title: `${conversation.lastSenderName || conversation.name} đã nhắn tin`,
-    message: conversation.lastMessage || 'Đã gửi một tệp đính kèm',
+    title: chatTr('chat.incomingTitle', { name: conversation.lastSenderName || conversation.name }),
+    message: conversation.lastMessage || chatTr('chat.attachmentSent'),
     severity: 'message',
     createdAt: new Date(conversation.lastMessageAt).getTime() || Date.now()
   });
@@ -164,7 +169,7 @@ function renderChatQuickList() {
     const typing = chatTypingText(conversation);
     return `<button class="chat-quick-item" type="button" data-open-chat-pip="${conversation.id}">
       <span class="chat-avatar ${conversation.group ? 'is-group' : ''}">${conversation.group ? '♟' : escapeHtml(initials(conversation.name))}</span>
-      <span><strong>${escapeHtml(conversation.name)}</strong><small class="${typing ? 'is-typing' : ''}">${escapeHtml(typing || conversation.lastMessage || 'Chưa có tin nhắn')}</small></span>
+      <span><strong>${escapeHtml(conversation.name)}</strong><small class="${typing ? 'is-typing' : ''}">${escapeHtml(typing || conversation.lastMessage || chatTr('chat.noMessagesYet'))}</small></span>
       <span class="chat-quick-meta"><time>${escapeHtml(chatClock(conversation.lastMessageAt))}</time>${conversation.unreadCount ? `<b>${conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}</b>` : ''}</span>
     </button>`;
   }).join('') : '<div class="notification-empty"><span>✉</span><strong>Chưa có cuộc trò chuyện</strong><p>Nhắn trực tiếp từ danh sách người dùng để bắt đầu.</p></div>';
@@ -172,19 +177,19 @@ function renderChatQuickList() {
 
 function renderChatConversations() {
   if (!isMounted('chat')) return;
-  const query = ($('#chat-search')?.value || '').trim().toLocaleLowerCase('vi');
-  const conversations = state.chatConversations.filter((item) => `${item.name} ${item.memberNames || ''}`.toLocaleLowerCase('vi').includes(query));
+  const query = ($('#chat-search')?.value || '').trim().toLocaleLowerCase(chatLocale());
+  const conversations = state.chatConversations.filter((item) => `${item.name} ${item.memberNames || ''}`.toLocaleLowerCase(chatLocale()).includes(query));
   $('#chat-conversation-list').innerHTML = conversations.length ? conversations.map((conversation) => {
     const active = Number(conversation.id) === Number(state.chatConversationId);
     const typing = chatTypingText(conversation);
-    const preview = typing || conversation.lastMessage || (conversation.group ? `${conversation.memberCount} thành viên` : 'Chưa có tin nhắn');
+    const preview = typing || conversation.lastMessage || (conversation.group ? chatTr('chat.memberCount', { count: conversation.memberCount }) : chatTr('chat.noMessagesYet'));
     const unread = Number(conversation.unreadCount) || 0;
     return `<button class="chat-conversation ${active ? 'active' : ''}" type="button" data-chat-conversation="${conversation.id}">
       <span class="chat-avatar ${conversation.group ? 'is-group' : ''}">${conversation.group ? '♟' : escapeHtml(initials(conversation.name))}</span>
       <span class="chat-conversation-copy"><span><strong>${escapeHtml(conversation.name)}</strong><time>${escapeHtml(chatClock(conversation.lastMessageAt))}</time></span><small class="${typing ? 'is-typing' : ''}">${escapeHtml(preview)}</small></span>
       ${unread ? `<b class="chat-unread-badge">${unread > 99 ? '99+' : unread}</b>` : ''}
     </button>`;
-  }).join('') : `<div class="chat-list-empty">${query ? 'Không tìm thấy cuộc trò chuyện.' : 'Chưa có cuộc trò chuyện nào.'}</div>`;
+  }).join('') : `<div class="chat-list-empty">${query ? chatTr('chat.noConversationMatch') : chatTr('chat.noConversationsAny')}</div>`;
   renderChatHeader();
   renderChatTypingIndicators();
   syncChatMobileLayout();
@@ -198,14 +203,14 @@ function renderChatHeader() {
   if (!conversation) {
     $('#chat-header-avatar').textContent = '?';
     $('#chat-header-avatar').className = 'chat-avatar';
-    $('#chat-header-name').textContent = 'Chọn một cuộc trò chuyện';
-    $('#chat-header-members').textContent = 'Tin nhắn được hiển thị tại đây';
+    $('#chat-header-name').textContent = chatTr('chat.chooseConversation');
+    $('#chat-header-members').textContent = chatTr('chat.messagesHere');
     return;
   }
   $('#chat-header-avatar').textContent = conversation.group ? '♟' : initials(conversation.name);
   $('#chat-header-avatar').className = `chat-avatar ${conversation.group ? 'is-group' : ''}`;
   $('#chat-header-name').textContent = conversation.name;
-  $('#chat-header-members').textContent = conversation.group ? `${conversation.memberCount} thành viên · ${conversation.memberNames}` : conversation.memberNames;
+  $('#chat-header-members').textContent = conversation.group ? `${chatTr('chat.memberCount', { count: conversation.memberCount })} · ${conversation.memberNames}` : conversation.memberNames;
 }
 
 function renderChatAttachments(attachments = []) {
@@ -215,7 +220,7 @@ function renderChatAttachments(attachments = []) {
     const url = escapeHtml(attachment.url);
     const downloadUrl = escapeHtml(attachment.downloadUrl);
     const meta = `${escapeHtml(formatBytes(attachment.size))}${attachment.source === 'samba' ? ' · Samba' : ''}`;
-    if (String(attachment.mimeType).startsWith('image/')) return `<figure class="chat-media"><button class="chat-image-preview" type="button" data-chat-image-preview="${url}" data-chat-image-name="${name}" aria-label="Xem ảnh ${name} ở kích thước lớn"><img src="${url}" alt="${name}" loading="lazy" /></button><figcaption><span title="${name}">${name}</span><small>${meta}</small></figcaption></figure>`;
+    if (String(attachment.mimeType).startsWith('image/')) return `<figure class="chat-media"><button class="chat-image-preview" type="button" data-chat-image-preview="${url}" data-chat-image-name="${name}" aria-label="${escapeHtml(chatTr('chat.openImage', { name: attachment.name }))}"><img src="${url}" alt="${name}" loading="lazy" /></button><figcaption><span title="${name}">${name}</span><small>${meta}</small></figcaption></figure>`;
     if (String(attachment.mimeType).startsWith('video/')) return `<figure class="chat-media chat-video"><video src="${url}" controls preload="metadata"></video><figcaption><a href="${downloadUrl}">${name}</a><small>${meta}</small></figcaption></figure>`;
     return `<a class="chat-file-card" href="${downloadUrl}"><span>▱</span><span><strong>${name}</strong><small>${meta}</small></span><b>↓</b></a>`;
   }).join('')}</div>`;
@@ -293,7 +298,7 @@ function renderChatBubbles() {
     .filter(Boolean);
   container.classList.toggle('hidden', conversations.length === 0);
   container.classList.toggle('has-open-pip', Boolean(chatPipConversationId));
-  container.innerHTML = conversations.map((conversation) => `<button class="chat-bubble-button" type="button" data-chat-bubble="${conversation.id}" title="Mở trò chuyện với ${escapeHtml(conversation.name)}" aria-label="Mở trò chuyện với ${escapeHtml(conversation.name)}">
+  container.innerHTML = conversations.map((conversation) => `<button class="chat-bubble-button" type="button" data-chat-bubble="${conversation.id}" title="${escapeHtml(chatTr('chat.openWith', { name: conversation.name }))}" aria-label="${escapeHtml(chatTr('chat.openWith', { name: conversation.name }))}">
     <span class="chat-avatar ${conversation.group ? 'is-group' : ''}">${conversation.group ? '♟' : escapeHtml(initials(conversation.name))}</span>
     ${conversation.unreadCount ? `<b>${conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}</b>` : ''}
   </button>`).join('');
@@ -305,7 +310,7 @@ function renderPipHeader() {
   $('#chat-pip-avatar').textContent = conversation.group ? '♟' : initials(conversation.name);
   $('#chat-pip-avatar').className = `chat-avatar ${conversation.group ? 'is-group' : ''}`;
   $('#chat-pip-name').textContent = conversation.name;
-  $('#chat-pip-members').textContent = conversation.group ? `${conversation.memberCount} thành viên` : 'Đang hoạt động';
+  $('#chat-pip-members').textContent = conversation.group ? chatTr('chat.memberCount', { count: conversation.memberCount }) : chatTr('presence.online');
   renderChatTypingIndicators();
 }
 
@@ -316,8 +321,8 @@ function renderPipMessages(forceScroll = false) {
   list.innerHTML = chatPipMessages.length ? chatPipMessages.map((message) => {
     const own = Number(message.senderId) === Number(state.user.id);
     const hasAttachments = !message.revoked && Boolean(message.attachments?.length);
-    return `<article class="chat-pip-message ${own ? 'is-own' : ''} ${hasAttachments ? 'has-attachments' : ''}"><span class="chat-pip-sender">${own ? '' : escapeHtml(message.senderName)}</span><div>${message.revoked ? '<p class="chat-revoked-text">Tin nhắn đã được thu hồi</p>' : `${message.content ? `<p>${escapeHtml(message.content)}</p>` : ''}${renderChatAttachments(message.attachments)}`}<time>${escapeHtml(chatClock(message.createdAt))}${message.edited && !message.revoked ? ' · Đã sửa' : ''}</time></div></article>`;
-  }).join('') : '<div class="chat-list-empty">Chưa có tin nhắn. Hãy gửi lời chào!</div>';
+    return `<article class="chat-pip-message ${own ? 'is-own' : ''} ${hasAttachments ? 'has-attachments' : ''}"><span class="chat-pip-sender">${own ? '' : escapeHtml(message.senderName)}</span><div>${message.revoked ? `<p class="chat-revoked-text">${escapeHtml(chatTr('chat.revokedMessage'))}</p>` : `${message.content ? `<p>${escapeHtml(message.content)}</p>` : ''}${renderChatAttachments(message.attachments)}`}<time>${escapeHtml(chatClock(message.createdAt))}${message.edited && !message.revoked ? ` · ${chatTr('chat.edited')}` : ''}</time></div></article>`;
+  }).join('') : `<div class="chat-list-empty">${escapeHtml(chatTr('chat.noMessagesGreeting'))}</div>`;
   if (forceScroll || wasNearBottom) scrollChatListToBottom(list);
 }
 
@@ -342,7 +347,7 @@ async function openChatPip(conversationId) {
   closeChatQuickPanel();
   if (!state.chatConversations.some((item) => Number(item.id) === Number(conversationId))) await loadChatConversations(true, true);
   const conversation = state.chatConversations.find((item) => Number(item.id) === Number(conversationId));
-  if (!conversation) { toast('Không tìm thấy cuộc trò chuyện.'); return; }
+  if (!conversation) { toast(chatTr('chat.noConversationFound')); return; }
   if (chatPipConversationId && Number(chatPipConversationId) !== Number(conversationId)) minimizeChatPip();
   chatMinimizedConversationIds = chatMinimizedConversationIds.filter((id) => Number(id) !== Number(conversationId));
   chatPipConversationId = Number(conversationId);
@@ -352,7 +357,7 @@ async function openChatPip(conversationId) {
   chatPipPendingSamba = [];
   renderPipHeader();
   renderChatPendingFiles('pip');
-  $('#chat-pip-messages').innerHTML = '<div class="chat-list-empty">Đang tải tin nhắn…</div>';
+  $('#chat-pip-messages').innerHTML = `<div class="chat-list-empty">${escapeHtml(chatTr('chat.loadingMessages'))}</div>`;
   $('#chat-pip-input').value = '';
   $('#chat-pip').classList.remove('hidden');
   renderChatBubbles();
@@ -417,7 +422,7 @@ function renderChatMessages(forceScroll = false) {
   const list = $('#chat-message-list');
   const conversation = currentChatConversation();
   if (!conversation) {
-    list.innerHTML = '<div class="chat-welcome"><span>✦</span><strong>Bắt đầu trao đổi</strong><p>Chọn một cuộc trò chuyện ở bên trái hoặc tạo cuộc trò chuyện mới.</p></div>';
+    list.innerHTML = `<div class="chat-welcome"><span>✦</span><strong>${escapeHtml(chatTr('chat.startExchange'))}</strong><p>${escapeHtml(chatTr('chat.chooseFromLeft'))}</p></div>`;
     return;
   }
   const wasNearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
@@ -426,9 +431,9 @@ function renderChatMessages(forceScroll = false) {
     const revoked = Boolean(message.revoked);
     const hasAttachments = !revoked && Boolean(message.attachments?.length);
     const sender = conversation.group && !own ? `<strong class="chat-message-sender">${escapeHtml(message.senderName)}</strong>` : '';
-    const actions = `<span class="chat-message-actions">${own && !revoked && message.content ? `<button type="button" data-chat-edit="${message.id}">Sửa</button>` : ''}<button type="button" data-chat-delete="${message.id}">Xoá</button>${own && !revoked ? `<button type="button" data-chat-revoke="${message.id}">Thu hồi</button>` : ''}</span>`;
-    return `<article class="chat-message ${own ? 'is-own' : ''} ${revoked ? 'is-revoked' : ''} ${hasAttachments ? 'has-attachments' : ''}">${!own ? `<span class="chat-avatar chat-message-avatar">${escapeHtml(initials(message.senderName))}</span>` : ''}<div class="chat-bubble">${sender}${revoked ? '<p class="chat-revoked-text">Tin nhắn đã được thu hồi</p>' : `${message.content ? `<p>${escapeHtml(message.content)}</p>` : ''}${renderChatAttachments(message.attachments)}`}<footer><time>${escapeHtml(chatClock(message.createdAt))}</time>${message.edited && !revoked ? '<span>Đã sửa</span>' : ''}${actions}</footer></div></article>`;
-  }).join('') : '<div class="chat-welcome"><span>✉</span><strong>Chưa có tin nhắn</strong><p>Gửi lời chào hoặc chia sẻ một tệp để bắt đầu.</p></div>';
+    const actions = `<span class="chat-message-actions">${own && !revoked && message.content ? `<button type="button" data-chat-edit="${message.id}">${escapeHtml(chatTr('chat.edit'))}</button>` : ''}<button type="button" data-chat-delete="${message.id}">${escapeHtml(chatTr('chat.delete'))}</button>${own && !revoked ? `<button type="button" data-chat-revoke="${message.id}">${escapeHtml(chatTr('chat.revoke'))}</button>` : ''}</span>`;
+    return `<article class="chat-message ${own ? 'is-own' : ''} ${revoked ? 'is-revoked' : ''} ${hasAttachments ? 'has-attachments' : ''}">${!own ? `<span class="chat-avatar chat-message-avatar">${escapeHtml(initials(message.senderName))}</span>` : ''}<div class="chat-bubble">${sender}${revoked ? `<p class="chat-revoked-text">${escapeHtml(chatTr('chat.revokedMessage'))}</p>` : `${message.content ? `<p>${escapeHtml(message.content)}</p>` : ''}${renderChatAttachments(message.attachments)}`}<footer><time>${escapeHtml(chatClock(message.createdAt))}</time>${message.edited && !revoked ? '<span>Đã sửa</span>' : ''}${actions}</footer></div></article>`;
+  }).join('') : `<div class="chat-welcome"><span>✉</span><strong>${escapeHtml(chatTr('chat.emptyConversationTitle'))}</strong><p>${escapeHtml(chatTr('chat.emptyConversationDetail'))}</p></div>`;
   if (forceScroll || wasNearBottom) scrollChatListToBottom(list);
 }
 
@@ -444,11 +449,11 @@ function renderChatPendingFiles(target = 'main') {
   if (!panel) return;
   const { uploadFiles, sambaFiles } = chatPendingCollections(target);
   const entries = [
-    ...uploadFiles.map((file, index) => ({ type: 'upload', index, name: file.name, size: file.size, source: 'Thiết bị' })),
+    ...uploadFiles.map((file, index) => ({ type: 'upload', index, name: file.name, size: file.size, source: chatTr('chat.deviceSource') })),
     ...sambaFiles.map((file, index) => ({ type: 'samba', index, name: file.name, size: file.size, source: 'Samba' }))
   ];
   panel.classList.toggle('hidden', entries.length === 0);
-  panel.innerHTML = entries.map((entry) => `<span class="chat-pending-file"><i>${entry.type === 'samba' ? '▤' : '▱'}</i><span><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(formatBytes(entry.size))} · ${entry.source}</small></span><button type="button" data-chat-remove-file="${entry.type}:${entry.index}" data-chat-pending-target="${target}" aria-label="Bỏ tệp ${escapeHtml(entry.name)}">×</button></span>`).join('');
+  panel.innerHTML = entries.map((entry) => `<span class="chat-pending-file"><i>${entry.type === 'samba' ? '▤' : '▱'}</i><span><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(formatBytes(entry.size))} · ${entry.source}</small></span><button type="button" data-chat-remove-file="${entry.type}:${entry.index}" data-chat-pending-target="${target}" aria-label="${escapeHtml(chatTr('chat.removeFile', { name: entry.name }))}">×</button></span>`).join('');
 }
 
 async function loadChatConversations(quiet = false, force = false) {
@@ -539,16 +544,16 @@ async function selectChatConversation(id) {
   state.chatPendingSamba = [];
   renderChatPendingFiles();
   renderChatConversations();
-  $('#chat-message-list').innerHTML = '<div class="chat-list-empty">Đang tải tin nhắn…</div>';
+  $('#chat-message-list').innerHTML = `<div class="chat-list-empty">${escapeHtml(chatTr('chat.loadingMessages'))}</div>`;
   try { await loadChatMessages(); } catch (error) { toast(error.message); }
 }
 
 function renderChatUserOptions() {
   const panel = $('#chat-user-options');
   if (!panel) return;
-  const query = ($('#chat-user-search')?.value || '').trim().toLocaleLowerCase('vi');
-  const users = state.chatUsers.filter((user) => `${user.displayName} ${user.username}`.toLocaleLowerCase('vi').includes(query));
-  panel.innerHTML = users.length ? users.map((user) => `<label class="chat-user-option"><input type="checkbox" value="${user.id}" data-chat-user-choice ${state.chatSelectedUserIds.includes(Number(user.id)) ? 'checked' : ''} /><span class="chat-avatar">${escapeHtml(initials(user.displayName))}</span><span><strong>${escapeHtml(user.displayName)}</strong><small>@${escapeHtml(user.username)}</small></span></label>`).join('') : '<div class="chat-list-empty">Không tìm thấy người dùng phù hợp.</div>';
+  const query = ($('#chat-user-search')?.value || '').trim().toLocaleLowerCase(chatLocale());
+  const users = state.chatUsers.filter((user) => `${user.displayName} ${user.username}`.toLocaleLowerCase(chatLocale()).includes(query));
+  panel.innerHTML = users.length ? users.map((user) => `<label class="chat-user-option"><input type="checkbox" value="${user.id}" data-chat-user-choice ${state.chatSelectedUserIds.includes(Number(user.id)) ? 'checked' : ''} /><span class="chat-avatar">${escapeHtml(initials(user.displayName))}</span><span><strong>${escapeHtml(user.displayName)}</strong><small>@${escapeHtml(user.username)}</small></span></label>`).join('') : `<div class="chat-list-empty">${escapeHtml(chatTr('chat.noUserMatch'))}</div>`;
   updateChatGroupNameField();
 }
 
@@ -571,7 +576,7 @@ function closeNewChatModal() { $('#new-chat-modal')?.classList.add('hidden'); }
 
 async function createChat(event) {
   event.preventDefault();
-  if (!state.chatSelectedUserIds.length) { toast('Hãy chọn ít nhất một người dùng.'); return; }
+  if (!state.chatSelectedUserIds.length) { toast(chatTr('chat.selectUser')); return; }
   const button = $('#create-chat-button');
   button.disabled = true;
   try {
@@ -624,9 +629,9 @@ function renderChatSambaItems() {
     const openAttribute = item.directory
       ? `data-chat-samba-open="${escapeHtml(item.path)}"`
       : `data-chat-samba-file-open="${escapeHtml(item.path)}"`;
-    const openLabel = item.directory ? `Mở thư mục ${item.name}` : `Mở tệp ${item.name}`;
-    return `<div class="chat-samba-item"><span class="chat-samba-icon ${item.directory ? 'is-directory' : 'is-file'}">${chatSambaIconMarkup(item.directory)}</span><button class="chat-samba-name" type="button" ${openAttribute} aria-label="${escapeHtml(openLabel)}" title="${escapeHtml(openLabel)}"><strong>${escapeHtml(item.name)}</strong><small>${item.directory ? 'Thư mục' : escapeHtml(formatBytes(item.size))}</small></button>${item.directory ? '' : `<button class="button button-small ${selected ? 'button-secondary' : 'button-primary'}" type="button" data-chat-samba-select="${escapeHtml(item.path)}" ${selected ? 'disabled' : ''}>${selected ? 'Đã chọn' : 'Chọn'}</button>`}</div>`;
-  }).join('') : '<div class="chat-list-empty">Thư mục này đang trống.</div>';
+    const openLabel = chatTr(item.directory ? 'chat.openFolder' : 'chat.openFile', { name: item.name });
+    return `<div class="chat-samba-item"><span class="chat-samba-icon ${item.directory ? 'is-directory' : 'is-file'}">${chatSambaIconMarkup(item.directory)}</span><button class="chat-samba-name" type="button" ${openAttribute} aria-label="${escapeHtml(openLabel)}" title="${escapeHtml(openLabel)}"><strong>${escapeHtml(item.name)}</strong><small>${item.directory ? 'Thư mục' : escapeHtml(formatBytes(item.size))}</small></button>${item.directory ? '' : `<button class="button button-small ${selected ? 'button-secondary' : 'button-primary'}" type="button" data-chat-samba-select="${escapeHtml(item.path)}" ${selected ? 'disabled' : ''}>${escapeHtml(chatTr(selected ? 'chat.selected' : 'chat.select'))}</button>`}</div>`;
+  }).join('') : `<div class="chat-list-empty">${escapeHtml(tr('storage.emptyFolder'))}</div>`;
 }
 
 async function loadChatSamba(path = '') {
@@ -652,7 +657,7 @@ function closeChatSambaPicker() {
 function chooseChatSambaFile(path) {
   const item = state.chatSambaItems.find((file) => file.path === path && !file.directory);
   const { uploadFiles, sambaFiles } = chatPendingCollections(chatSambaPickerTarget);
-  if (!item || uploadFiles.length + sambaFiles.length >= 10) { toast('Có thể gửi tối đa 10 tệp trong một tin nhắn.'); return; }
+  if (!item || uploadFiles.length + sambaFiles.length >= 10) { toast(chatTr('chat.maxFiles')); return; }
   if (!sambaFiles.some((file) => file.path === path)) sambaFiles.push(item);
   renderChatPendingFiles(chatSambaPickerTarget);
   renderChatSambaItems();
@@ -665,7 +670,7 @@ function addChatUploadFiles(fileList, target = 'main') {
     if (uploadFiles.length + sambaFiles.length >= 10) break;
     if (!uploadFiles.some((item) => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified)) uploadFiles.push(file);
   }
-  if (uploadFiles.length - before < fileList.length) toast('Một số tệp bị bỏ qua; mỗi tin nhắn được đính kèm tối đa 10 tệp.');
+  if (uploadFiles.length - before < fileList.length) toast(chatTr('chat.filesSkipped'));
   renderChatPendingFiles(target);
 }
 
@@ -699,7 +704,7 @@ async function sendChatMessage(event) {
   stopChatTyping(conversationId);
   const button = $('#chat-send-button');
   button.disabled = true;
-  button.textContent = 'Đang gửi…';
+  button.textContent = chatTr('chat.sending');
   try {
     await postChatMessage(conversationId, content, [...state.chatPendingFiles], [...state.chatPendingSamba]);
     $('#chat-message-input').value = '';
@@ -708,26 +713,26 @@ async function sendChatMessage(event) {
     renderChatPendingFiles();
     await Promise.all([loadChatMessages(), loadChatConversations(true, true)]);
   } catch (error) { toast(error.message); }
-  finally { button.disabled = false; button.innerHTML = 'Gửi <span aria-hidden="true">➤</span>'; }
+  finally { button.disabled = false; button.innerHTML = `${escapeHtml(chatTr('chat.send'))} <span aria-hidden="true">➤</span>`; }
 }
 
 async function editChatMessage(id) {
   const message = state.chatMessages.find((item) => Number(item.id) === Number(id));
   if (!message || message.revoked) return;
-  const content = await promptAction({ title: 'Chỉnh sửa tin nhắn', message: 'Cập nhật nội dung tin nhắn của bạn.', label: 'Nội dung tin nhắn', value: message.content, multiline: true, required: true, confirmText: 'Lưu thay đổi', tone: 'info' });
+  const content = await promptAction({ title: chatTr('chat.editTitle'), message: chatTr('chat.editMessage'), label: chatTr('chat.messageContent'), value: message.content, multiline: true, required: true, confirmText: chatTr('chat.saveChanges'), tone: 'info' });
   if (content === null || !content.trim() || content === message.content) return;
   try { await api(`/api/chat/messages/${id}`, { method: 'PUT', body: JSON.stringify({ content: content.trim() }) }); await loadChatMessages(); }
   catch (error) { toast(error.message); }
 }
 
 async function deleteChatMessage(id) {
-  if (!await confirmAction({ title: 'Xoá tin nhắn khỏi phía bạn', message: 'Tin nhắn sẽ bị ẩn khỏi cuộc trò chuyện của bạn.', detail: 'Các thành viên khác vẫn có thể xem tin nhắn này.', confirmText: 'Xoá phía tôi', tone: 'warning' })) return;
+  if (!await confirmAction({ title: chatTr('chat.deleteOwnTitle'), message: chatTr('chat.deleteOwnMessage'), detail: chatTr('chat.deleteOwnDetail'), confirmText: chatTr('chat.deleteOwnConfirm'), tone: 'warning' })) return;
   try { await api(`/api/chat/messages/${id}`, { method: 'DELETE' }); await Promise.all([loadChatMessages(), loadChatConversations(true, true)]); }
   catch (error) { toast(error.message); }
 }
 
 async function revokeChatMessage(id) {
-  if (!await confirmAction({ title: 'Thu hồi tin nhắn', message: 'Thu hồi tin nhắn này với tất cả thành viên?', detail: 'Nội dung sẽ không còn hiển thị trong cuộc trò chuyện.', confirmText: 'Thu hồi tin nhắn', tone: 'danger' })) return;
+  if (!await confirmAction({ title: chatTr('chat.revokeTitle'), message: chatTr('chat.revokeMessage'), detail: chatTr('chat.revokeDetail'), confirmText: chatTr('chat.revokeConfirm'), tone: 'danger' })) return;
   try { await api(`/api/chat/messages/${id}/revoke`, { method: 'POST' }); await Promise.all([loadChatMessages(), loadChatConversations(true, true)]); }
   catch (error) { toast(error.message); }
 }
@@ -737,7 +742,7 @@ let chatImagePreviewReturnFocus = null;
 function openChatImagePreview(trigger) {
   const lightbox = $('#chat-image-lightbox');
   if (!lightbox) return;
-  const name = trigger.dataset.chatImageName || 'Ảnh đính kèm';
+  const name = trigger.dataset.chatImageName || chatTr('chat.attachmentImage');
   chatImagePreviewReturnFocus = trigger;
   $('#chat-image-lightbox-image').src = trigger.dataset.chatImagePreview;
   $('#chat-image-lightbox-image').alt = name;
@@ -850,6 +855,25 @@ document.addEventListener('keydown', (event) => {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopChatTyping();
+});
+
+document.addEventListener('remotee-language-change', () => {
+  updateChatBadge(state.chatConversations.reduce((total, item) => total + (Number(item.unreadCount) || 0), 0));
+  renderChatQuickList();
+  renderChatConversations();
+  renderChatTypingIndicators();
+  renderChatBubbles();
+  if (isMounted('chat')) {
+    renderChatHeader();
+    renderChatMessages();
+    renderChatPendingFiles();
+    renderChatUserOptions();
+  }
+  if (chatPipConversationId) {
+    renderPipHeader();
+    renderPipMessages();
+    renderChatPendingFiles('pip');
+  }
 });
 
 window.selectChatConversation = selectChatConversation;

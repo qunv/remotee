@@ -59,7 +59,7 @@ const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const tr = (key, params = {}, options = {}) => window.RemoteeI18n?.t(key, params, options) ?? options.defaultValue ?? key;
 const localizeText = (value) => window.RemoteeI18n?.legacy(value) ?? String(value ?? '');
-const currentLocale = () => window.RemoteeI18n?.getLocale?.() || 'vi-VN';
+const currentLocale = () => window.RemoteeI18n?.getLocale?.() || Intl.DateTimeFormat().resolvedOptions().locale;
 const screenDefinitions = {
   dashboard: { kickerKey: 'screen.dashboard.kicker', titleKey: 'screen.dashboard.title', template: '/assets/screens/dashboard.html', path: '/dashboard' },
   containers: { kickerKey: 'screen.containers.kicker', titleKey: 'screen.containers.title', template: '/assets/screens/containers.html', path: '/containers' },
@@ -346,13 +346,16 @@ function promptAction(options = {}) {
 async function api(path, options = {}) {
   const { _reauthRetried = false, ...fetchOptions } = options;
   const isFormData = typeof FormData !== 'undefined' && fetchOptions.body instanceof FormData;
-  const request = { credentials: 'same-origin', ...fetchOptions, headers: { ...(fetchOptions.body && !isFormData ? { 'Content-Type': 'application/json' } : {}), ...(fetchOptions.headers || {}) } };
+  const headers = new Headers(fetchOptions.headers || {});
+  if (fetchOptions.body && !isFormData && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (!headers.has('Accept-Language')) headers.set('Accept-Language', window.RemoteeI18n?.getLanguage?.() || document.documentElement.lang || 'vi');
+  const request = { credentials: 'same-origin', ...fetchOptions, headers };
   let response;
   try {
     response = await fetch(path, request);
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
-    throw new Error('Không thể kết nối tới Remotee.');
+    throw new Error(tr('api.networkError'));
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -361,7 +364,7 @@ async function api(path, options = {}) {
       return api(path, { ...fetchOptions, _reauthRetried: true });
     }
     if (response.status === 401 && path !== '/api/auth/login') showLogin();
-    const error = new Error(payload.error || 'Yêu cầu không thành công.');
+    const error = new Error(payload.error || tr('api.requestFailed'));
     error.status = response.status;
     error.code = payload.code || '';
     throw error;
@@ -402,19 +405,19 @@ function syncCurrentUserAvatar() {
   setAvatarElement($('#sidebar-avatar'), state.user.displayName, state.user.avatarUrl);
 }
 
-function dateTime(value) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '–' : new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(date); }
-function dateOnly(value) { const date = new Date(`${value || ''}T00:00:00`); return !value || Number.isNaN(date.getTime()) ? 'Chưa cập nhật' : new Intl.DateTimeFormat('vi-VN', { dateStyle: 'long' }).format(date); }
+function dateTime(value) {
+  return window.RemoteeI18n?.formatDate(value, { dateStyle: 'medium', timeStyle: 'short' }) || '–';
+}
+function dateOnly(value) {
+  if (!value) return tr('common.notUpdated');
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? tr('common.notUpdated') : (window.RemoteeI18n?.formatDate(date, { dateStyle: 'long' }) || '–');
+}
 function friendPresenceLabel(friend) {
-  if (friend.online) return 'Đang hoạt động';
+  if (friend.online) return tr('presence.online');
   const lastSeenAt = new Date(friend.lastSeenAt || '').getTime();
-  if (!Number.isFinite(lastSeenAt)) return 'Chưa có hoạt động gần đây';
-  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - lastSeenAt) / 1000));
-  if (elapsedSeconds < 60) return 'Hoạt động vừa xong';
-  if (elapsedSeconds < 3600) return `Hoạt động ${Math.floor(elapsedSeconds / 60)} phút trước`;
-  if (elapsedSeconds < 86400) return `Hoạt động ${Math.floor(elapsedSeconds / 3600)} giờ trước`;
-  if (elapsedSeconds < 604800) return `Hoạt động ${Math.floor(elapsedSeconds / 86400)} ngày trước`;
-  const date = new Date(lastSeenAt);
-  return `Hoạt động ${new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }).format(date)}`;
+  if (!Number.isFinite(lastSeenAt)) return tr('presence.noRecent');
+  return tr('presence.lastActive', { time: window.RemoteeI18n?.formatRelativeTime(lastSeenAt) || dateTime(lastSeenAt) });
 }
 const uiIconSpriteUrl = '/assets/symbol/ui-icons.svg?v=20260714-01';
 
@@ -427,11 +430,11 @@ function profileFriendIcon(kind) {
   const iconNames = { friend: 'friend-check', cancel: 'friend-remove', accept: 'friend-check', add: 'friend-add' };
   return uiIcon(iconNames[kind] || 'friend-add');
 }
-function bytes(value) { if (!value) return 'Không có dữ liệu RAM'; const units = ['B', 'KB', 'MB', 'GB', 'TB']; let amount = Number(value); let unit = 0; while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit += 1; } return `${amount.toFixed(unit > 1 ? 1 : 0)} ${units[unit]} RAM`; }
+function bytes(value) { if (!value) return tr('common.notAvailable'); const units = ['B', 'KB', 'MB', 'GB', 'TB']; let amount = Number(value); let unit = 0; while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit += 1; } return `${amount.toFixed(unit > 1 ? 1 : 0)} ${units[unit]} RAM`; }
 function formatBytes(value) { const units = ['B', 'KB', 'MB', 'GB', 'TB']; let amount = Number(value) || 0; let unit = 0; while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit += 1; } return `${amount.toFixed(unit > 1 ? 1 : 0)} ${units[unit]}`; }
 function formatRate(value) { return `${formatBytes(value)}/s`; }
 function percent(value) { return Math.max(0, Math.min(100, Number(value) || 0)); }
-function formatUptime(value) { const totalMinutes = Math.max(0, Math.floor((Number(value) || 0) / 60)); const days = Math.floor(totalMinutes / 1440); const hours = Math.floor((totalMinutes % 1440) / 60); const minutes = totalMinutes % 60; return [days ? `${days} ngày` : '', hours ? `${hours} giờ` : '', `${minutes} phút`].filter(Boolean).join(' '); }
+function formatUptime(value) { const totalMinutes = Math.max(0, Math.floor((Number(value) || 0) / 60)); const days = Math.floor(totalMinutes / 1440); const hours = Math.floor((totalMinutes % 1440) / 60); const minutes = totalMinutes % 60; return [days ? tr('time.days', { count: days }) : '', hours ? tr('time.hours', { count: hours }) : '', tr('time.minutes', { count: minutes })].filter(Boolean).join(' '); }
 
 function notificationStorageKey() {
   return `${notificationStorageKeyPrefix}:${state.user?.username || 'guest'}`;
@@ -706,7 +709,7 @@ function renderFriendsQuickPanel() {
   if (!list) return;
   const onlineFriends = [...state.friends]
     .filter((friend) => friend.online)
-    .sort((left, right) => left.displayName.localeCompare(right.displayName, 'vi'));
+    .sort((left, right) => window.RemoteeI18n?.compare(left.displayName, right.displayName) || 0);
   const recentFriends = [...state.friends]
     .sort((left, right) => Number(right.online) - Number(left.online) ||
       (new Date(right.lastSeenAt || 0).getTime() || 0) - (new Date(left.lastSeenAt || 0).getTime() || 0))
@@ -764,12 +767,12 @@ function renderFriends() {
   const list = $('#friends-list');
   const toggle = $('#activity-visibility-toggle');
   if (!list || !toggle) return;
-  const query = ($('#friends-search')?.value || '').trim().toLocaleLowerCase('vi');
+  const query = ($('#friends-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
   const visibleFriends = [...state.friends]
     .sort((left, right) => Number(right.online) - Number(left.online) ||
       (new Date(right.lastSeenAt || 0).getTime() || 0) - (new Date(left.lastSeenAt || 0).getTime() || 0) ||
-      left.displayName.localeCompare(right.displayName, 'vi'))
-    .filter((friend) => `${friend.displayName} ${friend.username}`.toLocaleLowerCase('vi').includes(query));
+      (window.RemoteeI18n?.compare(left.displayName, right.displayName) || 0))
+    .filter((friend) => `${friend.displayName} ${friend.username}`.toLocaleLowerCase(currentLocale()).includes(query));
   const onlineCount = state.friends.filter((friend) => friend.online).length;
   const acceptancesVisible = visibleFriendAcceptances();
   const unreadAcceptances = acceptancesVisible.filter((notification) => !notification.read).length;
@@ -1815,9 +1818,9 @@ function chartPath(samples, key, maximum) {
 function formatMetricChartTime(value, includeDate = false) {
   const date = new Date(Number(value));
   if (Number.isNaN(date.getTime())) return '–';
-  return new Intl.DateTimeFormat('vi-VN', includeDate
+  return window.RemoteeI18n?.formatDate(date, includeDate
     ? { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }
-    : { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(date);
+    : { hour: '2-digit', minute: '2-digit', second: '2-digit' }) || '–';
 }
 
 function chartGrid(maximum, formatter) {
@@ -2073,7 +2076,7 @@ function renderSystemMetrics(data) {
   renderAllMetricCharts();
 
   const updatedAt = new Date(sampledAt);
-  $('#metrics-updated-at').textContent = `Cập nhật ${new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(updatedAt)}`;
+  $('#metrics-updated-at').textContent = tr('time.updatedAt', { time: window.RemoteeI18n?.formatDate(updatedAt, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) || '–' });
   const status = $('#metrics-live-status');
   status.classList.remove('stale');
   status.innerHTML = `<i></i> Trực tiếp · ${uiSettings.dashboardRefreshSeconds} giây`;
@@ -2925,7 +2928,7 @@ function updateTextEditorStats() {
   const value = textarea.value;
   const bytes = new TextEncoder().encode(value).length;
   const lines = value.length ? value.split(/\r\n|\r|\n/).length : 1;
-  $('#file-text-stats').textContent = `${lines.toLocaleString('vi-VN')} dòng · ${formatBytes(bytes)}`;
+  $('#file-text-stats').textContent = tr('storage.textStats', { lines: window.RemoteeI18n?.formatNumber(lines) || String(lines), size: formatBytes(bytes) });
   const save = $('#file-text-save');
   if (save && activeTextDocument) save.disabled = !activeTextDocument.canModify || !textDocumentDirty() || bytes > activeTextDocument.maxBytes;
   const stateLabel = $('#file-text-state');
@@ -3234,8 +3237,8 @@ function maybeShowVideoResumePrompt() {
   $('#file-video-resume-time').textContent = formatMediaTime(position);
   const updatedAt = progress.updatedAt ? new Date(progress.updatedAt) : null;
   $('#file-video-resume-detail').textContent = updatedAt && !Number.isNaN(updatedAt.getTime())
-    ? `Bạn đang xem đến ${formatMediaTime(position)}. Tiến độ được lưu lúc ${updatedAt.toLocaleString('vi-VN')}.`
-    : `Bạn đang xem đến ${formatMediaTime(position)}. Tiến độ này được đồng bộ từ database.`;
+    ? tr('storage.videoProgressSaved', { position: formatMediaTime(position), time: window.RemoteeI18n?.formatDate(updatedAt, { dateStyle: 'medium', timeStyle: 'short' }) || dateTime(updatedAt) })
+    : tr('storage.videoProgressSynced', { position: formatMediaTime(position) });
   $('#file-video-resume')?.classList.remove('hidden');
   return true;
 }
@@ -4043,7 +4046,7 @@ async function loadClientFiles(path = state.filePath) {
       files.push({ name, path: relativePath, directory: false, size: 0, modifiedAt: '' });
     }
   }
-  files.sort((left, right) => Number(right.directory) - Number(left.directory) || left.name.localeCompare(right.name, 'vi'));
+  files.sort((left, right) => Number(right.directory) - Number(left.directory) || (window.RemoteeI18n?.compare(left.name, right.name) || 0));
   state.files = files;
   state.fileHasMore = false;
   state.fileNextOffset = files.length;
@@ -4461,12 +4464,12 @@ function fileShareHistoryCard(share) {
 function renderFileShareHistory() {
   const list = $('#file-share-history-list');
   if (!list) return;
-  const query = ($('#file-share-history-search')?.value || '').trim().toLocaleLowerCase('vi');
+  const query = ($('#file-share-history-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
   const status = $('#file-share-history-status')?.value || 'all';
   const filtered = fileShareHistory.filter((share) => {
     if (status !== 'all' && share.status !== status) return false;
     if (!query) return true;
-    return `${share.path || ''} ${share.recipientNames || ''} ${share.token || ''}`.toLocaleLowerCase('vi').includes(query);
+    return `${share.path || ''} ${share.recipientNames || ''} ${share.token || ''}`.toLocaleLowerCase(currentLocale()).includes(query);
   });
   const activeCount = fileShareHistory.filter((share) => share.status === 'active').length;
   const summary = $('#file-share-history-summary');
@@ -5173,7 +5176,7 @@ function renderFileMovePickerFolders(items = []) {
   const list = $('#file-move-picker-list');
   if (!list) return;
   const source = fileMovePickerState.source;
-  const folders = items.filter((item) => item.directory).sort((left, right) => String(left.name).localeCompare(String(right.name), 'vi', { sensitivity: 'base' }));
+  const folders = items.filter((item) => item.directory).sort((left, right) => window.RemoteeI18n?.compare(left.name, right.name, { sensitivity: 'base' }) || 0);
   if (!folders.length) {
     list.innerHTML = `<div class="file-move-picker-empty">${uiIcon('folder')}<strong>Không có thư mục con</strong><p>Bạn có thể chọn thư mục đang mở hoặc quay lại thư mục cha.</p></div>`;
     return;
@@ -5613,8 +5616,8 @@ async function uploadFiles(fileList, preserveDirectories = false, options = {}) 
 function renderShareUsers() {
   const list = $('#share-user-list');
   if (!list) return;
-  const query = ($('#share-user-search')?.value || '').trim().toLocaleLowerCase('vi');
-  const users = shareUsers.filter((user) => `${user.displayName} ${user.username}`.toLocaleLowerCase('vi').includes(query));
+  const query = ($('#share-user-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
+  const users = shareUsers.filter((user) => `${user.displayName} ${user.username}`.toLocaleLowerCase(currentLocale()).includes(query));
   list.innerHTML = users.length ? users.map((user) => `<label class="share-user-option">
     <input type="checkbox" value="${Number(user.id)}" ${shareRecipientSelection.has(Number(user.id)) ? 'checked' : ''}>
     <span class="share-user-avatar">${escapeHtml(initials(user.displayName))}</span>
@@ -5736,21 +5739,28 @@ async function revokeShareLink() {
 }
 
 function siteAccessPills(siteKeys = [], role = '') {
-  if (role === 'admin') return '<span class="state-pill active-pill">Tất cả site</span>';
-  if (!siteKeys.length) return '<span class="table-secondary">Chưa được cấp</span>';
+  if (role === 'admin') return `<span class="state-pill active-pill">${escapeHtml(tr('access.allSites'))}</span>`;
+  if (!siteKeys.length) return `<span class="table-secondary">${escapeHtml(tr('access.notGranted'))}</span>`;
   return siteKeys.map((siteKey) => `<span class="state-pill active-pill">${escapeHtml(siteKey)}</span>`).join(' ');
 }
 
 function renderMembers() {
   if (!isMounted('members')) return;
-  const query = ($('#member-search')?.value || '').trim().toLocaleLowerCase('vi');
+  const query = ($('#member-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
   const members = state.members.filter((member) => [member.displayName, member.username, member.hometown, member.education, member.description]
-    .some((value) => String(value || '').toLocaleLowerCase('vi').includes(query)));
-  $('#members-grid').innerHTML = members.length ? members.map((member) => `<button class="member-card" type="button" data-view-profile="${member.id}" aria-label="Xem hồ sơ ${escapeHtml(member.displayName)}">
-    <span class="member-avatar ${member.avatarUrl ? 'has-image' : ''}">${avatarMarkup(member.displayName, member.avatarUrl)}</span>
-    <span class="member-card-copy"><span class="member-card-heading"><strong>${escapeHtml(member.displayName)}</strong>${rolePill(member.role)}</span><small>@${escapeHtml(member.username)}</small><span class="member-card-description">${escapeHtml(member.description || 'Thành viên chưa bổ sung lời giới thiệu.')}</span><span class="member-card-meta">${member.hometown ? `⌖ ${escapeHtml(member.hometown)}` : '⌖ Chưa cập nhật quê quán'}${member.friendshipStatus === 'friend' ? ' · ✓ Bạn bè' : member.friendshipStatus === 'pending_sent' ? ' · Đã gửi lời mời' : member.friendshipStatus === 'pending_received' ? ' · Có lời mời mới' : ''}</span></span>
-    <span class="member-card-arrow" aria-hidden="true">→</span>
-  </button>`).join('') : `<p class="empty-state members-empty">${query ? 'Không tìm thấy thành viên phù hợp.' : 'Chưa có thành viên đang hoạt động.'}</p>`;
+    .some((value) => String(value || '').toLocaleLowerCase(currentLocale()).includes(query)));
+  $('#members-grid').innerHTML = members.length ? members.map((member) => {
+    const friendship = member.friendshipStatus === 'friend'
+      ? ` · ✓ ${tr('members.friend')}`
+      : member.friendshipStatus === 'pending_sent'
+        ? ` · ${tr('members.pendingSent')}`
+        : member.friendshipStatus === 'pending_received' ? ` · ${tr('members.pendingReceived')}` : '';
+    return `<button class="member-card" type="button" data-view-profile="${member.id}" aria-label="${escapeHtml(tr('members.viewProfile', { name: member.displayName }))}">
+      <span class="member-avatar ${member.avatarUrl ? 'has-image' : ''}">${avatarMarkup(member.displayName, member.avatarUrl)}</span>
+      <span class="member-card-copy"><span class="member-card-heading"><strong>${escapeHtml(member.displayName)}</strong>${rolePill(member.role)}</span><small>@${escapeHtml(member.username)}</small><span class="member-card-description">${escapeHtml(member.description || tr('profile.noDescription'))}</span><span class="member-card-meta">${member.hometown ? `⌖ ${escapeHtml(member.hometown)}` : `⌖ ${escapeHtml(tr('members.noHometown'))}`}${escapeHtml(friendship)}</span></span>
+      <span class="member-card-arrow" aria-hidden="true">→</span>
+    </button>`;
+  }).join('') : `<p class="empty-state members-empty">${escapeHtml(tr(query ? 'members.noMatches' : 'members.noActive'))}</p>`;
 }
 
 async function loadMembers() {
@@ -5764,9 +5774,9 @@ function renderProfile(profile) {
   if (!isMounted('profile')) return;
   const ownProfile = Number(profile.id) === Number(state.user.id);
   state.profile = profile;
-  $('#page-title').textContent = ownProfile ? 'Hồ sơ của tôi' : `Hồ sơ ${profile.displayName}`;
-  $('#profile-page-title').textContent = ownProfile ? 'Hồ sơ của tôi' : `Hồ sơ của ${profile.displayName}`;
-  $('#profile-page-subtitle').textContent = ownProfile ? 'Bổ sung thông tin để đồng đội hiểu hơn về bạn.' : 'Thông tin cá nhân được thành viên chia sẻ trong đội ngũ.';
+  $('#page-title').textContent = ownProfile ? tr('profile.myProfile') : tr('profile.pageFor', { name: profile.displayName });
+  $('#profile-page-title').textContent = ownProfile ? tr('profile.myProfile') : tr('profile.memberTitle', { name: profile.displayName });
+  $('#profile-page-subtitle').textContent = tr(ownProfile ? 'profile.ownHelp' : 'profile.memberShared');
   setAvatarElement($('#profile-avatar'), profile.displayName, profile.avatarUrl);
   const cover = $('#profile-cover');
   const coverImage = $('#profile-cover-image');
@@ -5777,10 +5787,10 @@ function renderProfile(profile) {
   $('#profile-username').textContent = `@${profile.username}`;
   $('#profile-role').className = `role-pill role-${profile.role}`;
   $('#profile-role').textContent = roleLabel(profile.role);
-  $('#profile-description').textContent = profile.description || 'Thành viên chưa bổ sung lời giới thiệu.';
+  $('#profile-description').textContent = profile.description || tr('profile.noDescription');
   $('#profile-date-of-birth').textContent = dateOnly(profile.dateOfBirth);
-  $('#profile-hometown').textContent = profile.hometown || 'Chưa cập nhật';
-  $('#profile-education').textContent = profile.education || 'Chưa cập nhật';
+  $('#profile-hometown').textContent = profile.hometown || tr('profile.noHometown');
+  $('#profile-education').textContent = profile.education || tr('profile.noEducation');
   $('#profile-created-at').textContent = dateTime(profile.createdAt);
   const messageButton = $('#profile-message-button');
   const friendButton = $('#profile-friend-button');
@@ -5796,17 +5806,17 @@ function renderProfile(profile) {
   if (!ownProfile) {
     const status = profile.friendshipStatus || 'none';
     if (status === 'friend') {
-      friendButton.innerHTML = `${profileFriendIcon('friend')}<span>Đã là bạn bè</span>`;
+      friendButton.innerHTML = `${profileFriendIcon('friend')}<span>${escapeHtml(tr('profile.alreadyFriends'))}</span>`;
       friendButton.disabled = true;
     } else if (status === 'pending_sent') {
-      friendButton.innerHTML = `${profileFriendIcon('cancel')}<span>Huỷ lời mời</span>`;
+      friendButton.innerHTML = `${profileFriendIcon('cancel')}<span>${escapeHtml(tr('profile.cancelRequest'))}</span>`;
       friendButton.classList.add('button-danger');
       friendButton.dataset.cancelFriendRequest = profile.friendshipRequestId;
     } else if (status === 'pending_received') {
-      friendButton.innerHTML = `${profileFriendIcon('accept')}<span>Chấp nhận lời mời</span>`;
+      friendButton.innerHTML = `${profileFriendIcon('accept')}<span>${escapeHtml(tr('profile.acceptInvitation'))}</span>`;
       friendButton.dataset.acceptFriendRequest = profile.friendshipRequestId;
     } else {
-      friendButton.innerHTML = `${profileFriendIcon('add')}<span>Kết bạn</span>`;
+      friendButton.innerHTML = `${profileFriendIcon('add')}<span>${escapeHtml(tr('profile.addFriend'))}</span>`;
       friendButton.dataset.sendFriendRequest = profile.id;
     }
   }
@@ -6653,7 +6663,7 @@ const fileImagePreview = $('#file-image-preview');
 const fileImageStage = $('#file-image-stage');
 fileImagePreview.addEventListener('load', () => {
   fileImageStage.classList.remove('is-loading');
-  $('#file-image-details').textContent = `${fileImagePreview.naturalWidth.toLocaleString('vi-VN')} × ${fileImagePreview.naturalHeight.toLocaleString('vi-VN')} px`;
+  $('#file-image-details').textContent = tr('storage.imageDimensions', { width: window.RemoteeI18n?.formatNumber(fileImagePreview.naturalWidth) || String(fileImagePreview.naturalWidth), height: window.RemoteeI18n?.formatNumber(fileImagePreview.naturalHeight) || String(fileImagePreview.naturalHeight) });
   fitImageViewer();
 });
 fileImagePreview.addEventListener('error', () => {
@@ -6813,6 +6823,8 @@ document.addEventListener('remotee-language-change', () => {
   }
   if (isMounted('activity')) renderAudit();
   if (isMounted('files')) renderFiles();
+  if (isMounted('members')) renderMembers();
+  if (isMounted('profile') && state.profile) renderProfile(state.profile);
   if (isMounted('users')) void loadAccessControl().catch((error) => toast(error.message));
 });
 window.RemoteeCommandBridge = {
