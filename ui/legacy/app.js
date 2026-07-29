@@ -5006,6 +5006,8 @@ document.addEventListener('click', async (event) => {
   }
   if(event.target.matches('[data-close-security-reauth]')||event.target===$('#security-reauth-modal')) closeSecurityReauth(true);
   if (isMounted('files')) {
+  const legacyFileBrowser = !document.querySelector('[data-react-files="true"]') || isClientFileVolume();
+  if (legacyFileBrowser) {
   if (event.target.closest('#pause-upload-button')) pauseUpload();
   if (event.target.closest('#resume-upload-button')) resumeUpload();
   if (event.target.closest('#cancel-upload-button')) { if (activeArchiveJob) cancelArchiveDownload(); else cancelUpload(); }
@@ -5041,6 +5043,7 @@ document.addEventListener('click', async (event) => {
   if (clientFileDownload) downloadClientFile(clientFileDownload.dataset.clientFileDownload);
   const fileOpen = event.target.closest('[data-file-open]');
   if (fileOpen) { openDirectory(fileOpen.dataset.fileOpen); closeFileActionMenu(); }
+  }
   if (event.target.closest('#refresh-file-volumes')) {
     loadFileVolumes().then(() => toast('Đã quét lại các ổ đĩa.', 'success'));
   }
@@ -5051,6 +5054,7 @@ document.addEventListener('click', async (event) => {
   if (copyHistoryShare) copyFileShareHistoryLink(copyHistoryShare.dataset.fileShareHistoryCopy);
   const revokeHistoryShare = event.target.closest('[data-file-share-history-revoke]');
   if (revokeHistoryShare) revokeFileShareHistoryLink(revokeHistoryShare.dataset.fileShareHistoryRevoke);
+  if (legacyFileBrowser) {
   if (event.target.closest('#file-paste-button')) pasteFileClipboard();
   if (event.target.closest('#file-clear-clipboard-button')) clearFileClipboard();
   if (event.target.closest('#file-up-button')) openDirectory(parentDirectory(state.filePath));
@@ -5073,6 +5077,7 @@ document.addEventListener('click', async (event) => {
   if (fileRename) { openFileModal('rename', state.files.find((file) => file.path === fileRename.dataset.fileRename)); closeFileActionMenu(); }
   const fileDelete = event.target.closest('[data-file-delete]');
   if (fileDelete) { deleteFile(fileDelete.dataset.fileDelete); closeFileActionMenu(); }
+  }
   const fileShare = event.target.closest('[data-file-share]');
   if (fileShare) { openShareModal(fileShare.dataset.fileShare); closeFileActionMenu(); }
   if (event.target.closest('#file-info-create-share')) createFileInfoShare();
@@ -5104,6 +5109,8 @@ document.addEventListener('click', async (event) => {
     if (event.target.matches('[data-close-site-modal]') || event.target === $('#site-modal')) closeSiteModal();
   }
   if (isMounted('files')) {
+  const legacyFileViewer = !document.querySelector('[data-react-files="true"]') || isClientFileVolume();
+  if (legacyFileViewer) {
   if (event.target.matches('[data-close-file-modal]') || event.target === $('#file-modal')) closeFileModal();
   if (event.target.closest('#file-text-save')) saveTextEditor();
   if (event.target.matches('[data-close-file-text]') || event.target === $('#file-text-modal')) closeTextEditor();
@@ -5122,15 +5129,23 @@ document.addEventListener('click', async (event) => {
   if (event.target.closest('#file-video-pip')) void toggleVideoPictureInPicture();
   if (event.target.closest('#file-video-fullscreen')) toggleVideoFullscreen();
   if (event.target.matches('[data-close-file-info-modal]') || event.target === $('#file-info-modal')) closeFileInfoModal();
+  }
   if (event.target.matches('[data-close-file-share-history]') || event.target === $('#file-share-history-modal')) closeFileShareHistory();
   if (event.target.matches('[data-close-share-modal]') || event.target === $('#share-modal')) closeShareModal();
   }
 });
 
-document.addEventListener('dragstart', beginServerFileDrag);
-document.addEventListener('dragend', endServerFileDrag);
+document.addEventListener('dragstart', (event) => {
+  if (document.querySelector('[data-react-files="true"]') && !isClientFileVolume()) return;
+  beginServerFileDrag(event);
+});
+document.addEventListener('dragend', (event) => {
+  if (document.querySelector('[data-react-files="true"]') && !isClientFileVolume()) return;
+  endServerFileDrag(event);
+});
 
 document.addEventListener('dragenter', (event) => {
+  if (document.querySelector('[data-react-files="true"]') && !isClientFileVolume()) return;
   const mode = fileTransferMode(event.dataTransfer);
   if (!isMounted('files') || !mode) return;
   const targetElement = dragPointElement(event);
@@ -5141,6 +5156,7 @@ document.addEventListener('dragenter', (event) => {
 });
 
 document.addEventListener('dragover', (event) => {
+  if (document.querySelector('[data-react-files="true"]') && !isClientFileVolume()) return;
   const mode = fileTransferMode(event.dataTransfer);
   if (!isMounted('files') || !mode) return;
   const targetElement = dragPointElement(event);
@@ -5155,6 +5171,7 @@ document.addEventListener('dragover', (event) => {
 });
 
 document.addEventListener('dragleave', (event) => {
+  if (document.querySelector('[data-react-files="true"]') && !isClientFileVolume()) return;
   if (!isMounted('files') || !fileTransferMode(event.dataTransfer)) return;
   const targetElement = dragEventElement(event);
   if (!targetElement?.closest('.files-workspace')) return;
@@ -5163,6 +5180,7 @@ document.addEventListener('dragleave', (event) => {
 });
 
 document.addEventListener('drop', (event) => {
+  if (document.querySelector('[data-react-files="true"]') && !isClientFileVolume()) return;
   const mode = fileTransferMode(event.dataTransfer);
   if (!isMounted('files') || !mode) return;
   const targetElement = dragPointElement(event);
@@ -5620,6 +5638,13 @@ window.RemoteeCommandBridge = {
     window.RemoteeReactScreens?.navigateFiles?.('samba', target, path);
     return true;
   },
+  previewFile: async (path, volume = 'samba') => {
+    const normalized = normalizeFilePath(path);
+    await navigate('files', { filePath: parentDirectory(normalized), fileVolumeId: volume });
+    window.RemoteeReactScreens?.navigateFiles?.(volume, parentDirectory(normalized), normalized);
+    window.RemoteeReactScreens?.previewFile?.(volume, normalized);
+    return true;
+  },
   shareFile: async (item) => {
     const path = normalizeFilePath(item?.path || '');
     if (!path) throw new Error('Không xác định được tệp hoặc thư mục cần chia sẻ.');
@@ -5654,9 +5679,6 @@ window.RemoteeCommandBridge = {
   },
   reportDashboardMetricsError: (message) => monitorMetricsConnectionFailure(message),
   mountFilesCompatibility: () => {
-    mountFileViewerControls();
-    renderFileClipboardActions();
-    restoreTransferPanel();
     window.RemoteePrivateDrive?.mount?.();
   },
   syncFilesState: (snapshot = {}) => {
@@ -5669,7 +5691,6 @@ window.RemoteeCommandBridge = {
     state.fileHasMore = Boolean(snapshot.hasMore);
     state.fileNextOffset = Number(snapshot.nextOffset) || state.files.length;
     state.fileViewMode = snapshot.view === 'grid' ? 'grid' : 'list';
-    renderFileClipboardActions();
     if ($('#file-root')) $('#file-root').textContent = snapshot.root || currentFileVolume()?.label || 'File Workspace';
   }
 };

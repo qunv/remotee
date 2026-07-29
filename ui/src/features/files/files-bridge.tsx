@@ -36,3 +36,7 @@ export async function refreshFiles(): Promise<void> {
 export function navigateFiles(volume: string, path: string, highlight = ''): void {
   dispatchAfterCommit('remotee-react-files-navigate', { volume, path, highlight });
 }
+
+export function previewFile(volume: string, path: string): void {
+  dispatchAfterCommit('remotee-react-files-preview', { volume, path });
+}

@@ -28,6 +28,7 @@ interface RemoteeReactScreens {
   unmountFiles: () => void;
   refreshFiles: () => Promise<void>;
   navigateFiles: (volume: string, path: string, highlight?: string) => void;
+  previewFile: (volume: string, path: string) => void;
 }
 
 interface RemoteeCommandBridge {
@@ -44,6 +45,7 @@ interface RemoteeCommandBridge {
   reportDashboardMetrics?: (metrics: unknown) => void;
   reportDashboardMetricsError?: (message: string) => void;
   mountFilesCompatibility?: () => void;
+  previewFile?: (path: string, volume?: string) => Promise<boolean>;
   syncFilesState?: (snapshot: {
     items: Array<{ name: string; path: string; directory: boolean; size: number; modifiedAt: string; type?: string }>;
     volumes: Array<{ id: string; label: string; kind: string; removable: boolean; writable: boolean; totalBytes: number; availableBytes: number }>;

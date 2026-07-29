@@ -80,3 +80,57 @@
 .react-legacy-file-workflows { display:contents; }
 @media(max-width:900px){.react-files-toolbar .storage-toolbar-primary{align-items:stretch}.react-files-toolbar .ui-search-field{width:100%}.react-file-info-grid{grid-template-columns:1fr}}
 @media(max-width:680px){.react-file-modal-backdrop{padding:0}.react-file-info-modal,.react-file-preview-modal{width:100%;height:100dvh;max-height:none;border-radius:0}.react-file-info-modal>header,.react-file-preview-modal>header{flex-direction:column}.react-preview-actions{width:100%;flex-wrap:wrap}.react-document-preview{min-height:calc(100dvh - 150px)}}
+
+/* React Files mutations and transfers */
+.react-file-form-modal,.react-text-editor-modal { display:grid; width:min(620px,calc(100vw - 36px)); max-height:calc(100dvh - 36px); overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--surface); box-shadow:var(--shadow-overlay); }
+.react-file-form-modal form,.react-text-editor-modal { min-height:0; }
+.react-file-form-modal form { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+.react-file-form-modal header,.react-text-editor-modal>header { display:flex; padding:15px 17px; align-items:flex-start; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); }
+.react-file-form-title { display:flex; align-items:center; gap:11px; }
+.react-file-form-title>span { display:grid; width:38px; height:38px; border-radius:10px; color:var(--primary); background:var(--primary-soft); place-items:center; }
+.react-file-form-title svg { width:18px; height:18px; }
+.react-file-form-modal h3,.react-text-editor-modal h3,.react-file-form-modal p,.react-text-editor-modal p { margin:0; }
+.react-file-form-modal form>label { display:grid; margin:18px; gap:6px; color:var(--ink-soft); font-size:9px; font-weight:700; }
+.react-file-form-modal input { min-height:39px; }
+.react-file-form-modal footer,.react-text-editor-modal>footer { display:flex; padding:12px 16px; justify-content:flex-end; gap:8px; border-top:1px solid var(--line); }
+.react-file-move-modal { width:min(760px,calc(100vw - 36px)); grid-template-rows:auto auto auto minmax(0,1fr) auto; }
+.react-file-move-modal>header { grid-row:1; }
+.react-move-breadcrumb { display:flex; min-height:42px; padding:7px 14px; align-items:center; gap:4px; overflow-x:auto; border-bottom:1px solid var(--line); }
+.react-move-breadcrumb span,.react-move-breadcrumb button { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+.react-move-breadcrumb button { border:0; color:var(--ink-soft); background:transparent; cursor:pointer; }
+.react-move-breadcrumb svg { width:13px; height:13px; }
+.react-move-toolbar { display:flex; padding:10px 14px; align-items:center; justify-content:space-between; gap:10px; border-bottom:1px solid var(--line); }
+.react-move-list { display:grid; min-height:260px; padding:12px; align-content:start; gap:6px; overflow:auto; }
+.react-move-list>button { display:flex; padding:10px; align-items:center; gap:10px; border:1px solid var(--line); border-radius:8px; color:var(--ink); background:var(--surface); text-align:left; cursor:pointer; }
+.react-move-list>button:hover { border-color:var(--primary); background:var(--primary-soft); }
+.react-move-list>button svg { width:18px; height:18px; color:#a96d0a; }
+.react-move-list>button span,.react-move-list>button strong,.react-move-list>button small { display:block; }
+.react-move-list>button small { margin-top:2px; color:var(--muted); }
+.react-text-editor-modal { width:min(1120px,calc(100vw - 36px)); height:min(820px,calc(100dvh - 36px)); grid-template-rows:auto auto auto minmax(0,1fr) auto; }
+.react-text-editor-status { display:flex; padding:8px 15px; justify-content:space-between; gap:10px; color:var(--muted); border-bottom:1px solid var(--line); background:var(--surface-subtle); font-size:9px; }
+.react-text-editor-modal>textarea { width:100%; min-height:0; padding:17px; resize:none; border:0; border-radius:0; color:var(--ink); background:var(--surface); font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.react-text-editor-modal>textarea:focus { outline:2px solid var(--focus-ring); outline-offset:-2px; }
+.react-text-conflict { display:flex; margin:10px 14px 0; align-items:center; gap:10px; }
+.react-text-conflict>div { flex:1; }
+.react-text-conflict p { margin-top:3px; }
+.react-file-clipboard { display:flex; min-height:36px; padding:4px 5px 4px 10px; align-items:center; gap:7px; border:1px solid var(--primary); border-radius:9px; color:var(--primary); background:var(--primary-soft); }
+.react-file-clipboard>span { max-width:180px; overflow:hidden; font-size:9px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+.react-file-transfer-panel { position:fixed; z-index:70; right:18px; bottom:18px; display:grid; width:min(410px,calc(100vw - 36px)); padding:14px; gap:11px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--surface); box-shadow:var(--shadow-overlay); }
+.react-file-transfer-panel>header,.react-transfer-meta,.react-transfer-message { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.react-file-transfer-panel h4,.react-file-transfer-panel p { margin:0; }
+.react-transfer-message { justify-content:flex-start; }
+.react-transfer-message>span svg { width:20px; height:20px; }
+.react-transfer-message>div { min-width:0; flex:1; }
+.react-transfer-message strong,.react-transfer-message small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.react-transfer-message small { margin-top:3px; color:var(--muted); }
+.react-transfer-track { height:6px; overflow:hidden; border-radius:999px; background:var(--surface-subtle); }
+.react-transfer-track>span { display:block; height:100%; border-radius:inherit; background:var(--primary); transition:width var(--motion-fast); }
+.react-file-transfer-panel.is-ready .react-transfer-track>span { background:var(--success); }
+.react-file-transfer-panel.is-failed .react-transfer-track>span,.react-file-transfer-panel.is-cancelled .react-transfer-track>span { background:var(--danger); }
+.react-transfer-meta>div { display:flex; gap:7px; }
+.react-file-drop-overlay { position:fixed; z-index:65; inset:calc(var(--topbar-height,64px) + 18px) 18px 18px calc(var(--sidebar-width,230px) + 18px); display:grid; pointer-events:none; opacity:0; border:2px dashed var(--primary); border-radius:var(--radius-xl); color:var(--primary); background:color-mix(in srgb,var(--surface) 88%,transparent); backdrop-filter:blur(6px); place-items:center; align-content:center; gap:8px; transition:opacity var(--motion-fast); }
+.react-file-drop-overlay.is-visible { opacity:1; }
+.react-file-drop-overlay svg { width:48px; height:48px; }
+.react-file-drop-overlay strong { font-size:18px; }
+[data-react-file-directory].is-file-drop-target { outline:2px solid var(--primary); outline-offset:2px; }
+@media(max-width:760px){.react-file-form-modal,.react-text-editor-modal,.react-file-move-modal{width:100%;height:100dvh;max-height:none;border-radius:0}.react-file-transfer-panel{right:8px;bottom:8px;width:calc(100vw - 16px)}.react-file-drop-overlay{inset:72px 8px 8px}.react-file-clipboard>span{display:none}}

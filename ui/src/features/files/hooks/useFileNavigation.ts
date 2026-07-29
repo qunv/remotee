@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { normalizeFilePath, parentDirectory } from '../files-model';
 
 function readLocation(): { volume: string; path: string } {
@@ -33,13 +33,11 @@ export function useFileNavigation() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  return {
-    volume,
-    path,
-    open: (nextPath: string) => updateLocation(volume, nextPath),
-    up: () => updateLocation(volume, parentDirectory(path)),
-    selectVolume: (nextVolume: string) => updateLocation(nextVolume, ''),
-    reveal: (nextVolume: string, itemPath: string) => updateLocation(nextVolume, parentDirectory(itemPath)),
-    replace: (nextVolume: string, nextPath: string) => updateLocation(nextVolume, nextPath, 'replace'),
-  };
+  const open = useCallback((nextPath: string) => updateLocation(volume, nextPath), [updateLocation, volume]);
+  const up = useCallback(() => updateLocation(volume, parentDirectory(path)), [path, updateLocation, volume]);
+  const selectVolume = useCallback((nextVolume: string) => updateLocation(nextVolume, ''), [updateLocation]);
+  const reveal = useCallback((nextVolume: string, itemPath: string) => updateLocation(nextVolume, parentDirectory(itemPath)), [updateLocation]);
+  const replace = useCallback((nextVolume: string, nextPath: string) => updateLocation(nextVolume, nextPath, 'replace'), [updateLocation]);
+
+  return useMemo(() => ({ volume, path, open, up, selectVolume, reveal, replace }), [open, path, replace, reveal, selectVolume, up, volume]);
 }

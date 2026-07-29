@@ -1,18 +1,18 @@
 import { useMemo } from 'react';
 import filesDocument from '../../../../legacy/screens/files.html?raw';
 
+const retainedWorkflowIds = ['file-share-history-modal', 'share-modal'];
+
 function extractWorkflowMarkup(source: string): string {
   const documentNode = new DOMParser().parseFromString(source, 'text/html');
-  const selectors = [
-    '#file-upload-progress',
-    '#file-drop-overlay',
-    '#file-workflow-modal-host',
-    '#file-context-menu',
-    '#file-viewer-modal-host',
-    '#folder-upload-input',
-    '#file-upload-input',
-  ];
-  return selectors.map((selector) => documentNode.querySelector(selector)?.outerHTML ?? '').join('');
+  const sourceHost = documentNode.querySelector<HTMLElement>('#file-workflow-modal-host');
+  if (!sourceHost) return '';
+  const host = sourceHost.cloneNode(false) as HTMLElement;
+  retainedWorkflowIds.forEach((id) => {
+    const panel = documentNode.getElementById(id);
+    if (panel) host.append(panel.cloneNode(true));
+  });
+  return host.outerHTML;
 }
 
 export function LegacyFileWorkflows() {

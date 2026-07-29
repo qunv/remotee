@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, LoaderCircle, RotateCw, ServerCog } from 'lucide-react';
 import legacyDocument from '../../../legacy/index.html?raw';
 import { mountDashboard, refreshDashboard, unmountDashboard } from '../dashboard/dashboard-bridge';
-import { mountFiles, navigateFiles, refreshFiles, unmountFiles } from '../files/files-bridge';
+import { mountFiles, navigateFiles, previewFile, refreshFiles, unmountFiles } from '../files/files-bridge';
 import {
   focusContainer,
   mountContainers,
@@ -95,6 +95,7 @@ export function LegacyApplication() {
       unmountFiles,
       refreshFiles,
       navigateFiles,
+      previewFile,
     };
     return () => {
       unmountDashboard();

@@ -1,0 +1,93 @@
+import { QueryNotice } from '../../../components/ui';
+import type { FileItem } from '../files-api';
+import { parentDirectory } from '../files-model';
+import type { useExternalFileDrop } from '../hooks/useExternalFileDrop';
+import type { useFileNavigation } from '../hooks/useFileNavigation';
+import type { useFilesOperations } from '../hooks/useFilesOperations';
+import type { useFilesWorkspaceData } from '../hooks/useFilesWorkspaceData';
+import { FileBreadcrumbs } from './FileBreadcrumbs';
+import { FileBrowser } from './FileBrowser';
+import { FilesToolbar } from './FilesToolbar';
+import { LegacyFileWorkflows } from './LegacyFileWorkflows';
+import { PrivateDriveCommandbar } from './PrivateDriveCommandbar';
+
+type Navigation = ReturnType<typeof useFileNavigation>;
+type WorkspaceData = ReturnType<typeof useFilesWorkspaceData>;
+type Operations = ReturnType<typeof useFilesOperations>;
+type DropHandlers = ReturnType<typeof useExternalFileDrop>;
+
+export function FilesWorkspace({ navigation, data, operations, drop, onPreview, onInfo }: {
+  navigation: Navigation;
+  data: WorkspaceData;
+  operations: Operations;
+  drop: DropHandlers;
+  onPreview: (item: FileItem) => void;
+  onInfo: (item: FileItem) => void;
+}) {
+  const openItem = (item: FileItem) => {
+    if (data.serverSearch) {
+      navigation.open(item.directory ? item.path : parentDirectory(item.path));
+      data.setSearch('');
+      return;
+    }
+    navigation.open(item.path);
+  };
+
+  return <section className="storage-workspace react-files-page" data-react-files="true" aria-busy={data.fetching} onDragEnter={drop.onDragEnter} onDragOver={drop.onDragOver} onDragLeave={drop.onDragLeave} onDrop={drop.onDrop}>
+    <FilesToolbar
+      root={data.root}
+      count={data.items.length}
+      hasMore={data.hasMore}
+      mode={data.canModify ? 'Quản lý' : 'Chỉ xem và tải xuống'}
+      volume={navigation.volume}
+      volumes={data.volumes}
+      view={data.view}
+      search={data.search}
+      canModify={data.canModify}
+      canShare={data.canShare}
+      path={navigation.path}
+      fetching={data.fetching}
+      clipboardLabel={operations.clipboard.clipboard ? `${operations.clipboard.clipboard.mode === 'copy' ? 'Sao chép' : 'Di chuyển'}: ${operations.clipboard.clipboard.item.name}` : undefined}
+      pasteAllowed={operations.clipboard.validation.allowed && !operations.mutationBusy}
+      onVolume={navigation.selectVolume}
+      onView={data.setView}
+      onSearch={data.setSearch}
+      onUp={navigation.up}
+      onRefresh={() => void data.refresh()}
+      onCreate={operations.openCreate}
+      onUpload={(files) => void operations.transfer.upload(files)}
+      onFolderUpload={(files) => void operations.transfer.upload(files)}
+      onPaste={operations.clipboard.paste}
+      onClearClipboard={operations.clipboard.clear}
+    />
+
+    <PrivateDriveCommandbar />
+    <div className="files-workspace">
+      <LegacyFileWorkflows />
+      {!data.serverSearch ? <FileBreadcrumbs root={data.listing?.root || data.root} path={navigation.path} onOpen={navigation.open} /> : null}
+      {data.errors.map((error, index) => <QueryNotice error={error} fallback="Không thể tải File Workspace." key={index} />)}
+      <FileBrowser
+        items={data.items}
+        volume={navigation.volume}
+        view={data.view}
+        canModify={data.canModify}
+        canShare={data.canShare}
+        loading={data.loading}
+        hasMore={data.hasMore}
+        loadingMore={data.loadingMore}
+        onOpen={(path) => openItem({ name: path.split('/').at(-1) || path, path, directory: true, size: 0, modifiedAt: '' })}
+        onPreview={onPreview}
+        onInfo={onInfo}
+        onEdit={operations.openEditor}
+        onArchive={(item) => void operations.transfer.archive(item)}
+        onRename={operations.openRename}
+        onCopy={operations.clipboard.selectCopy}
+        onCut={operations.clipboard.selectMove}
+        onMove={operations.openMove}
+        onDelete={(item) => void operations.mutations.deleteItem(item)}
+        onMoveDrop={(source, destination) => void operations.moveDrop(source, destination)}
+        onMore={() => void data.fetchMore()}
+      />
+    </div>
+  </section>;
+}

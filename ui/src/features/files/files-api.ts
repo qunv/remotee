@@ -120,3 +120,61 @@ export const filesApi = {
   mediaUrl: (volume: string, path: string) => fileUrl('/api/files/media', volume, { path }),
   officePreviewUrl: (path: string) => `/api/drive/office-preview?${new URLSearchParams({ path })}`,
 };
+
+export interface FileMutationResponse {
+  ok: boolean;
+  path?: string;
+  trashed?: boolean;
+  trashItem?: Record<string, unknown>;
+}
+
+export interface TextWriteResponse {
+  ok: boolean;
+  size: number;
+  modifiedAt: string;
+  revision: string;
+}
+
+export interface ArchiveJob {
+  id: string;
+  sourcePath: string;
+  downloadName: string;
+  phase: 'queued' | 'scanning' | 'compressing' | 'ready' | 'failed' | 'cancelled' | string;
+  message: string;
+  currentItem: string;
+  totalBytes: number;
+  processedBytes: number;
+  archiveBytes: number;
+  totalFiles: number;
+  processedFiles: number;
+  percent: number;
+  ready: boolean;
+  cancellable: boolean;
+  downloadUrl?: string;
+}
+
+export interface ArchiveResponse {
+  job: ArchiveJob;
+}
+
+export interface UploadResponse {
+  ok: boolean;
+  path: string;
+}
+
+export function fileEndpoint(endpoint: string, volume: string, parameters: Record<string, string | number | undefined> = {}): string {
+  return fileUrl(endpoint, volume, parameters);
+}
+
+export const fileMutationsApi = {
+  createDirectory: (volume: string, path: string, name: string) => apiRequest<FileMutationResponse>(fileUrl('/api/files/directories', volume), { method: 'POST', body: JSON.stringify({ path, name }) }),
+  rename: (volume: string, path: string, name: string) => apiRequest<FileMutationResponse>(fileUrl('/api/files', volume), { method: 'PUT', body: JSON.stringify({ path, name }) }),
+  delete: (volume: string, path: string) => apiRequest<FileMutationResponse>(fileUrl('/api/files', volume, { path }), { method: 'DELETE' }),
+  move: (volume: string, path: string, destinationPath: string) => apiRequest<FileMutationResponse>(fileUrl('/api/files/move', volume), { method: 'POST', body: JSON.stringify({ path, destinationPath }) }),
+  copy: (volume: string, path: string, destinationPath: string) => apiRequest<FileMutationResponse>(fileUrl('/api/files/copy', volume), { method: 'POST', body: JSON.stringify({ path, destinationPath }) }),
+  saveText: (volume: string, payload: { path: string; content: string; revision: string }) => apiRequest<TextWriteResponse>(fileUrl('/api/files/text', volume), { method: 'PUT', body: JSON.stringify(payload) }),
+  startArchive: (volume: string, path: string) => apiRequest<ArchiveResponse>(fileUrl('/api/files/archive', volume), { method: 'POST', body: JSON.stringify({ path }) }),
+  archiveStatus: (id: string) => apiRequest<ArchiveResponse>(`/api/files/archive/${encodeURIComponent(id)}`),
+  cancelArchive: (id: string) => apiRequest<{ ok: boolean }>(`/api/files/archive/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  archiveDownloadUrl: (id: string) => `/api/files/archive/${encodeURIComponent(id)}/download`,
+};

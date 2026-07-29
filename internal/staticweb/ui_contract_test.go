@@ -257,7 +257,7 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("React Files browser missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"data-react-file-info", "data-react-file-preview", "data-file-share", "data-file-delete"} {
+	for _, marker := range []string{"data-react-file-info", "data-react-file-preview", "data-file-share", "data-react-file-delete"} {
 		if !strings.Contains(actions, marker) {
 			t.Errorf("React Files actions missing %q", marker)
 		}
@@ -275,6 +275,16 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	if !strings.Contains(compatibility, "dangerouslySetInnerHTML") || !strings.Contains(compatibility, "extractWorkflowMarkup") {
 		t.Fatal("Files compatibility workflows must be isolated in one explicit component")
 	}
+	for _, retained := range []string{"file-share-history-modal", "share-modal"} {
+		if !strings.Contains(compatibility, retained) {
+			t.Errorf("Files compatibility component missing retained sharing overlay %q", retained)
+		}
+	}
+	for _, removed := range []string{"file-modal", "file-move-picker-modal", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "file-upload-progress", "file-drop-overlay"} {
+		if strings.Contains(compatibility, `"`+removed+`"`) {
+			t.Errorf("Files compatibility component still retains migrated overlay %q", removed)
+		}
+	}
 	if strings.Contains(page, "dangerouslySetInnerHTML") || strings.Contains(browser, "dangerouslySetInnerHTML") || strings.Contains(preview, "dangerouslySetInnerHTML") {
 		t.Fatal("React Files browser and preview must be expressed as TSX components")
 	}
@@ -285,6 +295,60 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	}
 	if strings.Contains(legacy, "template: '/assets/screens/files.html'") {
 		t.Fatal("Files route must not fetch the legacy screen template")
+	}
+}
+
+func TestFilesServerMutationsAreOwnedByReact(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "files")
+	page := readUIFile(t, featureRoot, "FilesPage.tsx")
+	api := readUIFile(t, featureRoot, "files-api.ts")
+	mutations := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFileMutations.ts")
+	upload := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFileUpload.ts")
+	archive := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFileArchive.ts")
+	clipboard := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFileClipboard.ts")
+	editor := readUIFile(t, filepath.Join(featureRoot, "components"), "TextEditorModal.tsx")
+	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+
+	for _, marker := range []string{"useFilesOperations", "FileMutationModal", "MovePickerModal", "TextEditorModal", "TransferPanel", "FileDropOverlay"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("React Files mutation composition missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/files/directories", "/api/files/move", "/api/files/copy", "/api/files/text", "/api/files/archive", "/api/files/upload"} {
+		if !strings.Contains(api, endpoint) && !strings.Contains(upload, endpoint) {
+			t.Errorf("typed Files mutation API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"useQueryClient", "createDirectory", "rename", "deleteItem", "confirmFileAction"} {
+		if !strings.Contains(mutations, marker) {
+			t.Errorf("React Files mutation hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"XMLHttpRequest", "FormData", "reauthRequired", "overwrite", "pause", "resume", "cancel"} {
+		if !strings.Contains(upload, marker) {
+			t.Errorf("React Files upload hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"startArchive", "archiveStatus", "cancelArchive", "archiveDownloadUrl"} {
+		if !strings.Contains(archive, marker) {
+			t.Errorf("React Files archive hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"selectCopy", "selectMove", "paste", "destinationPath"} {
+		if !strings.Contains(clipboard, marker) {
+			t.Errorf("React Files clipboard hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"revision", "ApiError", "setConflict(true)", "setQueryData", "react-text-editor-modal"} {
+		if !strings.Contains(editor, marker) {
+			t.Errorf("React Files text editor missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"legacyFileBrowser", "legacyFileViewer", "document.querySelector('[data-react-files=\"true\"]')"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Files fallback guard missing %q", marker)
+		}
 	}
 }
 

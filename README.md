@@ -82,10 +82,11 @@ make ui-typecheck
 make ui-build     # tạo ui/dist cho Go static server
 make ui-check
 make ui-shell-smoke  # Chrome headless: shell, Dashboard, Docker views/modals, Back, theme và logout
-make ui-files-smoke  # Chrome headless: Files browser, preview, inspector, Back và compatibility workflows
+make ui-files-smoke           # Files browser, preview, inspector, Back và compatibility workflows
+make ui-file-mutations-smoke  # create/upload/edit/copy/move/archive/delete với cleanup chọn lọc
 ```
 
-UI mới nằm trong `ui/src`. React hiện sở hữu login, toàn bộ authenticated application shell, Dashboard, Docker/Containers và phần read-only của Files domain. Files browser dùng typed pagination/search, list/grid, breadcrumb, metadata inspector và text/image/video/audio/PDF/Office preview; mutation, sharing và Private Drive workflow vẫn được cô lập sau một compatibility component duy nhất cho đến các commit tiếp theo. Dashboard và Docker không còn tải HTML/CSS legacy tương ứng. React API client kế thừa security re-auth: response `428 reauthRequired` mở global re-auth overlay rồi retry request đúng một lần. Các domain chưa chuyển vẫn được cô lập trong `ui/legacy` qua compatibility boundary.
+UI mới nằm trong `ui/src`. React hiện sở hữu login, toàn bộ authenticated application shell, Dashboard, Docker/Containers và server Files workspace. Files dùng typed pagination/search, list/grid, breadcrumb, metadata inspector, text/image/video/audio/PDF/Office preview, create/rename/delete, copy/cut/paste, move picker, text revision editing, upload/folder upload, drag/drop và ZIP archive jobs. Compatibility component chỉ còn sharing overlays; client File System Access và Private Drive workflow sẽ được chuyển ở các commit tiếp theo. Dashboard và Docker không còn tải HTML/CSS legacy tương ứng. React API client kế thừa security re-auth: response `428 reauthRequired` mở global re-auth overlay rồi retry request đúng một lần. Các domain chưa chuyển vẫn được cô lập trong `ui/legacy` qua compatibility boundary.
 
 ## Development gates
 
@@ -93,6 +94,7 @@ UI mới nằm trong `ui/src`. React hiện sở hữu login, toàn bộ authent
 make ui-check
 make ui-shell-smoke
 make ui-files-smoke
+make ui-file-mutations-smoke
 gofmt -w .
 go test ./...
 go test -race ./...
