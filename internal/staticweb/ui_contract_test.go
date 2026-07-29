@@ -224,6 +224,70 @@ func TestContainersDomainIsOwnedByReactQuery(t *testing.T) {
 	}
 }
 
+func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "files")
+	page := readUIFile(t, featureRoot, "FilesPage.tsx")
+	api := readUIFile(t, featureRoot, "files-api.ts")
+	bridge := readUIFile(t, featureRoot, "files-bridge.tsx")
+	browser := readUIFile(t, filepath.Join(featureRoot, "components"), "FileBrowser.tsx")
+	actions := readUIFile(t, filepath.Join(featureRoot, "components"), "FileActions.tsx")
+	preview := readUIFile(t, filepath.Join(featureRoot, "components"), "FilePreviewModal.tsx")
+	commandbar := readUIFile(t, filepath.Join(featureRoot, "components"), "PrivateDriveCommandbar.tsx")
+	compatibility := readUIFile(t, filepath.Join(featureRoot, "components"), "LegacyFileWorkflows.tsx")
+	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+
+	for _, marker := range []string{"useInfiniteQuery", "data-react-files=\"true\"", "FileBrowser", "FileInfoModal", "FilePreviewModal", "LegacyFileWorkflows", "syncFilesState"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("React Files page missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/storage/volumes", "/api/files", "/api/files/search", "/api/files/info", "/api/files/text", "/api/files/media", "/api/files/download", "/api/files/video-progress", "/api/drive/office-preview"} {
+		if !strings.Contains(api, endpoint) {
+			t.Errorf("typed Files API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"createRoot", "QueryClientProvider", "FilesPage", "invalidateQueries", "navigateFiles"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("Files bridge missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"function FileTable", "function FileGrid", "FileActions", "data-file-item-path"} {
+		if !strings.Contains(browser, marker) {
+			t.Errorf("React Files browser missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"data-react-file-info", "data-react-file-preview", "data-file-share", "data-file-delete"} {
+		if !strings.Contains(actions, marker) {
+			t.Errorf("React Files actions missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"function TextPreview", "function ImagePreview", "function VideoPreview", "function DocumentPreview"} {
+		if !strings.Contains(preview, marker) {
+			t.Errorf("React Files preview missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"private-drive-commandbar", "data-drive-view", "private-drive-search-form"} {
+		if !strings.Contains(commandbar, marker) {
+			t.Errorf("React Private Drive commandbar missing %q", marker)
+		}
+	}
+	if !strings.Contains(compatibility, "dangerouslySetInnerHTML") || !strings.Contains(compatibility, "extractWorkflowMarkup") {
+		t.Fatal("Files compatibility workflows must be isolated in one explicit component")
+	}
+	if strings.Contains(page, "dangerouslySetInnerHTML") || strings.Contains(browser, "dangerouslySetInnerHTML") || strings.Contains(preview, "dangerouslySetInnerHTML") {
+		t.Fatal("React Files browser and preview must be expressed as TSX components")
+	}
+	for _, marker := range []string{"reactScreen: 'files'", "RemoteeReactScreens?.unmountFiles", "RemoteeReactScreens?.refreshFiles", "RemoteeReactScreens?.navigateFiles", "mountFilesCompatibility", "syncFilesState"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Files bridge missing %q", marker)
+		}
+	}
+	if strings.Contains(legacy, "template: '/assets/screens/files.html'") {
+		t.Fatal("Files route must not fetch the legacy screen template")
+	}
+}
+
 func loadI18nMessages(t *testing.T, root string) map[string]map[string]any {
 	t.Helper()
 	catalog := readUIFile(t, root, "i18n-catalog.js")
@@ -615,12 +679,14 @@ func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 	audit := readUIFile(t, root, "audit-workspace.js")
 	security := readUIFile(t, root, "security-center.js")
 	feedback := readUIFile(t, root, "ui-feedback.js")
+	chat := readUIFile(t, root, "chat.js")
 	containers := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "containers"), "ContainersPage.tsx")
 	for name, contract := range map[string]struct {
 		source  string
 		markers []string
 	}{
-		"app.js":             {app, []string{"function trapKeyboardFocus", "openDomainModal"}},
+		"app.js":             {app, []string{"function trapKeyboardFocus", "openDomainModal", "modal && !modal.classList.contains('hidden')", "typeof closeSecurityModal === 'function'"}},
+		"chat.js":            {chat, []string{"event.target instanceof Element", "#chat-message-input", "#chat-pip-input"}},
 		"ContainersPage.tsx": {containers, []string{"closeOnEscape", "stopImmediatePropagation", "react-domain-modal-open"}},
 		"audit-workspace.js": {audit, []string{"auditDetailPreviousFocus", "aria-busy", "is-error"}},
 		"security-center.js": {security, []string{"securityReauthPreviousFocus", "openDomainModal", "securityLoadFailures"}},

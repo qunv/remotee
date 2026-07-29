@@ -98,7 +98,7 @@ const screenDefinitions = {
     kickerKey: 'screen.containers.kicker', titleKey: 'screen.containers.title', path: '/containers', reactScreen: 'containers'
   },
   files: {
-    kickerKey: 'screen.files.kicker', titleKey: 'screen.files.title', template: '/assets/screens/files.html', path: '/files',
+    kickerKey: 'screen.files.kicker', titleKey: 'screen.files.title', path: '/files', reactScreen: 'files',
     styles: ['/assets/activity-storage.css?v=20260727-01', '/assets/private-drive.css?v=20260727-02'],
     scripts: ['/assets/private-drive.js?v=20260727-03']
   },
@@ -1297,6 +1297,7 @@ async function unmountScreen(screen) {
   if (screen === 'dashboard') window.RemoteeReactScreens?.unmountDashboard?.();
   if (screen === 'containers') window.RemoteeReactScreens?.unmountContainers?.();
   if (screen === 'files') {
+    window.RemoteeReactScreens?.unmountFiles?.();
     closeFileActionMenu();
     await closeTextEditor(true);
     closeImageViewer();
@@ -1360,11 +1361,15 @@ async function navigate(screen, options = {}) {
   screenRoot.innerHTML = `<div class="screen-loading">${escapeHtml(tr('screen.loading'))}</div>`;
   try {
     if (screenDefinitions[screen].reactScreen) {
+      await Promise.all([ensureScreenStyles(screen), ensureScreenScripts(screen)]);
+      if (version !== state.screenVersion || state.screen !== screen) return;
       const mountReactScreen = screenDefinitions[screen].reactScreen === 'dashboard'
         ? window.RemoteeReactScreens?.mountDashboard
         : screenDefinitions[screen].reactScreen === 'containers'
           ? window.RemoteeReactScreens?.mountContainers
-          : null;
+          : screenDefinitions[screen].reactScreen === 'files'
+            ? window.RemoteeReactScreens?.mountFiles
+            : null;
       if (!mountReactScreen) throw new Error('React screen bridge chưa sẵn sàng.');
       screenRoot.innerHTML = '';
       state.mountedScreen = screen;
@@ -1402,7 +1407,10 @@ async function refreshScreen() {
       await window.RemoteeReactScreens?.refreshContainers?.();
       return;
     }
-    if (screen === 'files') await loadFileWorkspace();
+    if (screen === 'files') {
+      await window.RemoteeReactScreens?.refreshFiles?.();
+      return;
+    }
     if (screen === 'chat') {
       await loadChat();
     }
@@ -2930,22 +2938,12 @@ async function revealFileLocation(path, options = {}) {
   const targetPath = normalizeFilePath(path);
   if (!targetPath) return false;
   const directory = Boolean(options.directory);
-  const parentPath = parentDirectory(targetPath);
+  const targetDirectory = directory ? targetPath : parentDirectory(targetPath);
+  const volumeId = options.fileVolumeId || 'samba';
   state.fileHighlightPath = targetPath;
-  if (!isMounted('files')) {
-    await navigate('files', { filePath: parentPath, fileVolumeId: options.fileVolumeId || 'samba' });
-  } else {
-    if ((options.fileVolumeId || 'samba') !== state.fileVolumeId) {
-      state.fileVolumeId = options.fileVolumeId || 'samba';
-      state.fileVolumeKind = 'samba';
-    }
-    await openDirectory(parentPath, { history: options.history || 'push', preserveHighlight: true });
-  }
-  const highlighted = applyFileHighlight();
-  if (!highlighted && directory) {
-    toast('Đã mở thư mục chứa mục được chọn, nhưng mục không còn tồn tại.', 'warning');
-  }
-  return highlighted;
+  if (!isMounted('files')) await navigate('files', { filePath: targetDirectory, fileVolumeId: volumeId });
+  else window.RemoteeReactScreens?.navigateFiles?.(volumeId, targetDirectory, targetPath);
+  return true;
 }
 
 window.revealFileLocation = revealFileLocation;
@@ -2993,6 +2991,14 @@ function renderFiles() {
 
 async function loadFiles(path = state.filePath, options = {}) {
   const requestedPath = normalizeFilePath(path);
+  if (isMounted('files') && screenDefinitions.files.reactScreen === 'files') {
+    if (!options.append && requestedPath !== normalizeFilePath(state.filePath)) {
+      state.filePath = requestedPath;
+      window.RemoteeReactScreens?.navigateFiles?.(state.fileVolumeId || 'samba', requestedPath);
+    }
+    await window.RemoteeReactScreens?.refreshFiles?.();
+    return true;
+  }
   const append = Boolean(options.append) && requestedPath === normalizeFilePath(state.filePath);
   const offset = append ? state.fileNextOffset : 0;
   const requestVersion = ++fileDirectoryRequestVersion;
@@ -5305,9 +5311,10 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   for (const id of ['security-token-modal', 'security-allowlist-modal', 'security-vault-modal']) {
-    if (event.key === 'Escape' && !$(`#${id}`)?.classList.contains('hidden')) {
+    const modal = $(`#${id}`);
+    if (event.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
       event.preventDefault();
-      closeSecurityModal(id);
+      if (typeof closeSecurityModal === 'function') closeSecurityModal(id);
       return;
     }
   }
@@ -5576,7 +5583,7 @@ document.addEventListener('remotee-language-change', () => {
     renderSecurityPosture();
   }
   if (isMounted('activity')) renderAudit();
-  if (isMounted('files')) renderFiles();
+  if (isMounted('files')) void window.RemoteeReactScreens?.refreshFiles?.();
   if (isMounted('members')) renderMembers();
   if (isMounted('profile') && state.profile) renderProfile(state.profile);
   if (isMounted('users')) void loadAccessControl().catch((error) => toast(error.message));
@@ -5608,21 +5615,9 @@ window.RemoteeCommandBridge = {
   },
   openFile: async (item) => {
     const path = normalizeFilePath(item?.path || '');
-    if (item?.directory) {
-      await navigate('files', { filePath: path, fileVolumeId: 'samba' });
-      return true;
-    }
-    await navigate('files', { filePath: parentDirectory(path), fileVolumeId: 'samba' });
-    if (!state.files.some((file) => file.path === path)) {
-      state.files.push({
-        name: item?.name || path.split('/').pop() || path,
-        path,
-        directory: false,
-        size: Number(item?.size) || 0,
-        modifiedAt: item?.modifiedAt || ''
-      });
-    }
-    openFileInfo(path);
+    const target = item?.directory ? path : parentDirectory(path);
+    await navigate('files', { filePath: target, fileVolumeId: 'samba' });
+    window.RemoteeReactScreens?.navigateFiles?.('samba', target, path);
     return true;
   },
   shareFile: async (item) => {
@@ -5657,7 +5652,26 @@ window.RemoteeCommandBridge = {
     monitorSystemNotifications(metrics);
     markWorkspaceUpdated(new Date(Number(metrics?.sampledAt) || Date.now()));
   },
-  reportDashboardMetricsError: (message) => monitorMetricsConnectionFailure(message)
+  reportDashboardMetricsError: (message) => monitorMetricsConnectionFailure(message),
+  mountFilesCompatibility: () => {
+    mountFileViewerControls();
+    renderFileClipboardActions();
+    restoreTransferPanel();
+    window.RemoteePrivateDrive?.mount?.();
+  },
+  syncFilesState: (snapshot = {}) => {
+    state.files = Array.isArray(snapshot.items) ? snapshot.items : [];
+    state.fileVolumes = Array.isArray(snapshot.volumes) ? snapshot.volumes : [];
+    state.filePath = normalizeFilePath(snapshot.path || '');
+    state.fileVolumeId = snapshot.volumeId || 'samba';
+    state.fileVolumeKind = snapshot.volumeKind || 'samba';
+    state.filePermissions = { canModify: Boolean(snapshot.canModify), canShare: Boolean(snapshot.canShare) };
+    state.fileHasMore = Boolean(snapshot.hasMore);
+    state.fileNextOffset = Number(snapshot.nextOffset) || state.files.length;
+    state.fileViewMode = snapshot.view === 'grid' ? 'grid' : 'list';
+    renderFileClipboardActions();
+    if ($('#file-root')) $('#file-root').textContent = snapshot.root || currentFileVolume()?.label || 'File Workspace';
+  }
 };
 
 state.fileViewMode = preferredFileViewMode();

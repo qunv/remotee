@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, LoaderCircle, RotateCw, ServerCog } from 'lucide-react';
 import legacyDocument from '../../../legacy/index.html?raw';
 import { mountDashboard, refreshDashboard, unmountDashboard } from '../dashboard/dashboard-bridge';
+import { mountFiles, navigateFiles, refreshFiles, unmountFiles } from '../files/files-bridge';
 import {
   focusContainer,
   mountContainers,
@@ -90,10 +91,15 @@ export function LegacyApplication() {
       focusContainer,
       openStack,
       runContainerAction,
+      mountFiles,
+      unmountFiles,
+      refreshFiles,
+      navigateFiles,
     };
     return () => {
       unmountDashboard();
       unmountContainers();
+      unmountFiles();
       delete window.RemoteeReactScreens;
     };
   }, []);

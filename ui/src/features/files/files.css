@@ -1,0 +1,82 @@
+.react-files-page { display:grid; gap:15px; min-width:0; }
+.react-files-page .storage-header { min-height:64px; }
+.react-files-toolbar .ui-search-field { width:min(330px,32vw); }
+.react-files-toolbar .file-view-switch { flex:0 0 auto; }
+.react-files-toolbar .file-view-switch button span { display:none; }
+.react-files-toolbar .file-view-switch svg { width:15px; height:15px; }
+.react-files-toolbar .storage-more-actions button { display:flex; align-items:center; gap:8px; }
+.react-files-toolbar .storage-more-actions svg { width:14px; height:14px; }
+.react-files-page .private-drive-nav button svg,.react-files-page .private-drive-search>svg { width:14px; height:14px; flex:0 0 auto; }
+.react-file-breadcrumb { display:flex; align-items:center; gap:3px; overflow-x:auto; }
+.react-file-breadcrumb .file-crumb { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.react-file-breadcrumb svg { width:13px; height:13px; }
+.react-file-crumb-part { display:inline-flex; align-items:center; }
+.react-file-icon { --react-file-color:var(--muted); display:grid; width:34px; height:34px; flex:0 0 auto; border-radius:9px; color:var(--react-file-color); background:var(--surface-subtle); place-items:center; }
+.react-file-icon svg { width:18px; height:18px; }
+.react-file-icon.is-large { width:62px; height:62px; border-radius:14px; }
+.react-file-icon.is-large svg { width:31px; height:31px; }
+.react-file-icon.is-folder { --react-file-color:#a96d0a; background:var(--warning-soft); }
+.react-file-icon.is-image,.react-file-icon.is-spreadsheet { --react-file-color:var(--success); background:var(--success-soft); }
+.react-file-icon.is-video,.react-file-icon.is-presentation { --react-file-color:#7552d5; background:rgba(117,82,213,.12); }
+.react-file-icon.is-audio { --react-file-color:#d34d82; background:rgba(211,77,130,.12); }
+.react-file-icon.is-pdf { --react-file-color:var(--danger); background:var(--danger-soft); }
+.react-file-icon.is-word,.react-file-icon.is-code { --react-file-color:var(--primary); background:var(--primary-soft); }
+.react-file-icon.is-archive { --react-file-color:#9a5c24; background:rgba(154,92,36,.12); }
+.react-file-icon.is-database { --react-file-color:#25805e; background:rgba(37,128,94,.12); }
+.react-files-page .file-name-button { width:100%; border:0; background:transparent; text-align:left; cursor:pointer; }
+.react-files-page .file-grid-card { position:relative; }
+.react-files-page .file-grid-main { cursor:pointer; }
+.react-file-actions { position:relative; }
+.react-file-actions summary { display:grid; width:30px; height:30px; border:1px solid var(--line); border-radius:7px; color:var(--muted); background:var(--surface); cursor:pointer; list-style:none; place-items:center; }
+.react-file-actions summary::-webkit-details-marker { display:none; }
+.react-file-actions summary svg { width:15px; height:15px; }
+.react-file-actions[open] summary { color:var(--primary); background:var(--primary-soft); }
+.react-file-actions>div { position:absolute; z-index:40; top:calc(100% + 5px); right:0; display:grid; min-width:180px; padding:5px; border:1px solid var(--line); border-radius:9px; background:var(--surface); box-shadow:var(--shadow-overlay); }
+.react-file-actions a,.react-file-actions button { display:flex; min-height:32px; padding:6px 8px; align-items:center; gap:8px; border:0; border-radius:6px; color:var(--ink-soft); background:transparent; font-size:9px; text-decoration:none; cursor:pointer; }
+.react-file-actions a:hover,.react-file-actions button:hover { color:var(--primary); background:var(--primary-soft); }
+.react-file-actions .is-danger { color:var(--danger); }
+.react-file-actions svg { width:14px; height:14px; }
+.file-grid-card>.react-file-actions { position:absolute; top:9px; right:9px; }
+.react-files-empty { display:grid; min-height:260px; padding:30px; color:var(--muted); text-align:center; place-items:center; align-content:center; gap:8px; border:1px dashed var(--line); border-radius:var(--radius-lg); background:var(--surface); }
+.react-files-empty.is-compact { min-height:130px; }
+.react-files-empty svg { width:30px; height:30px; }
+.react-files-empty strong { color:var(--ink); }
+.react-files-empty p { margin:0; }
+.react-files-load-more { justify-self:center; margin-top:12px; }
+.react-file-modal-backdrop { z-index:55; padding:18px; }
+.react-file-info-modal,.react-file-preview-modal { display:grid; width:min(920px,calc(100vw - 36px)); max-height:calc(100dvh - 36px); overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--surface); box-shadow:var(--shadow-overlay); grid-template-rows:auto minmax(0,1fr) auto; }
+.react-file-info-modal>header,.react-file-preview-modal>header { display:flex; padding:15px 17px; align-items:flex-start; justify-content:space-between; gap:15px; border-bottom:1px solid var(--line); }
+.react-file-info-modal h3,.react-file-preview-modal h3,.react-file-info-modal p,.react-file-preview-modal p { margin:0; }
+.react-file-info-identity { display:flex; min-width:0; align-items:center; gap:12px; }
+.react-file-info-content,.react-file-preview-stage { min-height:0; overflow:auto; padding:16px; }
+.react-file-info-grid { display:grid; margin:0; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.react-file-info-grid div { padding:11px; border:1px solid var(--line); border-radius:9px; background:var(--surface-subtle); }
+.react-file-info-grid dt { color:var(--muted); font-size:8px; font-weight:800; text-transform:uppercase; }
+.react-file-info-grid dd { margin:5px 0 0; overflow-wrap:anywhere; color:var(--ink); font-size:10px; }
+.react-file-info-grid dd strong,.react-file-info-grid dd small { display:block; }
+.react-file-info-grid dd small { margin-top:3px; color:var(--muted); }
+.react-file-share-summary { margin-top:16px; }
+.react-file-share-summary>header,.react-file-share-list article { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.react-file-share-summary h4 { margin:2px 0 0; }
+.react-file-share-list { display:grid; margin-top:10px; gap:7px; }
+.react-file-share-list article { padding:10px; border:1px solid var(--line); border-radius:9px; }
+.react-file-share-list article>div { display:flex; align-items:center; gap:7px; }
+.react-file-share-list strong,.react-file-share-list small { display:block; }
+.react-file-info-modal>footer { display:flex; padding:12px 16px; justify-content:flex-end; gap:8px; border-top:1px solid var(--line); }
+.react-file-modal-loading { display:grid; min-height:260px; place-items:center; align-content:center; gap:8px; }
+.react-preview-actions { display:flex; align-items:center; gap:7px; }
+.react-file-preview-modal { width:min(1180px,calc(100vw - 36px)); height:min(820px,calc(100dvh - 36px)); }
+.react-file-preview-stage { display:grid; padding:0; background:var(--surface-subtle); place-items:stretch; }
+.react-text-preview { margin:0; padding:18px; overflow:auto; color:var(--ink); background:var(--surface); font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:pre-wrap; }
+.react-image-preview { display:grid; min-height:0; grid-template-rows:auto minmax(0,1fr); }
+.react-image-toolbar { display:flex; padding:8px; align-items:center; justify-content:center; gap:8px; border-bottom:1px solid var(--line); background:var(--surface); }
+.react-image-stage { display:grid; overflow:auto; place-items:center; }
+.react-image-stage img { max-width:90%; max-height:90%; transition:transform var(--motion-fast); transform-origin:center; }
+.react-video-preview,.react-audio-preview { display:grid; padding:20px; place-items:center; align-content:center; gap:14px; }
+.react-video-preview video { width:100%; height:100%; max-height:calc(100dvh - 150px); background:#05070a; }
+.react-audio-preview span { font-size:64px; }
+.react-audio-preview audio { width:min(600px,100%); }
+.react-document-preview { width:100%; height:100%; min-height:600px; border:0; background:#fff; }
+.react-legacy-file-workflows { display:contents; }
+@media(max-width:900px){.react-files-toolbar .storage-toolbar-primary{align-items:stretch}.react-files-toolbar .ui-search-field{width:100%}.react-file-info-grid{grid-template-columns:1fr}}
+@media(max-width:680px){.react-file-modal-backdrop{padding:0}.react-file-info-modal,.react-file-preview-modal{width:100%;height:100dvh;max-height:none;border-radius:0}.react-file-info-modal>header,.react-file-preview-modal>header{flex-direction:column}.react-preview-actions{width:100%;flex-wrap:wrap}.react-document-preview{min-height:calc(100dvh - 150px)}}

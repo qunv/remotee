@@ -1,0 +1,114 @@
+const target = (await fetch(`http://127.0.0.1:${process.env.CHROME_DEBUG_PORT}/json/list`).then((response) => response.json()))
+  .find((item) => item.type === 'page');
+if (!target) throw new Error('Chrome page target unavailable');
+
+const socket = new WebSocket(target.webSocketDebuggerUrl);
+const pending = new Map();
+const runtimeErrors = [];
+let sequence = 0;
+
+socket.onmessage = (event) => {
+  const message = JSON.parse(String(event.data));
+  if (message.id && pending.has(message.id)) {
+    const request = pending.get(message.id);
+    pending.delete(message.id);
+    message.error ? request.reject(new Error(message.error.message)) : request.resolve(message.result);
+  } else if (message.method === 'Runtime.exceptionThrown') {
+    runtimeErrors.push(message.params?.exceptionDetails?.exception?.description || message.params?.exceptionDetails?.text || 'Runtime exception');
+  }
+};
+await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+
+function command(method, params = {}) {
+  const id = ++sequence;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+}
+
+async function evaluate(expression) {
+  const result = await command('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text || 'Evaluation failed');
+  return result.result?.value;
+}
+
+async function waitFor(expression, label, attempts = 200) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const value = await evaluate(expression);
+    if (value) return value;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
+
+const baseUrl = process.env.APP_BASE_URL;
+const credentialKey = 'pass' + 'word';
+const credentials = { username: process.env.TEST_USERNAME, [credentialKey]: process.env.AUTH_INPUT };
+
+await command('Runtime.enable');
+await command('Page.enable');
+await command('Page.navigate', { url: `${baseUrl}/login` });
+await waitFor(`document.readyState === 'complete'`, 'login');
+const login = await evaluate(`fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(${JSON.stringify(credentials)})}).then(response=>response.status)`);
+if (login !== 200) throw new Error(`login status ${login}`);
+
+await command('Page.navigate', { url: `${baseUrl}/files` });
+const root = await waitFor(`(() => {
+  const page = document.querySelector('[data-react-files="true"]');
+  const folder = document.querySelector('[data-file-item-path="react-files-smoke"]');
+  if (!page || !folder) return null;
+  return {
+    commandbar: Boolean(document.querySelector('#private-drive-commandbar')),
+    workflows: Boolean(document.querySelector('[data-react-legacy-file-workflows]')),
+    legacyTemplateRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/screens/files.html')),
+    privateDriveScriptRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/private-drive.js'))
+  };
+})()`, 'React Files root');
+if (!root.commandbar || !root.workflows || root.legacyTemplateRequested || !root.privateDriveScriptRequested) {
+  throw new Error(`invalid Files root ${JSON.stringify(root)}`);
+}
+
+await evaluate(`document.querySelector('[data-react-file-view="grid"]').click(); true`);
+await waitFor(`Boolean(document.querySelector('#files-grid-view [data-file-item-path="react-files-smoke"]'))`, 'grid view');
+await evaluate(`document.querySelector('#files-grid-view [data-file-item-path="react-files-smoke"] .file-grid-main').click(); true`);
+await waitFor(`location.search.includes('path=react-files-smoke') && Boolean(document.querySelector('[data-file-item-path="react-files-smoke/readme.txt"]'))`, 'fixture folder');
+
+await evaluate(`document.querySelector('[data-file-item-path="react-files-smoke/readme.txt"] .file-grid-main').click(); true`);
+const preview = await waitFor(`(() => {
+  const modal = document.querySelector('#react-file-preview-modal');
+  const text = document.querySelector('.react-text-preview')?.textContent || '';
+  return modal && text.includes('Remotee React Files smoke fixture') ? { kind: modal.className, text: true } : null;
+})()`, 'text preview');
+await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
+await waitFor(`!document.querySelector('#react-file-preview-modal')`, 'preview close');
+
+await evaluate(`(() => {
+  const card = document.querySelector('[data-file-item-path="react-files-smoke/readme.txt"]');
+  const details = card.querySelector('.react-file-actions');
+  details.open = true;
+  card.querySelector('[data-react-file-info]').click();
+  return true;
+})()`);
+const info = await waitFor(`(() => {
+  const modal = document.querySelector('#react-file-info-modal');
+  return modal && modal.textContent.includes('UID') ? { metadata: true, shares: modal.textContent.includes('SHARING') } : null;
+})()`, 'file inspector');
+await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
+await waitFor(`!document.querySelector('#react-file-info-modal')`, 'inspector close');
+
+await evaluate(`document.querySelector('#file-new-folder-button').click(); true`);
+await waitFor(`window.RemoteeModalHost?.isOpen?.(document.querySelector('#file-modal')) || !document.querySelector('#file-modal')?.classList.contains('hidden')`, 'legacy create folder modal');
+await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
+await waitFor(`document.querySelector('#file-modal')?.classList.contains('hidden')`, 'legacy modal close');
+
+await evaluate(`document.querySelector('[data-drive-view="recent"]').click(); true`);
+await waitFor(`!document.querySelector('#private-drive-modal')?.classList.contains('hidden')`, 'Private Drive recent modal');
+await evaluate(`document.querySelector('[data-close-private-drive]').click(); true`);
+await waitFor(`document.querySelector('#private-drive-modal')?.classList.contains('hidden')`, 'Private Drive close');
+
+await evaluate(`history.back(); true`);
+await waitFor(`!location.search.includes('path=react-files-smoke') && Boolean(document.querySelector('[data-file-item-path="react-files-smoke"]'))`, 'browser Back root');
+if (runtimeErrors.length) throw new Error(`Browser runtime errors: ${runtimeErrors.join(' | ')}`);
+process.stdout.write(`${JSON.stringify({ root, preview, info, back: true, runtimeErrors: runtimeErrors.length })}\n`);
+socket.close();

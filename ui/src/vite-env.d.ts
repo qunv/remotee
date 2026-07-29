@@ -24,6 +24,10 @@ interface RemoteeReactScreens {
   focusContainer: (name: string) => void;
   openStack: (id: number) => void;
   runContainerAction: (id: string, action: 'start' | 'stop' | 'restart' | 'remove', name?: string) => Promise<boolean>;
+  mountFiles: (container: HTMLElement, user: RemoteeScreenUser) => void;
+  unmountFiles: () => void;
+  refreshFiles: () => Promise<void>;
+  navigateFiles: (volume: string, path: string, highlight?: string) => void;
 }
 
 interface RemoteeCommandBridge {
@@ -39,6 +43,20 @@ interface RemoteeCommandBridge {
   reportDashboardDocker?: (docker: unknown) => void;
   reportDashboardMetrics?: (metrics: unknown) => void;
   reportDashboardMetricsError?: (message: string) => void;
+  mountFilesCompatibility?: () => void;
+  syncFilesState?: (snapshot: {
+    items: Array<{ name: string; path: string; directory: boolean; size: number; modifiedAt: string; type?: string }>;
+    volumes: Array<{ id: string; label: string; kind: string; removable: boolean; writable: boolean; totalBytes: number; availableBytes: number }>;
+    path: string;
+    volumeId: string;
+    volumeKind: string;
+    root: string;
+    canModify: boolean;
+    canShare: boolean;
+    hasMore: boolean;
+    nextOffset: number;
+    view: 'list' | 'grid';
+  }) => void;
 }
 
 declare global {

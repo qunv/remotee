@@ -138,7 +138,8 @@
 
   function enhanceFilesScreen() {
     const workspace = document.querySelector('.files-workspace');
-    if (!workspace || document.querySelector('#private-drive-commandbar')) return;
+    if (!workspace) return;
+    const existingCommandbar = document.querySelector('#private-drive-commandbar');
     const heading = document.querySelector('.files-heading');
     if (heading) {
       const eyebrow = heading.querySelector('.eyebrow');
@@ -148,10 +149,11 @@
       if (title) title.textContent = 'Private Drive';
       if (description) description.textContent = 'Kho dữ liệu nội bộ với tìm kiếm toàn cục, thùng rác, phiên bản, tag, chia sẻ an toàn và File Request.';
     }
-    const bar = document.createElement('section');
-    bar.id = 'private-drive-commandbar';
-    bar.className = 'private-drive-commandbar';
-    bar.innerHTML = `
+    if (!existingCommandbar) {
+      const bar = document.createElement('section');
+      bar.id = 'private-drive-commandbar';
+      bar.className = 'private-drive-commandbar';
+      bar.innerHTML = `
       <div class="private-drive-nav" role="navigation" aria-label="Private Drive">
         <button class="is-active" type="button" data-drive-view="files"><span>▤</span>Tệp của tôi</button>
         <button type="button" data-drive-view="recent"><span>◷</span>Gần đây</button>
@@ -168,7 +170,8 @@
         <select id="private-drive-search-type" aria-label="Loại file"><option value="all">Mọi loại</option><option value="folder">Thư mục</option><option value="image">Ảnh</option><option value="video">Video</option><option value="audio">Audio</option><option value="pdf">PDF</option><option value="document">Word</option><option value="spreadsheet">Bảng tính</option><option value="presentation">Trình chiếu</option><option value="archive">File nén</option></select>
         <button class="button button-primary button-small" type="submit">Tìm kiếm</button>
       </form>`;
-    workspace.parentElement.insertBefore(bar, workspace);
+      workspace.parentElement.insertBefore(bar, workspace);
+    }
     ensureAdvancedShareFields();
   }
 

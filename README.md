@@ -82,15 +82,17 @@ make ui-typecheck
 make ui-build     # tạo ui/dist cho Go static server
 make ui-check
 make ui-shell-smoke  # Chrome headless: shell, Dashboard, Docker views/modals, Back, theme và logout
+make ui-files-smoke  # Chrome headless: Files browser, preview, inspector, Back và compatibility workflows
 ```
 
-UI mới nằm trong `ui/src`. React hiện sở hữu login, toàn bộ authenticated application shell, Dashboard và Docker/Containers domain. Dashboard dùng typed Admin API contracts, TanStack React Query polling/cache và SVG telemetry charts. Docker domain dùng typed queries/mutations cho Compose applications, containers và images; stack editor, detail, logs, topology, version rollback và các mutation dialog đều là TSX. Hai domain này không còn tải HTML/CSS legacy tương ứng. React API client cũng kế thừa security re-auth: response `428 reauthRequired` mở global re-auth overlay rồi retry request đúng một lần. Các domain chưa chuyển vẫn được cô lập trong `ui/legacy` qua compatibility boundary.
+UI mới nằm trong `ui/src`. React hiện sở hữu login, toàn bộ authenticated application shell, Dashboard, Docker/Containers và phần read-only của Files domain. Files browser dùng typed pagination/search, list/grid, breadcrumb, metadata inspector và text/image/video/audio/PDF/Office preview; mutation, sharing và Private Drive workflow vẫn được cô lập sau một compatibility component duy nhất cho đến các commit tiếp theo. Dashboard và Docker không còn tải HTML/CSS legacy tương ứng. React API client kế thừa security re-auth: response `428 reauthRequired` mở global re-auth overlay rồi retry request đúng một lần. Các domain chưa chuyển vẫn được cô lập trong `ui/legacy` qua compatibility boundary.
 
 ## Development gates
 
 ```bash
 make ui-check
 make ui-shell-smoke
+make ui-files-smoke
 gofmt -w .
 go test ./...
 go test -race ./...

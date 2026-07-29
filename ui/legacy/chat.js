@@ -854,11 +854,11 @@ document.addEventListener('keydown', (event) => {
     closeChatImagePreview();
     return;
   }
-  if (event.target.matches('#chat-message-input') && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+  if (event.target instanceof Element && event.target.matches('#chat-message-input') && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     $('#chat-composer').requestSubmit();
   }
-  if (event.target.matches('#chat-pip-input') && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+  if (event.target instanceof Element && event.target.matches('#chat-pip-input') && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     $('#chat-pip-composer').requestSubmit();
   }
