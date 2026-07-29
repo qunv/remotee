@@ -71,15 +71,19 @@ internal/files/
 
 Handler chỉ parse/validate transport và map response. Service chứa use case, authorization nghiệp vụ và transaction intent. Repository chứa SQL của domain. Adapter không biết HTTP hoặc user role. Mọi I/O nhận `context.Context`.
 
-## HTTP compatibility
+## Frontend architecture và HTTP compatibility
 
-Frontend trong `ui/` được giữ nguyên trong phần lớn migration. Mỗi route Go phải giữ:
+Frontend trong `ui/src` dùng React 19, TypeScript 7, Vite 8, TanStack React Query 5, Lucide React và Tailwind CSS 4 qua plugin Vite. Component architecture và visual rules được định nghĩa tại `docs/UI_CONCEPT.md`; page chỉ điều phối query/state, còn model, hooks và presentation components phải tách theo trách nhiệm. Vite tạo `ui/dist`; Go chỉ phục vụ entry document và asset đã build. React sở hữu login, authenticated application shell, Dashboard và Docker/Containers domain. Dashboard dùng typed queries cho overview, metrics/history, stacks, audit, settings và admin operations. Docker domain dùng typed queries/mutations cho stacks, containers và images; editor/detail/logs/topology/version flows được mount qua `RemoteeReactScreens`. Shared `apiRequest` xử lý `428 reauthRequired` bằng global Security Center re-auth overlay và retry một lần, giữ cùng security contract với compatibility runtime. `ui/legacy` chỉ còn là boundary tạm thời cho các domain và global overlay chưa chuyển hết sang React, không phải nơi phát triển feature UI mới.
+
+Mỗi route Go phải giữ:
 
 - method, path, query/body/multipart field names;
 - JSON casing, empty/null semantics, status và error envelope;
 - cookie `JSESSIONID`, SameSite và lifetime;
 - `Range`, `Content-Range`, `Content-Disposition`, MIME và streaming behavior;
-- public `/share/*`, `/request/*` và static asset paths.
+- public `/share/*`, `/request/*` và static asset paths;
+- SPA routes `/login`, `/dashboard`, `/containers`, `/files`, `/chat`, `/members`, `/users`, `/activity`, `/profile`, `/settings`, `/security` cùng phục vụ Vite entry document;
+- Vite asset có content hash được cache immutable, compatibility asset không được cache immutable.
 
 Tạo contract fixtures cho từng endpoint. Cùng fixture phải chạy được trên C++ và Go, canonicalize timestamp/token động rồi so sánh kết quả.
 

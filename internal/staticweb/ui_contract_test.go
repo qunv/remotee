@@ -23,7 +23,7 @@ func uiRootForTest(t *testing.T) string {
 	if !ok {
 		t.Fatal("cannot locate UI contract test")
 	}
-	return filepath.Join(filepath.Dir(testFile), "..", "..", "ui")
+	return filepath.Join(filepath.Dir(testFile), "..", "..", "ui", "legacy")
 }
 
 func readUIFile(t *testing.T, root, name string) string {
@@ -37,7 +37,7 @@ func readUIFile(t *testing.T, root, name string) string {
 
 func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"dashboard.html", "containers.html", "security.html", "users.html", "activity.html", "files.html", "settings.html", "chat.html", "members.html", "profile.html"} {
+	for _, name := range []string{"security.html", "users.html", "activity.html", "files.html", "settings.html", "chat.html", "members.html", "profile.html"} {
 		source := readUIFile(t, filepath.Join(root, "screens"), name)
 		seen := map[string]bool{}
 		for _, match := range htmlIDPattern.FindAllStringSubmatch(source, -1) {
@@ -54,11 +54,10 @@ func TestDomainOverlaysAreMountedWithOwningScreen(t *testing.T) {
 	root := uiRootForTest(t)
 	index := readUIFile(t, root, "index.html")
 	ownership := map[string][]string{
-		"containers.html": {"container-modal", "image-modal", "stack-editor-modal", "stack-detail-modal"},
-		"files.html":      {"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "file-context-menu", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "share-modal"},
-		"users.html":      {"user-modal", "site-modal"},
-		"security.html":   {"security-token-modal", "security-allowlist-modal", "security-vault-modal"},
-		"chat.html":       {"new-chat-modal"},
+		"files.html":    {"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "file-context-menu", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "share-modal"},
+		"users.html":    {"user-modal", "site-modal"},
+		"security.html": {"security-token-modal", "security-allowlist-modal", "security-vault-modal"},
+		"chat.html":     {"new-chat-modal"},
 	}
 	for file, ids := range ownership {
 		screen := readUIFile(t, filepath.Join(root, "screens"), file)
@@ -85,11 +84,10 @@ func TestDomainOverlaysUseSharedModalHosts(t *testing.T) {
 		hosts  []string
 		panels []string
 	}{
-		"containers.html": {[]string{"docker-modal-host"}, []string{"container-modal", "image-modal", "stack-editor-modal", "stack-detail-modal"}},
-		"files.html":      {[]string{"file-workflow-modal-host", "file-viewer-modal-host"}, []string{"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "share-modal", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal"}},
-		"users.html":      {[]string{"access-modal-host"}, []string{"user-modal", "site-modal"}},
-		"security.html":   {[]string{"security-action-modal-host"}, []string{"security-token-modal", "security-allowlist-modal", "security-vault-modal"}},
-		"chat.html":       {[]string{"chat-modal-host"}, []string{"new-chat-modal"}},
+		"files.html":    {[]string{"file-workflow-modal-host", "file-viewer-modal-host"}, []string{"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "share-modal", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal"}},
+		"users.html":    {[]string{"access-modal-host"}, []string{"user-modal", "site-modal"}},
+		"security.html": {[]string{"security-action-modal-host"}, []string{"security-token-modal", "security-allowlist-modal", "security-vault-modal"}},
+		"chat.html":     {[]string{"chat-modal-host"}, []string{"new-chat-modal"}},
 	}
 	for file, contract := range contracts {
 		source := readUIFile(t, filepath.Join(root, "screens"), file)
@@ -139,24 +137,89 @@ func TestLazyDomainScriptsExposeExplicitLifecycle(t *testing.T) {
 	}
 }
 
-func TestDashboardTelemetryGaugesExposeNumericReadings(t *testing.T) {
-	root := uiRootForTest(t)
-	dashboard := readUIFile(t, filepath.Join(root, "screens"), "dashboard.html")
-	app := readUIFile(t, root, "app.js")
+func TestDashboardIsOwnedByReactQuery(t *testing.T) {
+	root := reactUIRoot(t)
+	dashboard := readUIFile(t, filepath.Join(root, "src", "features", "dashboard"), "DashboardPage.tsx")
+	telemetry := readUIFile(t, filepath.Join(root, "src", "features", "dashboard", "components"), "TelemetryPanels.tsx")
+	api := readUIFile(t, filepath.Join(root, "src", "features", "dashboard"), "dashboard-api.ts")
+	bridge := readUIFile(t, filepath.Join(root, "src", "features", "dashboard"), "dashboard-bridge.tsx")
+	legacy := readUIFile(t, uiRootForTest(t), "app.js")
 
-	for _, name := range []string{"cpu", "memory", "disk-load", "disk-use"} {
-		for _, marker := range []string{`id="gauge-` + name + `-arc"`, `id="gauge-` + name + `-value"`} {
-			if !strings.Contains(dashboard, marker) {
-				t.Fatalf("dashboard telemetry gauge %q missing %s", name, marker)
-			}
+	for _, marker := range []string{"useQuery", "data-react-dashboard=\"true\"", "GaugeCard id=\"cpu\"", "GaugeCard id=\"memory\"", "GaugeCard id=\"disk-load\"", "GaugeCard id=\"disk-use\"", "MetricChart kind=\"resource\"", "dashboard-memory-value", "dashboard-disk-load-value", "dashboard-disk-use-value"} {
+		if !strings.Contains(dashboard, marker) {
+			t.Errorf("React Dashboard missing %q", marker)
 		}
 	}
-	for _, id := range []string{"dashboard-memory-value", "dashboard-disk-load-value", "dashboard-disk-use-value"} {
-		if !strings.Contains(dashboard, `id="`+id+`"`) {
-			t.Fatalf("dashboard summary missing %q", id)
+	for _, marker := range []string{"function MetricChart", "kind=\"network\"", "function GaugeCard", "function NetworkPanel"} {
+		if !strings.Contains(telemetry, marker) {
+			t.Errorf("React Dashboard telemetry component missing %q", marker)
 		}
-		if !strings.Contains(app, "$('#"+id+"').textContent") {
-			t.Fatalf("renderSystemMetrics does not update %q", id)
+	}
+	for _, endpoint := range []string{"/api/dashboard", "/api/system/metrics", "/api/system/metrics/history", "/api/settings", "/api/docker/stacks", "/api/audit", "/api/system/operations"} {
+		if !strings.Contains(api, endpoint) {
+			t.Errorf("typed Dashboard API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"createRoot", "QueryClientProvider", "DashboardPage", "invalidateQueries"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("Dashboard bridge missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"reactScreen: 'dashboard'", "mountReactScreen(screenRoot, state.user)", "RemoteeReactScreens?.unmountDashboard", "RemoteeReactScreens?.refreshDashboard"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy route bridge missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"/assets/screens/dashboard.html", "/assets/dashboard.css", "function loadDashboard()", "function renderDashboardOperations()", "function loadSystemMetrics()"} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Dashboard implementation still contains %q", forbidden)
+		}
+	}
+}
+
+func TestContainersDomainIsOwnedByReactQuery(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "containers")
+	page := readUIFile(t, featureRoot, "ContainersPage.tsx")
+	api := readUIFile(t, featureRoot, "docker-api.ts")
+	bridge := readUIFile(t, featureRoot, "containers-bridge.tsx")
+	editor := readUIFile(t, featureRoot, "StackEditorModal.tsx")
+	detail := readUIFile(t, featureRoot, "StackDetailModal.tsx")
+	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+
+	for _, marker := range []string{"useQuery", "data-react-containers=\"true\"", "StackWorkspace", "ContainerWorkspace", "ImageWorkspace", "StackEditorModal", "StackDetailModal"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("React Containers page missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/docker/stacks", "/api/docker/stacks/import", "/api/docker/containers", "/api/docker/images", "/actions/", "/rollback"} {
+		if !strings.Contains(api, endpoint) {
+			t.Errorf("typed Docker API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"createRoot", "QueryClientProvider", "ContainersPage", "invalidateQueries", "runContainerAction", "openStack"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("Containers bridge missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"stack-editor-form", "stack-compose-yaml", "stack-secret-list", "generateStackCompose", "useMutation"} {
+		if !strings.Contains(editor, marker) {
+			t.Errorf("React Stack editor missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"stack-detail-modal", "stack-log-output", "stack-topology-svg", "stack-version-list", "rollbackStack", "deleteStack"} {
+		if !strings.Contains(detail, marker) {
+			t.Errorf("React Stack detail missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"reactScreen: 'containers'", "RemoteeReactScreens?.unmountContainers", "RemoteeReactScreens?.refreshContainers", "mountReactScreen(screenRoot, state.user)", "RemoteeReactScreens?.runContainerAction", "requestSecurityReauthentication: requestSecurityReauthenticationBridge"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Containers route bridge missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"/assets/screens/containers.html", "/assets/docker-operations.css", "function renderStacks()", "function loadStacks()", "function renderContainers()", "function loadContainers()", "function renderImages()", "function loadImages()", "function openStackEditor()", "function openStackDetail()"} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Docker implementation still contains %q", forbidden)
 		}
 	}
 }
@@ -469,7 +532,7 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 	}
 	for _, asset := range []string{
 		"/assets/security-center.js", "/assets/audit-workspace.js", "/assets/private-drive.js",
-		"/assets/dashboard.css", "/assets/docker-operations.css", "/assets/security-access.css", "/assets/activity-storage.css", "/assets/private-drive.css",
+		"/assets/security-access.css", "/assets/activity-storage.css", "/assets/private-drive.css",
 	} {
 		if !strings.Contains(app, asset) {
 			t.Errorf("app.js screen manifest missing lazy asset %q", asset)
@@ -487,10 +550,16 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 
 func TestOperationalStylesDeclareResponsiveLayouts(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"shell.css", "dashboard.css", "docker-operations.css", "security-access.css", "activity-storage.css", "quality.css"} {
+	for _, name := range []string{"shell.css", "security-access.css", "activity-storage.css", "quality.css"} {
 		source := readUIFile(t, root, name)
 		if !strings.Contains(source, "@media") {
 			t.Fatalf("%s must define responsive behavior", name)
+		}
+	}
+	for domain, file := range map[string]string{"Dashboard": "dashboard/dashboard.css", "Containers": "containers/containers.css"} {
+		source := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features"), file)
+		if !strings.Contains(source, "@media") {
+			t.Fatalf("React %s CSS must define responsive behavior", domain)
 		}
 	}
 }
@@ -546,11 +615,13 @@ func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 	audit := readUIFile(t, root, "audit-workspace.js")
 	security := readUIFile(t, root, "security-center.js")
 	feedback := readUIFile(t, root, "ui-feedback.js")
+	containers := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "containers"), "ContainersPage.tsx")
 	for name, contract := range map[string]struct {
 		source  string
 		markers []string
 	}{
-		"app.js":             {app, []string{"function trapKeyboardFocus", "openDomainModal", "closeStackDetail()"}},
+		"app.js":             {app, []string{"function trapKeyboardFocus", "openDomainModal"}},
+		"ContainersPage.tsx": {containers, []string{"closeOnEscape", "stopImmediatePropagation", "react-domain-modal-open"}},
 		"audit-workspace.js": {audit, []string{"auditDetailPreviousFocus", "aria-busy", "is-error"}},
 		"security-center.js": {security, []string{"securityReauthPreviousFocus", "openDomainModal", "securityLoadFailures"}},
 		"ui-feedback.js":     {feedback, []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHost"}},

@@ -1,0 +1,159 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { AlertTriangle, LoaderCircle, RotateCw, ServerCog } from 'lucide-react';
+import legacyDocument from '../../../legacy/index.html?raw';
+import { mountDashboard, refreshDashboard, unmountDashboard } from '../dashboard/dashboard-bridge';
+import {
+  focusContainer,
+  mountContainers,
+  openStack,
+  refreshContainers,
+  runContainerAction,
+  unmountContainers,
+} from '../containers/containers-bridge';
+import { AuthenticatedShell } from '../shell/AuthenticatedShell';
+import { ApiError, authApi, type RemoteeUser } from '../../lib/api';
+
+const legacyScripts = [
+  '/assets/i18n-catalog.js',
+  '/assets/i18n.js',
+  '/assets/ui-feedback.js',
+  '/assets/app.js',
+  '/assets/chat.js',
+  '/assets/command-palette.js',
+] as const;
+
+function extractLegacySurfaces(source: string): string {
+  const documentNode = new DOMParser().parseFromString(source, 'text/html');
+  documentNode.body.querySelectorAll('script').forEach((script) => script.remove());
+  documentNode.querySelector('#boot-screen')?.remove();
+  documentNode.querySelector('#app-shell')?.remove();
+  return documentNode.body.innerHTML;
+}
+
+function loadScript(source: string): Promise<void> {
+  const existing = document.querySelector<HTMLScriptElement>(`script[data-remotee-legacy-script="${source}"]`);
+  if (existing?.dataset.loaded === 'true') return Promise.resolve();
+  if (existing) {
+    return new Promise((resolve, reject) => {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error(`Không thể tải ${source}`)), { once: true });
+    });
+  }
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = source;
+    script.async = false;
+    script.dataset.remoteeLegacyScript = source;
+    script.addEventListener('load', () => {
+      script.dataset.loaded = 'true';
+      resolve();
+    }, { once: true });
+    script.addEventListener('error', () => reject(new Error(`Không thể tải ${source}`)), { once: true });
+    document.body.append(script);
+  });
+}
+
+async function loadLegacyRuntime(user: RemoteeUser): Promise<void> {
+  if (!window.RemoteeLegacyRuntimeLoaded) {
+    for (const script of legacyScripts) await loadScript(script);
+    window.RemoteeLegacyRuntimeLoaded = true;
+    window.RemoteeLegacyDependenciesReady = true;
+  }
+  if (!window.RemoteeLegacyBootstrap) throw new Error('Legacy compatibility bootstrap is unavailable.');
+  await window.RemoteeLegacyBootstrap(user);
+}
+
+export function LegacyApplication() {
+  const legacySurfaces = useMemo(() => extractLegacySurfaces(legacyDocument), []);
+  const [runtimeError, setRuntimeError] = useState<Error | null>(null);
+  const sessionQuery = useQuery({
+    queryKey: ['auth', 'me'],
+    queryFn: authApi.me,
+  });
+
+  useEffect(() => {
+    if (sessionQuery.error instanceof ApiError && sessionQuery.error.status === 401) {
+      const next = encodeURIComponent(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+      window.location.replace(`/login?next=${next}`);
+    }
+  }, [sessionQuery.error]);
+
+  useEffect(() => {
+    window.RemoteeReactScreens = {
+      mountDashboard,
+      unmountDashboard,
+      refreshDashboard,
+      mountContainers,
+      unmountContainers,
+      refreshContainers,
+      focusContainer,
+      openStack,
+      runContainerAction,
+    };
+    return () => {
+      unmountDashboard();
+      unmountContainers();
+      delete window.RemoteeReactScreens;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sessionQuery.data?.user) return;
+    let active = true;
+    loadLegacyRuntime(sessionQuery.data.user).catch((error: unknown) => {
+      if (active) setRuntimeError(error instanceof Error ? error : new Error(String(error)));
+    });
+    return () => { active = false; };
+  }, [sessionQuery.data]);
+
+  if (sessionQuery.isPending) {
+    return <LoadingState />;
+  }
+
+  if (sessionQuery.error && !(sessionQuery.error instanceof ApiError && sessionQuery.error.status === 401)) {
+    return (
+      <main className="react-runtime-state">
+        <section>
+          <AlertTriangle className="size-10 text-amber-500" />
+          <h1>Không thể xác thực phiên làm việc</h1>
+          <p>{sessionQuery.error instanceof Error ? sessionQuery.error.message : 'Yêu cầu không thành công.'}</p>
+          <button type="button" onClick={() => void sessionQuery.refetch()}><RotateCw className="size-4" />Thử lại</button>
+        </section>
+      </main>
+    );
+  }
+
+  if (runtimeError) {
+    return (
+      <main className="react-runtime-state">
+        <section>
+          <AlertTriangle className="size-10 text-red-500" />
+          <h1>Không thể khởi tạo giao diện</h1>
+          <p>{runtimeError.message}</p>
+          <button type="button" onClick={() => window.location.reload()}><RotateCw className="size-4" />Tải lại</button>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <>
+      <AuthenticatedShell user={sessionQuery.data.user} />
+      <div data-react-legacy-surfaces dangerouslySetInnerHTML={{ __html: legacySurfaces }} />
+    </>
+  );
+}
+
+function LoadingState() {
+  return (
+    <main className="react-runtime-state" aria-live="polite" aria-busy="true">
+      <section>
+        <ServerCog className="size-11 text-blue-600" />
+        <LoaderCircle className="size-7 animate-spin text-blue-600" />
+        <h1>Đang mở Remotee…</h1>
+        <p>React Query đang xác thực phiên và chuẩn bị dữ liệu giao diện.</p>
+      </section>
+    </main>
+  );
+}

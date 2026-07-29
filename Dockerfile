@@ -3,6 +3,16 @@ ARG REMOTEE_COMMIT=unknown
 ARG REMOTEE_BUILD_TIME=unknown
 ARG REMOTEE_DIRTY=true
 
+FROM node:24-bookworm-slim AS ui-build
+
+WORKDIR /src/ui
+COPY ui/package.json ui/package-lock.json ./
+RUN npm ci
+COPY ui/index.html ui/tsconfig.json ui/tsconfig.app.json ui/tsconfig.node.json ui/vite.config.ts ./
+COPY ui/src ./src
+COPY ui/legacy ./legacy
+RUN npm run build
+
 FROM golang:1.26-bookworm AS build
 
 ARG REMOTEE_VERSION
@@ -79,7 +89,7 @@ COPY --from=build /out/remotee ./remotee
 COPY --from=build /out/remotee-migrate ./remotee-migrate
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=dockercli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
-COPY ui ./ui
+COPY --from=ui-build /src/ui/dist ./ui
 COPY config ./config
 RUN mkdir -p /app/profile-media
 

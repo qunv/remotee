@@ -7,3 +7,5 @@ local-data
 release-evidence
 release-observation
 releases
+ui/node_modules
+ui/dist

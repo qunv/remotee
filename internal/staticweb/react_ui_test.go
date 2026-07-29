@@ -1,0 +1,126 @@
+package staticweb
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func reactUIRoot(t *testing.T) string {
+	t.Helper()
+	_, testFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate React UI contract test")
+	}
+	return filepath.Join(filepath.Dir(testFile), "..", "..", "ui")
+}
+
+func TestReactTechnologyStackContract(t *testing.T) {
+	root := reactUIRoot(t)
+	data, err := os.ReadFile(filepath.Join(root, "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Dependencies    map[string]string `json:"dependencies"`
+		DevDependencies map[string]string `json:"devDependencies"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatalf("decode package.json: %v", err)
+	}
+	contracts := map[string]struct {
+		version string
+		major   string
+	}{
+		"react":                 {manifest.Dependencies["react"], "19"},
+		"react-dom":             {manifest.Dependencies["react-dom"], "19"},
+		"@tanstack/react-query": {manifest.Dependencies["@tanstack/react-query"], "5"},
+		"lucide-react":          {manifest.Dependencies["lucide-react"], "1"},
+		"typescript":            {manifest.DevDependencies["typescript"], "7"},
+		"vite":                  {manifest.DevDependencies["vite"], "8"},
+		"tailwindcss":           {manifest.DevDependencies["tailwindcss"], "4"},
+		"@tailwindcss/vite":     {manifest.DevDependencies["@tailwindcss/vite"], "4"},
+	}
+	for name, contract := range contracts {
+		version := strings.TrimLeft(contract.version, "^~>=< ")
+		if version == "" || !strings.HasPrefix(version, contract.major+".") {
+			t.Errorf("%s version = %q, want major %s", name, contract.version, contract.major)
+		}
+	}
+
+	markers := map[string][]string{
+		"vite.config.ts":                                         {"@tailwindcss/vite", "@vitejs/plugin-react", "legacyCompatibilityPlugin"},
+		"src/main.tsx":                                           {"createRoot", "QueryClientProvider"},
+		"src/features/login/LoginPage.tsx":                       {"useMutation", "authApi.login", "lucide-react"},
+		"src/lib/api.ts":                                         {"reauthRequired", "requestSecurityReauthentication", "REAUTH_UNAVAILABLE", "apiRequest<T>(path, options, true)"},
+		"src/features/shell/AuthenticatedShell.tsx":              {"id=\"app-shell\"", "id=\"screen-root\"", "<Sidebar", "<Topbar", "<FriendsSidebar"},
+		"src/features/shell/Sidebar.tsx":                         {"data-screen={item.screen}", "id=\"logout-button\"", "navigationGroups"},
+		"src/features/shell/Topbar.tsx":                          {"id=\"page-kicker\"", "id=\"page-title\"", "id=\"command-palette-trigger\"", "lucide-react"},
+		"src/features/shell/FriendsSidebar.tsx":                  {"id=\"friends-sidebar\"", "id=\"friends-search\""},
+		"src/features/shell/navigation.ts":                       {"ScreenName", "navigationGroups", "screenHeadings"},
+		"src/features/dashboard/DashboardPage.tsx":               {"useQuery", "data-react-dashboard", "MetricChart", "GaugeCard"},
+		"src/features/dashboard/dashboard-model.ts":              {"defaultPreferences", "buildAttention", "severityFor"},
+		"src/features/dashboard/components/DashboardSummary.tsx": {"HealthBanner", "WorkloadTable", "AttentionList"},
+		"src/features/dashboard/components/TelemetryPanels.tsx":  {"MetricChart", "GaugeCard", "NetworkPanel"},
+		"src/features/dashboard/dashboard-api.ts":                {"apiRequest", "/api/dashboard", "/api/system/metrics", "/api/docker/stacks"},
+		"src/features/dashboard/dashboard-bridge.tsx":            {"createRoot", "QueryClientProvider", "DashboardPage", "invalidateQueries"},
+		"src/features/containers/ContainersPage.tsx":             {"useQuery", "data-react-containers", "StackWorkspace", "ContainerWorkspace", "ImageWorkspace"},
+		"src/features/containers/docker-api.ts":                  {"apiRequest", "/api/docker/stacks", "/api/docker/containers", "/api/docker/images"},
+		"src/features/containers/containers-bridge.tsx":          {"createRoot", "QueryClientProvider", "ContainersPage", "invalidateQueries"},
+		"src/features/containers/StackEditorModal.tsx":           {"useMutation", "stack-editor-form", "generateStackCompose", "stack-secret-list"},
+		"src/features/containers/StackDetailModal.tsx":           {"useQuery", "stack-detail-modal", "stack-log-output", "stack-topology-svg", "stack-version-list"},
+		"src/features/legacy/LegacyApplication.tsx":              {"useQuery", "authApi.me", "extractLegacySurfaces", "<AuthenticatedShell", "RemoteeReactScreens", "mountContainers", "data-react-legacy-surfaces"},
+		"src/components/ui/WorkspaceHeader.tsx":                  {"ui-workspace-header", "eyebrow", "actions"},
+		"src/components/ui/SegmentedTabs.tsx":                    {"ui-segmented-tabs", "dataAttribute", "onChange"},
+		"src/components/ui/SearchField.tsx":                      {"search-control", "lucide-react"},
+		"src/styles.css":                                         {"@import \"tailwindcss\"", "components/ui/ui.css"},
+	}
+	for name, required := range markers {
+		source, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		for _, marker := range required {
+			if !strings.Contains(string(source), marker) {
+				t.Errorf("%s missing %q", name, marker)
+			}
+		}
+	}
+
+	shellFiles := []string{"AuthenticatedShell.tsx", "Sidebar.tsx", "Topbar.tsx", "FriendsSidebar.tsx"}
+	var shellSource strings.Builder
+	for _, name := range shellFiles {
+		source, err := os.ReadFile(filepath.Join(root, "src", "features", "shell", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		shellSource.Write(source)
+	}
+	if strings.Contains(shellSource.String(), "dangerouslySetInnerHTML") {
+		t.Fatal("authenticated React shell must be expressed as TSX components")
+	}
+	for _, id := range []string{"app-shell", "logout-button", "page-kicker", "page-title", "command-palette-trigger", "docker-status", "notification-center", "friends-sidebar", "screen-root"} {
+		if !strings.Contains(shellSource.String(), `id="`+id+`"`) {
+			t.Errorf("authenticated React shell missing DOM compatibility id %q", id)
+		}
+	}
+
+	if err := filepath.WalkDir(filepath.Join(root, "src"), func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		extension := filepath.Ext(path)
+		if extension == ".js" || extension == ".jsx" {
+			t.Errorf("React source must use TypeScript: %s", path)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

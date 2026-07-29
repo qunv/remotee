@@ -13,3 +13,5 @@ config/profile-media/
 local-data/
 release-evidence/
 release-observation/
+ui/node_modules/
+ui/dist/

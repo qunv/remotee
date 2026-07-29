@@ -97,7 +97,7 @@ func TestLoadAppliesEnvironmentOverrides(t *testing.T) {
 		!reflect.DeepEqual(cfg.Docker.ComposeImportRoots, []string{"/runtime/apps", "/runtime/workspace"}) {
 		t.Fatalf("docker stack overrides not applied: %+v", cfg.Docker)
 	}
-	if !strings.HasSuffix(cfg.UI.Root, string(filepath.Separator)+"ui") {
+	if !strings.HasSuffix(cfg.UI.Root, filepath.Join("ui", "dist")) {
 		t.Fatalf("unexpected UI root: %q", cfg.UI.Root)
 	}
 }

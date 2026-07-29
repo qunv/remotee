@@ -469,7 +469,7 @@ func (c *Config) Validate(configPath string) error {
 	}
 	if c.UI.Root == "" {
 		configDir := filepath.Dir(configPath)
-		c.UI.Root = filepath.Clean(filepath.Join(configDir, "..", "ui"))
+		c.UI.Root = filepath.Clean(filepath.Join(configDir, "..", "ui", "dist"))
 	}
 	if c.Database.MaxConnections == 0 {
 		c.Database.MaxConnections = 16

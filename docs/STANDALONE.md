@@ -9,7 +9,7 @@ remotee/
 ├── cmd/ and internal/          Go source
 ├── config/                     runtime configuration
 ├── db/migrations/              canonical idempotent schema (`001_init.sql`)
-├── ui/                         static web application
+├── ui/                         React/TypeScript source, legacy bridge and Vite config
 ├── test/smoke/                 runtime and operational gates
 ├── tools/                      backup, release and deployment tooling
 ├── releases/                   immutable release manifests
@@ -29,7 +29,7 @@ remotee/
 - Docker build context is `remotee/` itself.
 - No Dockerfile `COPY` reads from `..`.
 - Default config is `config/remotee.json`.
-- Default UI is resolved as the sibling `ui/` directory.
+- Default UI is resolved as `ui/dist`; run `npm ci && npm run build` inside `ui/` before starting the Go binary directly.
 - `go generate ./internal/files` reads `internal/files/text_contract.json`, not C++ source.
 - Operational scripts resolve their project root from their own location.
 - Release freeze accepts `REMOTEE_RUNTIME_COMMIT` and `REMOTEE_VALIDATION_COMMIT`, so a source archive without `.git` does not fall back to metadata from a parent repository.
@@ -48,6 +48,7 @@ make standalone-check
 
 It copies the project into a temporary directory and runs:
 
+- deterministic frontend install, TypeScript check and Vite production build;
 - deterministic `go generate`;
 - `go test ./...` and `go vet ./...`;
 - builds all four Go commands (`server`, `migrate`, `docker-proxy`, `office-preview`);

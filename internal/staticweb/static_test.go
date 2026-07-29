@@ -10,82 +10,85 @@ import (
 	"testing"
 )
 
-func TestOperationalShellAssetsAreServed(t *testing.T) {
+func TestViteApplicationAndAssetsAreServed(t *testing.T) {
 	root := t.TempDir()
+	assets := filepath.Join(root, "assets")
+	if err := os.MkdirAll(filepath.Join(assets, "screens"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	for name, content := range map[string]string{
-		"index.html":            "<!doctype html><title>Remotee</title><div id=\"app-shell\"></div>",
-		"login.html":            "<!doctype html><title>Login</title><form id=\"login-form\"></form>",
-		"404.html":              "not found",
-		"login.css":             ".login-screen{display:grid}",
-		"login.js":              "document.querySelector('#login-form')",
-		"tokens.css":            ":root{--canvas:#fff}",
-		"shell.css":             ".app-shell{display:grid}",
-		"dashboard.css":         ".dashboard-operations{display:grid}",
-		"docker-operations.css": ".docker-workspace-shell{display:grid}",
-		"security-access.css":   ".security-workspace{display:grid}",
-		"activity-storage.css":  ".audit-workspace{display:grid}",
-		"quality.css":           ".skip-link{position:fixed}",
-		"security-center.js":    "function loadSecurityCenter(){}",
-		"audit-workspace.js":    "function loadAudit(){}",
-		"i18n-catalog.js":       "window.RemoteeI18nCatalog={}",
-		"i18n.js":               "window.RemoteeI18n={}",
+		"index.html":                "<!doctype html><title>Remotee</title><div id=\"root\"></div><script type=\"module\" src=\"/assets/index-12345678.js\"></script>",
+		"404.html":                  "not found",
+		"assets/index-12345678.js":  "document.querySelector('#root')",
+		"assets/index-12345678.css": "#root{min-height:100vh}",
+		"assets/app.js":             "window.RemoteeLegacyBootstrap=function(){}",
 	} {
-		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o600); err != nil {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatalf("mkdir %s: %v", name, err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatalf("write %s: %v", name, err)
 		}
 	}
+
 	mux := http.NewServeMux()
 	if err := Register(mux, root); err != nil {
 		t.Fatalf("register static UI: %v", err)
 	}
-	assertAsset := func(route, mediaType string) {
+	assertAsset := func(route, mediaType string) *httptest.ResponseRecorder {
 		t.Helper()
-		request := httptest.NewRequest(http.MethodGet, route, nil)
 		response := httptest.NewRecorder()
-		mux.ServeHTTP(response, request)
+		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, route, nil))
 		if response.Code != http.StatusOK {
 			t.Fatalf("GET %s status = %d", route, response.Code)
 		}
 		if contentType := response.Header().Get("Content-Type"); !strings.Contains(contentType, mediaType) {
 			t.Fatalf("GET %s content type = %q", route, contentType)
 		}
+		return response
 	}
-	for _, route := range []string{"/assets/login.css", "/assets/tokens.css", "/assets/shell.css", "/assets/dashboard.css", "/assets/docker-operations.css", "/assets/security-access.css", "/assets/activity-storage.css", "/assets/quality.css"} {
-		assertAsset(route, "text/css")
+	assertAsset("/assets/index-12345678.css", "text/css")
+	hashed := assertAsset("/assets/index-12345678.js", "javascript")
+	if cache := hashed.Header().Get("Cache-Control"); !strings.Contains(cache, "immutable") {
+		t.Fatalf("hashed asset cache policy = %q", cache)
 	}
-	for _, route := range []string{"/assets/i18n-catalog.js", "/assets/i18n.js", "/assets/login.js", "/assets/security-center.js", "/assets/audit-workspace.js"} {
-		assertAsset(route, "javascript")
+	legacy := assertAsset("/assets/app.js", "javascript")
+	if cache := legacy.Header().Get("Cache-Control"); strings.Contains(cache, "immutable") {
+		t.Fatalf("legacy asset must not use immutable caching: %q", cache)
 	}
-	appResponse := httptest.NewRecorder()
-	mux.ServeHTTP(appResponse, httptest.NewRequest(http.MethodGet, "/dashboard", nil))
-	if !strings.Contains(appResponse.Body.String(), `id="app-shell"`) || strings.Contains(appResponse.Body.String(), `id="login-form"`) {
-		t.Fatal("authenticated routes must serve only the operational shell")
+
+	for _, route := range []string{"/dashboard", "/login"} {
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, route, nil))
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `id="root"`) {
+			t.Fatalf("GET %s must serve the React entry document", route)
+		}
 	}
-	loginResponse := httptest.NewRecorder()
-	mux.ServeHTTP(loginResponse, httptest.NewRequest(http.MethodGet, "/login", nil))
-	if !strings.Contains(loginResponse.Body.String(), `id="login-form"`) || strings.Contains(loginResponse.Body.String(), `id="app-shell"`) {
-		t.Fatal("login route must serve an isolated authentication document")
+
+	traversal := httptest.NewRecorder()
+	mux.ServeHTTP(traversal, httptest.NewRequest(http.MethodGet, "/assets/../index.html", nil))
+	if traversal.Code == http.StatusOK {
+		t.Fatalf("asset traversal unexpectedly succeeded with status %d", traversal.Code)
 	}
 }
 
-func TestStackCreatorNameIsEscapedBeforeInnerHTML(t *testing.T) {
+func TestStackCreatorNameIsRenderedAsReactText(t *testing.T) {
 	_, testFile, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("cannot locate staticweb test file")
 	}
-	appPath := filepath.Join(filepath.Dir(testFile), "..", "..", "ui", "app.js")
-	data, err := os.ReadFile(appPath)
+	path := filepath.Join(filepath.Dir(testFile), "..", "..", "ui", "src", "features", "containers", "StackDetailModal.tsx")
+	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("read %s: %v", appPath, err)
+		t.Fatalf("read %s: %v", path, err)
 	}
 	source := string(data)
-	const unsafeMarkup = `<strong>${detail.createdBy || '–'}</strong>`
-	const safeMarkup = `<strong>${escapeHtml(detail.createdBy || '–')}</strong>`
-	if strings.Contains(source, unsafeMarkup) {
-		t.Fatal("stack creator display name is interpolated into innerHTML without escaping")
+	if !strings.Contains(source, "detail.createdBy || '–'") {
+		t.Fatal("React Stack detail must render the creator display name")
 	}
-	if !strings.Contains(source, safeMarkup) {
-		t.Fatal("stack creator display name must be escaped before interpolation into innerHTML")
+	if strings.Contains(source, "dangerouslySetInnerHTML") {
+		t.Fatal("React Stack detail must not inject creator data through innerHTML")
 	}
 }
 
@@ -94,7 +97,7 @@ func TestChatAndFriendsUseOneTimeLoadingInsteadOfPolling(t *testing.T) {
 	if !ok {
 		t.Fatal("cannot locate staticweb test file")
 	}
-	uiRoot := filepath.Join(filepath.Dir(testFile), "..", "..", "ui")
+	uiRoot := filepath.Join(filepath.Dir(testFile), "..", "..", "ui", "legacy")
 	read := func(name string) string {
 		t.Helper()
 		path := filepath.Join(uiRoot, name)

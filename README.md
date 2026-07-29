@@ -1,6 +1,6 @@
 # Remotee
 
-`remotee` là ứng dụng quản trị máy chủ viết bằng Go. Toàn bộ route động và static UI hiện chạy Go-only; rollback C++ là artifact bên ngoài project và không còn là dependency source của `remotee`.
+`remotee` là ứng dụng quản trị máy chủ với backend Go và frontend React/TypeScript. Go phục vụ Admin API cùng bundle production do Vite tạo; rollback C++ là artifact bên ngoài project và không còn là dependency source của `remotee`.
 
 ## Trạng thái
 
@@ -20,7 +20,10 @@ Native Go hiện gồm:
 - Office Preview qua isolated LibreOffice worker, cache revision và resource limits;
 - Docker stacks và Compose lifecycle qua Docker API proxy kiểm tra endpoint lẫn mutation body;
 - build/release metadata, authenticated Prometheus metrics và admin operations snapshot;
-- static UI, health và readiness.
+- React 19 UI viết bằng TypeScript 7 (`.tsx`), build bằng Vite 8;
+- TanStack React Query 5 cho Admin API, cache, mutation và trạng thái request;
+- Lucide React cho icon và Tailwind CSS 4 qua plugin Vite;
+- static bundle, health và readiness.
 
 Runtime Compose không còn container C++ hoặc fallback proxy. Rollback drill chỉ nhận một image C++ đã build sẵn qua `LEGACY_IMAGE`; project không cần source C++.
 
@@ -41,6 +44,7 @@ Tài liệu:
 - [Standalone project contract](docs/STANDALONE.md)
 - [Naming conventions](docs/NAMING.md)
 - [Kiến trúc đích](docs/ARCHITECTURE.md)
+- [UI concept và component rules](docs/UI_CONCEPT.md)
 - [Kế hoạch migration](docs/MIGRATION_PLAN.md)
 - [Cutover, validation và rollback](docs/CUTOVER.md)
 - [Production deployment](docs/PRODUCTION_DEPLOYMENT.md)
@@ -69,9 +73,24 @@ STANDALONE_DOCKER_BUILD=true STANDALONE_RUNTIME=true make standalone-check
 
 Chi tiết contract nằm trong [docs/STANDALONE.md](docs/STANDALONE.md).
 
+## Frontend development
+
+```bash
+make ui-install
+make ui-dev       # Vite dev server tại http://127.0.0.1:5173, proxy /api sang :8080
+make ui-typecheck
+make ui-build     # tạo ui/dist cho Go static server
+make ui-check
+make ui-shell-smoke  # Chrome headless: shell, Dashboard, Docker views/modals, Back, theme và logout
+```
+
+UI mới nằm trong `ui/src`. React hiện sở hữu login, toàn bộ authenticated application shell, Dashboard và Docker/Containers domain. Dashboard dùng typed Admin API contracts, TanStack React Query polling/cache và SVG telemetry charts. Docker domain dùng typed queries/mutations cho Compose applications, containers và images; stack editor, detail, logs, topology, version rollback và các mutation dialog đều là TSX. Hai domain này không còn tải HTML/CSS legacy tương ứng. React API client cũng kế thừa security re-auth: response `428 reauthRequired` mở global re-auth overlay rồi retry request đúng một lần. Các domain chưa chuyển vẫn được cô lập trong `ui/legacy` qua compatibility boundary.
+
 ## Development gates
 
 ```bash
+make ui-check
+make ui-shell-smoke
 gofmt -w .
 go test ./...
 go test -race ./...
@@ -110,6 +129,10 @@ remotee/
 ├── config/
 ├── db/migrations/
 ├── ui/
+│   ├── src/                React + TypeScript source
+│   ├── legacy/             bounded compatibility layer
+│   ├── vite.config.ts
+│   └── package.json
 ├── tools/
 ├── releases/
 ├── cmd/

@@ -1,4 +1,4 @@
-.PHONY: up down logs build release-build ps local-up local-down go-test go-race compose-check smoke sharing-smoke file-request-smoke archive-smoke office-preview-smoke stacks-smoke observability-smoke docker-proxy-smoke migration-smoke restart-smoke rate-limit-smoke http-limit-smoke backup-restore-smoke production-soak-smoke rollback-drill-smoke release-freeze production-preflight production-deploy production-verify production-observe deployment-rehearsal standalone-check full-gate
+.PHONY: up down logs build release-build ps local-up local-down ui-install ui-dev ui-typecheck ui-build ui-check ui-shell-smoke go-test go-race compose-check smoke sharing-smoke file-request-smoke archive-smoke office-preview-smoke stacks-smoke observability-smoke docker-proxy-smoke migration-smoke restart-smoke rate-limit-smoke http-limit-smoke backup-restore-smoke production-soak-smoke rollback-drill-smoke release-freeze production-preflight production-deploy production-verify production-observe deployment-rehearsal standalone-check full-gate
 
 up:
 	docker compose up -d --build --remove-orphans
@@ -41,6 +41,24 @@ local-up:
 
 local-down:
 	docker compose -f docker-compose.local.yml down
+
+ui-install:
+	cd ui && npm ci
+
+ui-dev:
+	cd ui && npm run dev
+
+ui-typecheck:
+	cd ui && npm run typecheck
+
+ui-build:
+	cd ui && npm run build
+
+ui-check:
+	cd ui && npm run check
+
+ui-shell-smoke:
+	APP_BASE_URL=$${APP_BASE_URL:-http://127.0.0.1:8080} test/smoke/react_shell.sh
 
 go-test:
 	gofmt -w .
@@ -146,4 +164,4 @@ deployment-rehearsal:
 standalone-check:
 	./tools/check-standalone.sh
 
-full-gate: standalone-check go-race compose-check
+full-gate: ui-check standalone-check go-race compose-check

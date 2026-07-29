@@ -1,10 +1,6 @@
-const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, containers: [], images: [], stacks: [], discoveredStacks: [], stackPermissions: null, stackDetail: null, dockerView: 'stacks', users: [], sites: [], members: [], profile: null, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', chatConversations: [], chatUsers: [], chatConversationId: null, chatMessages: [], chatMessageSignature: '', chatPendingFiles: [], chatPendingSamba: [], chatSelectedUserIds: [], chatSambaPath: '', chatSambaItems: [], friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, dashboardStacks: [], dashboardAudit: [], auditEvents: [], systemMetrics: null, systemMetricHistory: [], notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
-let dashboardMetricsTimer = null;
+const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, users: [], sites: [], members: [], profile: null, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', chatConversations: [], chatUsers: [], chatConversationId: null, chatMessages: [], chatMessageSignature: '', chatPendingFiles: [], chatPendingSamba: [], chatSelectedUserIds: [], chatSambaPath: '', chatSambaItems: [], friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, auditEvents: [], systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
 let redirectingToLogin = false;
 let healthNotificationTimer = null;
-let systemMetricsRequestInFlight = false;
-let systemMetricHistoryRequestInFlight = false;
-let metricChartViewport = { startAt: 0, endAt: 0, followLive: true };
 let friendsRequest = null;
 let friendsLoaded = false;
 let friendsQuickOpen = false;
@@ -96,12 +92,10 @@ const localizeText = (value) => window.RemoteeI18n?.legacy(value) ?? String(valu
 const currentLocale = () => window.RemoteeI18n?.getLocale?.() || Intl.DateTimeFormat().resolvedOptions().locale;
 const screenDefinitions = {
   dashboard: {
-    kickerKey: 'screen.dashboard.kicker', titleKey: 'screen.dashboard.title', template: '/assets/screens/dashboard.html', path: '/dashboard',
-    styles: ['/assets/dashboard.css?v=20260727-01']
+    kickerKey: 'screen.dashboard.kicker', titleKey: 'screen.dashboard.title', path: '/dashboard', reactScreen: 'dashboard'
   },
   containers: {
-    kickerKey: 'screen.containers.kicker', titleKey: 'screen.containers.title', template: '/assets/screens/containers.html', path: '/containers',
-    styles: ['/assets/docker-operations.css?v=20260727-02']
+    kickerKey: 'screen.containers.kicker', titleKey: 'screen.containers.title', path: '/containers', reactScreen: 'containers'
   },
   files: {
     kickerKey: 'screen.files.kicker', titleKey: 'screen.files.title', template: '/assets/screens/files.html', path: '/files',
@@ -141,10 +135,6 @@ const transferStateMaxAgeMs = 30 * 60 * 1000;
 const notificationPreviewSize = 4;
 const notificationMaxItems = 50;
 const friendAcceptanceLifetimeMs = 2 * 60 * 60 * 1000;
-const systemMetricHistoryWindowMs = 3 * 60 * 60 * 1000;
-const systemMetricChartMinWindowMs = 60 * 1000;
-const systemMetricSampleBucketMs = 5 * 1000;
-const metricChartPlot = Object.freeze({ left: 45, top: 14, width: 660, height: 184 });
 const uiSettingsStorageKey = 'remotee-ui-settings';
 const uiSettingsOwnerStorageKey = 'remotee-ui-settings-owner';
 const accentPalettes = {
@@ -330,7 +320,7 @@ function applyUiSettings(restartPolling = false) {
   if (!uiSettings.showContacts) closeFriendsSidebar();
   if (restartPolling && state.user) {
     startHealthNotificationPolling();
-    if (isMounted('dashboard')) startDashboardMetricsPolling();
+    if (isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
   }
 }
 
@@ -366,6 +356,13 @@ function promptAction(options = {}) {
   return Promise.resolve(window.prompt(options.message || options.title || '', options.value == null ? '' : String(options.value)));
 }
 
+async function requestSecurityReauthenticationBridge() {
+  await ensureScreenScripts('security');
+  const requestReauthentication = window.requestSecurityReauthentication;
+  if (typeof requestReauthentication !== 'function') throw new Error('Không thể mở xác thực lại.');
+  await requestReauthentication();
+}
+
 async function api(path, options = {}) {
   const { _reauthRetried = false, ...fetchOptions } = options;
   const isFormData = typeof FormData !== 'undefined' && fetchOptions.body instanceof FormData;
@@ -383,7 +380,7 @@ async function api(path, options = {}) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 428 && payload.reauthRequired && !_reauthRetried) {
-      await requestSecurityReauthentication();
+      await requestSecurityReauthenticationBridge();
       return api(path, { ...fetchOptions, _reauthRetried: true });
     }
     if (response.status === 401 && path !== '/api/auth/login') showLogin();
@@ -1103,7 +1100,6 @@ function showLogin() {
   if (userSettingsSaveTimer) window.clearTimeout(userSettingsSaveTimer);
   userSettingsSaveTimer = null;
   userSettingsSaveGeneration += 1;
-  stopDashboardMetricsPolling();
   stopFileVolumePolling();
   stopChatPolling();
   resetFriendsLoading();
@@ -1238,10 +1234,6 @@ function isMounted(screen) {
 
 function hydrateScreen(screen) {
   if (!state.user) return;
-  if (screen === 'dashboard') {
-    $('#role-summary').innerHTML = `<span>${rolePill(state.user.role)}</span><span>${state.user.role === 'admin' ? 'Quản trị đầy đủ' : state.user.role === 'operator' ? 'Vận hành Docker' : 'Chỉ xem'}</span>`;
-    setupMetricChartInteractions();
-  }
   if (screen === 'files') {
     mountFileViewerControls();
     window.RemoteePrivateDrive?.mount?.();
@@ -1302,6 +1294,8 @@ async function ensureScreenScripts(screen) {
 
 async function unmountScreen(screen) {
   if (!screen) return;
+  if (screen === 'dashboard') window.RemoteeReactScreens?.unmountDashboard?.();
+  if (screen === 'containers') window.RemoteeReactScreens?.unmountContainers?.();
   if (screen === 'files') {
     closeFileActionMenu();
     await closeTextEditor(true);
@@ -1314,7 +1308,6 @@ async function unmountScreen(screen) {
     window.RemoteePrivateDrive?.unmount?.();
     document.body.classList.remove('private-drive-dialog-open');
   }
-  if (screen === 'containers') state.stackDetail = null;
   document.querySelectorAll('#screen-root [data-modal-host]').forEach((host) => {
     window.RemoteeModalHost?.closeHost?.(host, { restoreFocus: false });
   });
@@ -1333,7 +1326,6 @@ async function navigate(screen, options = {}) {
   if (!canOpenScreen(screen)) return;
   await unmountScreen(state.mountedScreen);
   stopSettingsSectionNavigation();
-  stopDashboardMetricsPolling();
   stopFileVolumePolling();
   const historyMode = options.history || 'push';
   const requestedProfileId = screen === 'profile' ? Number(options.profileId) || Number(state.user.id) : null;
@@ -1363,9 +1355,24 @@ async function navigate(screen, options = {}) {
     if (isActive) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   });
-  $('#screen-root').setAttribute('aria-busy', 'true');
-  $('#screen-root').innerHTML = `<div class="screen-loading">${escapeHtml(tr('screen.loading'))}</div>`;
+  const screenRoot = $('#screen-root');
+  screenRoot.setAttribute('aria-busy', 'true');
+  screenRoot.innerHTML = `<div class="screen-loading">${escapeHtml(tr('screen.loading'))}</div>`;
   try {
+    if (screenDefinitions[screen].reactScreen) {
+      const mountReactScreen = screenDefinitions[screen].reactScreen === 'dashboard'
+        ? window.RemoteeReactScreens?.mountDashboard
+        : screenDefinitions[screen].reactScreen === 'containers'
+          ? window.RemoteeReactScreens?.mountContainers
+          : null;
+      if (!mountReactScreen) throw new Error('React screen bridge chưa sẵn sàng.');
+      screenRoot.innerHTML = '';
+      state.mountedScreen = screen;
+      screenRoot.setAttribute('aria-busy', 'false');
+      applyRoleVisibility();
+      mountReactScreen(screenRoot, state.user);
+      return;
+    }
     const [template] = await Promise.all([getScreenTemplate(screen), ensureScreenStyles(screen)]);
     if (version !== state.screenVersion || state.screen !== screen) return;
     $('#screen-root').innerHTML = template;
@@ -1388,11 +1395,13 @@ async function refreshScreen() {
   const screen = state.screen;
   try {
     if (screen === 'dashboard') {
-      await Promise.all([loadDashboard(), loadDashboardOperations(), loadSystemMetricHistory()]);
-      if (isMounted('dashboard')) await loadSystemMetrics();
-      if (isMounted('dashboard')) startDashboardMetricsPolling();
+      await window.RemoteeReactScreens?.refreshDashboard?.();
+      return;
     }
-    if (screen === 'containers') await Promise.all([loadStacks(), loadContainers(), loadImages()]);
+    if (screen === 'containers') {
+      await window.RemoteeReactScreens?.refreshContainers?.();
+      return;
+    }
     if (screen === 'files') await loadFileWorkspace();
     if (screen === 'chat') {
       await loadChat();
@@ -1607,130 +1616,9 @@ function setDockerStatus(online, message = '') {
   markWorkspaceUpdated();
 }
 
-function dashboardActiveAlerts() {
-  return state.notifications.filter((item) => item.type === 'system' && ['critical', 'warning'].includes(item.severity) && state.notificationConditions[item.condition] === item.severity);
-}
-
-function dashboardAttentionItems() {
-  const items = [];
-  if (state.dashboard && !state.dashboard.available) items.push({ severity: 'critical', title: tr('dashboard.engineUnavailable'), detail: state.dashboard.message || tr('dashboard.daemonNoResponse') });
-  state.dashboardStacks.forEach((stack) => {
-    if (stack.state === 'partial') items.push({ severity: 'critical', title: tr('dashboard.stackPartial', { name: stack.name }), detail: tr('dashboard.runningServices', { running: Number(stack.runningCount) || 0, total: Number(stack.serviceCount) || 0 }), stackId: stack.id });
-    else if (stack.state === 'stopped' && Number(stack.serviceCount) > 0) items.push({ severity: 'warning', title: tr('dashboard.stackStopped', { name: stack.name }), detail: tr('dashboard.inactiveServices', { count: Number(stack.serviceCount) || 0 }), stackId: stack.id });
-    if (stack.hasPendingVersion) items.push({ severity: 'warning', title: tr('dashboard.pendingConfig', { name: stack.name }), detail: tr('dashboard.versionNotApplied', { version: Number(stack.version) || 0 }), stackId: stack.id });
-  });
-  dashboardActiveAlerts().forEach((item) => items.push({ severity: item.severity, title: item.title, detail: item.message }));
-  return items.slice(0, 8);
-}
-
-function renderDashboardOperations() {
-  if (!isMounted('dashboard')) return;
-  const docker = state.dashboard || {};
-  const alerts = dashboardActiveAlerts();
-  const attention = dashboardAttentionItems();
-  const critical = attention.some((item) => item.severity === 'critical');
-  const warning = !critical && attention.length > 0;
-  const banner = $('#operations-health-banner');
-  banner.classList.toggle('is-critical', critical);
-  banner.classList.toggle('is-warning', warning);
-  $('#operations-health-icon').textContent = critical || warning ? '!' : '✓';
-  $('#operations-health-title').textContent = tr(critical ? 'dashboard.systemCritical' : warning ? 'dashboard.systemDegraded' : 'dashboard.systemStable');
-  $('#operations-health-summary').textContent = tr(critical ? 'dashboard.criticalDetail' : warning ? 'dashboard.degradedDetail' : 'dashboard.stableDetail');
-  $('#operations-incident-count').textContent = String(attention.length);
-  const healthyStacks = state.dashboardStacks.filter((stack) => stack.state === 'running' && !stack.hasPendingVersion).length;
-  $('#operations-workload-summary').textContent = `${healthyStacks}/${state.dashboardStacks.length}`;
-  $('#operations-access-mode').textContent = tr(docker.readOnly ? 'dashboard.readOnly' : state.user?.role === 'viewer' ? 'dashboard.viewOnly' : 'dashboard.operational');
-  $('#dashboard-workload-attention').textContent = String(state.dashboardStacks.filter((stack) => stack.state !== 'running' || stack.hasPendingVersion).length);
-
-  const workloadCard = $('#dashboard-workload-card');
-  workloadCard.classList.toggle('is-critical', state.dashboardStacks.some((stack) => stack.state === 'partial'));
-  workloadCard.classList.toggle('is-warning', !workloadCard.classList.contains('is-critical') && state.dashboardStacks.some((stack) => stack.state !== 'running' || stack.hasPendingVersion));
-  const securityCritical = alerts.filter((item) => item.severity === 'critical').length;
-  const securityWarning = alerts.filter((item) => item.severity === 'warning').length;
-  $('#dashboard-security-primary').textContent = tr(securityCritical ? 'dashboard.actionRequired' : securityWarning ? 'dashboard.reviewAlerts' : 'dashboard.noCritical');
-  $('#dashboard-security-detail').textContent = `${roleLabel(state.user?.role)} · ${tr(docker.readOnly ? 'dashboard.dockerReadOnly' : 'dashboard.dockerEnabled')}`;
-  $('#dashboard-security-critical').textContent = String(securityCritical);
-  $('#dashboard-security-warning').textContent = String(securityWarning);
-  const securityCard = $('#dashboard-security-card');
-  securityCard.classList.toggle('is-critical', securityCritical > 0);
-  securityCard.classList.toggle('is-warning', securityCritical === 0 && securityWarning > 0);
-
-  $('#dashboard-attention-list').innerHTML = attention.length ? attention.map((item) => `<article class="attention-item ${item.severity === 'critical' ? 'is-critical' : ''}"><span class="attention-marker"></span><div class="attention-copy"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.detail || '')}</small></div>${item.stackId ? `<button class="workload-open" type="button" data-dashboard-stack-id="${item.stackId}">${escapeHtml(tr('security.review'))}</button>` : `<span class="attention-severity">${escapeHtml(item.severity)}</span>`}</article>`).join('') : `<div class="attention-empty"><span>✓</span><strong>${escapeHtml(tr('dashboard.noAction'))}</strong><p>${escapeHtml(tr('dashboard.noActionDetail'))}</p></div>`;
-
-  const sortedStacks = [...state.dashboardStacks].sort((left, right) => Number(right.state !== 'running' || right.hasPendingVersion) - Number(left.state !== 'running' || left.hasPendingVersion) || (window.RemoteeI18n?.compare(left.name, right.name) || 0));
-  $('#dashboard-workload-table').innerHTML = sortedStacks.length ? sortedStacks.map((stack) => {
-    const meta = stackStateMeta(stack.state);
-    return `<tr><td><span class="workload-name"><strong>${escapeHtml(stack.name)}</strong><small>${escapeHtml(stack.key)}</small></span></td><td><span class="stack-runtime-pill ${meta.className}"><i></i>${escapeHtml(meta.label)}</span></td><td>${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0}</td><td>v${Number(stack.version) || 0}</td><td>${stack.hasPendingVersion ? `<span class="state-pill state-created">${escapeHtml(tr('dashboard.pending'))}</span>` : `<span class="muted">${escapeHtml(tr('dashboard.current'))}</span>`}</td><td><button class="workload-open" type="button" data-dashboard-stack-id="${stack.id}">${escapeHtml(tr('common.open'))}</button></td></tr>`;
-  }).join('') : `<tr><td colspan="6" class="empty-state">${escapeHtml(tr('dashboard.noApps'))}</td></tr>`;
-
-  const activity = $('#dashboard-recent-activity');
-  if (state.user?.role !== 'admin') activity.innerHTML = `<div class="attention-empty"><span>◎</span><strong>${escapeHtml(tr('dashboard.adminAuditOnly'))}</strong><p>${escapeHtml(tr('dashboard.adminAuditDetail'))}</p></div>`;
-  else activity.innerHTML = state.dashboardAudit.length ? state.dashboardAudit.slice(0, 6).map((event) => `<article class="recent-activity-item"><div><strong>${escapeHtml(event.actor)} · ${escapeHtml(event.action)}</strong><small>${escapeHtml(event.target)}</small></div><time>${escapeHtml(notificationTime(new Date(event.createdAt).getTime()))}</time></article>`).join('') : `<div class="attention-empty"><span>✓</span><strong>${escapeHtml(tr('dashboard.noRecentChanges'))}</strong></div>`;
-}
-
-async function loadDashboardOperations() {
-  const requests = [api('/api/docker/stacks')];
-  if (state.user?.role === 'admin') requests.push(api('/api/audit'));
-  const results = await Promise.allSettled(requests);
-  if (!isMounted('dashboard')) return;
-  state.dashboardStacks = results[0].status === 'fulfilled' ? results[0].value.items || [] : [];
-  state.dashboardAudit = state.user?.role === 'admin' && results[1]?.status === 'fulfilled' ? results[1].value.items || [] : [];
-  renderDashboardOperations();
-}
-
 async function openDashboardStack(id) {
   await navigate('containers');
-  if (isMounted('containers')) openStackDetail(Number(id));
-}
-
-async function loadDashboard() {
-  const data = await api('/api/dashboard');
-  if (!isMounted('dashboard')) return;
-  state.dashboard = data.docker;
-  const docker = data.docker;
-  monitorDockerNotifications(docker);
-  const warning = $('#docker-warning');
-  if (!docker.available) {
-    setDockerStatus(false, 'Docker không khả dụng');
-    warning.textContent = docker.message || 'Không thể truy cập Docker daemon.';
-    warning.classList.remove('hidden');
-    ['containers', 'running', 'images', 'cpu'].forEach((name) => $(`#metric-${name}`).textContent = '–');
-    $('#metric-memory').textContent = 'Docker chưa sẵn sàng';
-    $('#engine-details').innerHTML = `<div><dt>Trạng thái</dt><dd>Không kết nối được</dd></div>`;
-    renderDashboardOperations();
-    return;
-  }
-  warning.classList.add('hidden');
-  setDockerStatus(true);
-  $('#metric-containers').textContent = docker.containers;
-  $('#metric-containers-sub').textContent = `${docker.stopped} đã dừng`;
-  $('#metric-running').textContent = docker.running;
-  $('#metric-running-sub').textContent = `${docker.containers} tổng cộng`;
-  $('#metric-images').textContent = docker.images;
-  $('#metric-cpu').textContent = `${docker.cpuCount} CPU`;
-  $('#metric-memory').textContent = bytes(docker.memoryBytes);
-  $('#engine-details').innerHTML = [
-    ['Docker version', docker.serverVersion], ['Operating system', docker.operatingSystem], ['Docker root', docker.rootDir], ['Chế độ truy cập', docker.readOnly ? 'Chỉ đọc' : 'Có thể vận hành']
-  ].map(([key, value]) => `<div><dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value || '–')}</dd></div>`).join('');
-  renderDashboardOperations();
-}
-
-function stopDashboardMetricsPolling() {
-  if (dashboardMetricsTimer) window.clearInterval(dashboardMetricsTimer);
-  dashboardMetricsTimer = null;
-}
-
-function startDashboardMetricsPolling() {
-  stopDashboardMetricsPolling();
-  dashboardMetricsTimer = window.setInterval(async () => {
-    if (!isMounted('dashboard') || document.hidden) return;
-    try {
-      await loadSystemMetrics();
-    } catch (_) {
-      const status = $('#metrics-live-status');
-      if (status) { status.classList.add('stale'); status.innerHTML = '<i></i> Mất kết nối'; }
-    }
-  }, uiSettings.dashboardRefreshSeconds * 1000);
+  if (isMounted('containers')) window.RemoteeReactScreens?.openStack?.(Number(id));
 }
 
 function stopHealthNotificationPolling() {
@@ -1754,1166 +1642,6 @@ function startHealthNotificationPolling() {
       monitorMetricsConnectionFailure(message);
     }
   }, uiSettings.healthRefreshSeconds * 1000);
-}
-
-function setGauge(name, value) {
-  const normalized = percent(value);
-  const arc = $(`#gauge-${name}-arc`);
-  const reading = $(`#gauge-${name}-value`);
-  if (!arc || !reading) return;
-  arc.style.strokeDasharray = `${normalized} 100`;
-  reading.textContent = normalized.toFixed(1);
-  arc.closest('svg')?.setAttribute('aria-label', `${arc.closest('.resource-gauge')?.querySelector('h4')?.textContent || 'Tài nguyên'} ${normalized.toFixed(1)} phần trăm`);
-  const card = arc.closest('.resource-gauge');
-  card.classList.toggle('gauge-warning', normalized >= 75 && normalized < 90);
-  card.classList.toggle('gauge-danger', normalized >= 90);
-}
-
-function normalizeMetricSample(item) {
-  const sampledAt = Number(item?.sampledAt);
-  if (!Number.isFinite(sampledAt) || sampledAt <= 0) return null;
-  return {
-    sampledAt,
-    cpu: percent(item.cpu),
-    memory: percent(item.memory),
-    disk: percent(item.disk),
-    receivedRate: Math.max(0, Number(item.receivedRate) || 0),
-    transmittedRate: Math.max(0, Number(item.transmittedRate) || 0)
-  };
-}
-
-function metricHistoryEndAt() {
-  const latest = Number(state.systemMetricHistory.at(-1)?.sampledAt);
-  return Number.isFinite(latest) && latest > 0 ? latest : Date.now();
-}
-
-function metricChartFullBounds() {
-  const endAt = metricHistoryEndAt();
-  return { startAt: endAt - systemMetricHistoryWindowMs, endAt };
-}
-
-function resetMetricChartViewport(render = true) {
-  const bounds = metricChartFullBounds();
-  metricChartViewport = { ...bounds, followLive: true };
-  if (render) renderAllMetricCharts();
-}
-
-function ensureMetricChartViewport() {
-  const full = metricChartFullBounds();
-  if (!Number.isFinite(metricChartViewport.startAt) || !Number.isFinite(metricChartViewport.endAt) ||
-      metricChartViewport.endAt <= metricChartViewport.startAt) {
-    metricChartViewport = { ...full, followLive: true };
-    return;
-  }
-  if (metricChartViewport.followLive) {
-    const span = Math.min(systemMetricHistoryWindowMs,
-      Math.max(systemMetricChartMinWindowMs, metricChartViewport.endAt - metricChartViewport.startAt));
-    metricChartViewport.endAt = full.endAt;
-    metricChartViewport.startAt = full.endAt - span;
-    return;
-  }
-  const span = Math.min(systemMetricHistoryWindowMs,
-    Math.max(systemMetricChartMinWindowMs, metricChartViewport.endAt - metricChartViewport.startAt));
-  let startAt = metricChartViewport.startAt;
-  let endAt = startAt + span;
-  if (startAt < full.startAt) {
-    startAt = full.startAt;
-    endAt = startAt + span;
-  }
-  if (endAt > full.endAt) {
-    endAt = full.endAt;
-    startAt = endAt - span;
-  }
-  metricChartViewport = { startAt, endAt, followLive: false };
-}
-
-function setMetricHistory(items = []) {
-  const buckets = new Map();
-  items.forEach((item) => {
-    const sample = normalizeMetricSample(item);
-    if (!sample) return;
-    const bucket = Math.floor(sample.sampledAt / systemMetricSampleBucketMs);
-    const current = buckets.get(bucket);
-    if (!current || sample.sampledAt >= current.sampledAt) buckets.set(bucket, sample);
-  });
-  const sorted = [...buckets.values()].sort((left, right) => left.sampledAt - right.sampledAt);
-  const latest = Number(sorted.at(-1)?.sampledAt) || Date.now();
-  state.systemMetricHistory = sorted.filter((sample) => sample.sampledAt >= latest - systemMetricHistoryWindowMs);
-}
-
-function mergeMetricSample(item) {
-  const sample = normalizeMetricSample(item);
-  if (!sample) return;
-  const bucket = Math.floor(sample.sampledAt / systemMetricSampleBucketMs);
-  const history = state.systemMetricHistory.filter((existing) =>
-    Math.floor(Number(existing.sampledAt) / systemMetricSampleBucketMs) !== bucket);
-  history.push(sample);
-  history.sort((left, right) => left.sampledAt - right.sampledAt);
-  const latest = Number(history.at(-1)?.sampledAt) || sample.sampledAt;
-  state.systemMetricHistory = history.filter((existing) => existing.sampledAt >= latest - systemMetricHistoryWindowMs);
-  ensureMetricChartViewport();
-}
-
-function visibleMetricSamples() {
-  ensureMetricChartViewport();
-  return state.systemMetricHistory.filter((sample) =>
-    sample.sampledAt >= metricChartViewport.startAt && sample.sampledAt <= metricChartViewport.endAt);
-}
-
-function chartPointX(sampledAt) {
-  const span = Math.max(1, metricChartViewport.endAt - metricChartViewport.startAt);
-  const ratio = Math.max(0, Math.min(1, (Number(sampledAt) - metricChartViewport.startAt) / span));
-  return metricChartPlot.left + ratio * metricChartPlot.width;
-}
-
-function chartPointY(value, maximum) {
-  const normalized = maximum > 0 ? Math.min(maximum, Math.max(0, Number(value) || 0)) / maximum : 0;
-  return metricChartPlot.top + (1 - normalized) * metricChartPlot.height;
-}
-
-function chartPath(samples, key, maximum) {
-  if (!samples.length || maximum <= 0) return '';
-  const gapThreshold = Math.max(30000, (metricChartViewport.endAt - metricChartViewport.startAt) / 500);
-  let previousAt = 0;
-  return samples.map((sample) => {
-    const x = chartPointX(sample.sampledAt);
-    const y = chartPointY(sample[key], maximum);
-    const move = !previousAt || sample.sampledAt - previousAt > gapThreshold;
-    previousAt = sample.sampledAt;
-    return `${move ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
-  }).join(' ');
-}
-
-function formatMetricChartTime(value, includeDate = false) {
-  const date = new Date(Number(value));
-  if (Number.isNaN(date.getTime())) return '–';
-  return window.RemoteeI18n?.formatDate(date, includeDate
-    ? { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }
-    : { hour: '2-digit', minute: '2-digit', second: '2-digit' }) || '–';
-}
-
-function chartGrid(maximum, formatter) {
-  return [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-    const y = metricChartPlot.top + (1 - ratio) * metricChartPlot.height;
-    return `<line class="chart-grid-line" x1="${metricChartPlot.left}" y1="${y}" x2="${metricChartPlot.left + metricChartPlot.width}" y2="${y}"></line><text class="chart-axis-label" x="37" y="${y + 4}" text-anchor="end">${escapeHtml(formatter(maximum * ratio))}</text>`;
-  }).join('');
-}
-
-function chartTimeGrid() {
-  const span = metricChartViewport.endAt - metricChartViewport.startAt;
-  return [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-    const x = metricChartPlot.left + metricChartPlot.width * ratio;
-    const time = metricChartViewport.startAt + span * ratio;
-    return `<line class="chart-time-grid-line" x1="${x}" y1="${metricChartPlot.top}" x2="${x}" y2="${metricChartPlot.top + metricChartPlot.height}"></line><text class="chart-axis-label" x="${x}" y="219" text-anchor="${ratio === 0 ? 'start' : ratio === 1 ? 'end' : 'middle'}">${escapeHtml(formatMetricChartTime(time))}</text>`;
-  }).join('');
-}
-
-function chartCurrentDot(samples, key, maximum, className) {
-  if (!samples.length || maximum <= 0) return '';
-  const sample = samples.at(-1);
-  return `<circle class="chart-current-dot ${className}" cx="${chartPointX(sample.sampledAt).toFixed(1)}" cy="${chartPointY(sample[key], maximum).toFixed(1)}" r="3.5"></circle>`;
-}
-
-function chartEmptyState(samples) {
-  return samples.length ? '' : '<text class="chart-axis-label" x="375" y="110" text-anchor="middle">Chưa có dữ liệu trong khoảng thời gian này</text>';
-}
-
-function renderResourceHistory() {
-  const chart = $('#resource-history-chart');
-  if (!chart) return;
-  const samples = visibleMetricSamples();
-  chart.innerHTML = `${chartGrid(100, (value) => `${Math.round(value)}%`)}${chartTimeGrid()}<path class="chart-line chart-line-blue" d="${chartPath(samples, 'cpu', 100)}"></path><path class="chart-line chart-line-violet" d="${chartPath(samples, 'memory', 100)}"></path><path class="chart-line chart-line-amber" d="${chartPath(samples, 'disk', 100)}"></path>${chartCurrentDot(samples, 'cpu', 100, 'chart-line-blue')}${chartCurrentDot(samples, 'memory', 100, 'chart-line-violet')}${chartCurrentDot(samples, 'disk', 100, 'chart-line-amber')}${chartEmptyState(samples)}<g id="resource-history-hover"></g>`;
-}
-
-function networkChartMaximum(samples = visibleMetricSamples()) {
-  const values = samples.flatMap((item) => [item.receivedRate, item.transmittedRate]);
-  const peak = Math.max(1024, ...values);
-  const magnitude = 1024 ** Math.max(0, Math.floor(Math.log(peak) / Math.log(1024)));
-  return Math.max(1024, Math.ceil((peak * 1.15) / magnitude) * magnitude);
-}
-
-function renderNetworkHistory() {
-  const chart = $('#network-history-chart');
-  if (!chart) return;
-  const samples = visibleMetricSamples();
-  const maximum = networkChartMaximum(samples);
-  chart.dataset.maximum = String(maximum);
-  chart.innerHTML = `${chartGrid(maximum, formatRate)}${chartTimeGrid()}<path class="chart-line chart-line-green" d="${chartPath(samples, 'receivedRate', maximum)}"></path><path class="chart-line chart-line-blue" d="${chartPath(samples, 'transmittedRate', maximum)}"></path>${chartCurrentDot(samples, 'receivedRate', maximum, 'chart-line-green')}${chartCurrentDot(samples, 'transmittedRate', maximum, 'chart-line-blue')}${chartEmptyState(samples)}<g id="network-history-hover"></g>`;
-}
-
-function updateChartRange() {
-  ensureMetricChartViewport();
-  const includeDate = new Date(metricChartViewport.startAt).toDateString() !== new Date(metricChartViewport.endAt).toDateString();
-  const startLabel = formatMetricChartTime(metricChartViewport.startAt, includeDate);
-  const full = metricChartFullBounds();
-  const atLiveEdge = Math.abs(metricChartViewport.endAt - full.endAt) < 15000;
-  const endLabel = atLiveEdge ? 'Bây giờ' : formatMetricChartTime(metricChartViewport.endAt, includeDate);
-  $('#resource-chart-start').textContent = startLabel;
-  $('#network-chart-start').textContent = startLabel;
-  $('#resource-chart-end').textContent = endLabel;
-  $('#network-chart-end').textContent = endLabel;
-}
-
-function renderAllMetricCharts() {
-  if (!isMounted('dashboard')) return;
-  renderResourceHistory();
-  renderNetworkHistory();
-  updateChartRange();
-}
-
-function nearestVisibleMetricSample(sampledAt) {
-  const samples = visibleMetricSamples();
-  if (!samples.length) return null;
-  let low = 0;
-  let high = samples.length - 1;
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    if (samples[middle].sampledAt < sampledAt) low = middle + 1;
-    else high = middle;
-  }
-  const right = samples[low];
-  const left = samples[Math.max(0, low - 1)];
-  return Math.abs(right.sampledAt - sampledAt) < Math.abs(left.sampledAt - sampledAt) ? right : left;
-}
-
-function metricChartPointerRatio(event, chart) {
-  const rect = chart.getBoundingClientRect();
-  const plotLeft = rect.width * metricChartPlot.left / 720;
-  const plotWidth = rect.width * metricChartPlot.width / 720;
-  return Math.max(0, Math.min(1, (event.clientX - rect.left - plotLeft) / Math.max(1, plotWidth)));
-}
-
-function clearMetricChartHover(kind) {
-  $(`#${kind}-history-hover`)?.replaceChildren();
-  $(`#${kind}-chart-tooltip`)?.classList.add('hidden');
-}
-
-function renderMetricChartHover(kind, sample, clientX) {
-  if (!sample) return;
-  const group = $(`#${kind}-history-hover`);
-  const tooltip = $(`#${kind}-chart-tooltip`);
-  const stage = document.querySelector(`[data-metric-chart="${kind}"]`);
-  if (!group || !tooltip || !stage) return;
-  const x = chartPointX(sample.sampledAt);
-  const points = kind === 'resource'
-    ? [
-        { key: 'cpu', maximum: 100, className: 'chart-line-blue' },
-        { key: 'memory', maximum: 100, className: 'chart-line-violet' },
-        { key: 'disk', maximum: 100, className: 'chart-line-amber' }
-      ]
-    : [
-        { key: 'receivedRate', maximum: Number($('#network-history-chart')?.dataset.maximum) || networkChartMaximum(), className: 'chart-line-green' },
-        { key: 'transmittedRate', maximum: Number($('#network-history-chart')?.dataset.maximum) || networkChartMaximum(), className: 'chart-line-blue' }
-      ];
-  group.innerHTML = `<line class="chart-hover-line" x1="${x.toFixed(1)}" y1="${metricChartPlot.top}" x2="${x.toFixed(1)}" y2="${metricChartPlot.top + metricChartPlot.height}"></line>${points.map((point) => `<circle class="chart-hover-dot ${point.className}" cx="${x.toFixed(1)}" cy="${chartPointY(sample[point.key], point.maximum).toFixed(1)}" r="4"></circle>`).join('')}`;
-  tooltip.innerHTML = kind === 'resource'
-    ? `<strong>${escapeHtml(formatMetricChartTime(sample.sampledAt, true))}</strong><span>CPU: ${sample.cpu.toFixed(1)}%</span><span>RAM: ${sample.memory.toFixed(1)}%</span><span>Disk I/O: ${sample.disk.toFixed(1)}%</span>`
-    : `<strong>${escapeHtml(formatMetricChartTime(sample.sampledAt, true))}</strong><span>Download: ${escapeHtml(formatRate(sample.receivedRate))}</span><span>Upload: ${escapeHtml(formatRate(sample.transmittedRate))}</span>`;
-  const rect = stage.getBoundingClientRect();
-  const localX = Math.max(78, Math.min(rect.width - 78, clientX - rect.left));
-  tooltip.style.left = `${localX}px`;
-  tooltip.classList.remove('hidden');
-}
-
-function handleMetricChartPointerMove(event, kind) {
-  const chart = event.currentTarget;
-  const ratio = metricChartPointerRatio(event, chart);
-  const sampledAt = metricChartViewport.startAt + ratio * (metricChartViewport.endAt - metricChartViewport.startAt);
-  renderMetricChartHover(kind, nearestVisibleMetricSample(sampledAt), event.clientX);
-}
-
-function zoomMetricChart(event) {
-  event.preventDefault();
-  event.stopPropagation();
-  const chart = event.currentTarget;
-  const full = metricChartFullBounds();
-  ensureMetricChartViewport();
-  const fullSpan = full.endAt - full.startAt;
-  const currentSpan = metricChartViewport.endAt - metricChartViewport.startAt;
-  const factor = event.deltaY < 0 ? 0.72 : 1 / 0.72;
-  const nextSpan = Math.max(systemMetricChartMinWindowMs, Math.min(fullSpan, currentSpan * factor));
-  const ratio = metricChartPointerRatio(event, chart);
-  const anchor = metricChartViewport.startAt + currentSpan * ratio;
-  let startAt = anchor - nextSpan * ratio;
-  let endAt = startAt + nextSpan;
-  if (startAt < full.startAt) {
-    startAt = full.startAt;
-    endAt = startAt + nextSpan;
-  }
-  if (endAt > full.endAt) {
-    endAt = full.endAt;
-    startAt = endAt - nextSpan;
-  }
-  metricChartViewport = {
-    startAt,
-    endAt,
-    followLive: nextSpan >= fullSpan * 0.995
-  };
-  clearMetricChartHover('resource');
-  clearMetricChartHover('network');
-  renderAllMetricCharts();
-}
-
-function setupMetricChartInteractions() {
-  for (const kind of ['resource', 'network']) {
-    const chart = $(`#${kind}-history-chart`);
-    if (!chart) continue;
-    chart.addEventListener('wheel', zoomMetricChart, { passive: false });
-    chart.addEventListener('pointermove', (event) => handleMetricChartPointerMove(event, kind));
-    chart.addEventListener('pointerleave', () => clearMetricChartHover(kind));
-    chart.addEventListener('dblclick', () => resetMetricChartViewport());
-    chart.addEventListener('keydown', (event) => {
-      if (!['+', '=', '-', '0'].includes(event.key)) return;
-      event.preventDefault();
-      if (event.key === '0') {
-        resetMetricChartViewport();
-        return;
-      }
-      const rect = chart.getBoundingClientRect();
-      zoomMetricChart({
-        currentTarget: chart,
-        clientX: rect.left + rect.width / 2,
-        deltaY: ['+', '='].includes(event.key) ? -1 : 1,
-        preventDefault() {},
-        stopPropagation() {}
-      });
-    });
-  }
-  $$('[data-metric-chart-reset]').forEach((button) =>
-    button.addEventListener('click', () => resetMetricChartViewport()));
-  if (!metricChartViewport.startAt || !metricChartViewport.endAt) resetMetricChartViewport(false);
-  renderAllMetricCharts();
-}
-
-async function loadSystemMetricHistory(quiet = false) {
-  if (systemMetricHistoryRequestInFlight) return false;
-  systemMetricHistoryRequestInFlight = true;
-  try {
-    const data = await api('/api/system/metrics/history');
-    if (!isMounted('dashboard')) return false;
-    setMetricHistory(Array.isArray(data.items) ? data.items : []);
-    resetMetricChartViewport();
-    return true;
-  } catch (error) {
-    if (!quiet && state.user) toast(error.message);
-    if (isMounted('dashboard')) {
-      setMetricHistory([]);
-      resetMetricChartViewport();
-    }
-    return false;
-  } finally {
-    systemMetricHistoryRequestInFlight = false;
-  }
-}
-
-function renderSystemMetrics(data) {
-  const cpu = data.cpu || {};
-  const memory = data.memory || {};
-  const disk = data.disk || {};
-  const network = data.network || {};
-  setGauge('cpu', cpu.usagePercent);
-  setGauge('memory', memory.usagePercent);
-  setGauge('disk-load', disk.loadPercent);
-  setGauge('disk-use', disk.usagePercent);
-  $('#gauge-cpu-detail').textContent = `Load avg ${Number(cpu.load1 || 0).toFixed(1)} / ${Number(cpu.load5 || 0).toFixed(1)} / ${Number(cpu.load15 || 0).toFixed(1)}`;
-  $('#gauge-memory-detail').textContent = `${formatBytes(memory.usedBytes)} / ${formatBytes(memory.totalBytes)}`;
-  $('#gauge-disk-load-detail').textContent = `Đọc ${formatRate(disk.readBytesPerSecond)} · Ghi ${formatRate(disk.writeBytesPerSecond)}`;
-  $('#gauge-disk-use-detail').textContent = `${formatBytes(disk.usedBytes)} / ${formatBytes(disk.totalBytes)}`;
-  $('#network-download-rate').textContent = formatRate(network.receivedBytesPerSecond);
-  $('#network-upload-rate').textContent = formatRate(network.transmittedBytesPerSecond);
-  $('#network-received-total').textContent = formatBytes(network.receivedBytes);
-  $('#network-sent-total').textContent = formatBytes(network.transmittedBytes);
-  $('#system-uptime').textContent = formatUptime(data.uptimeSeconds);
-
-  const interfaces = Array.isArray(network.interfaces) ? [...network.interfaces].sort((left, right) => Number(Boolean(right.primary)) - Number(Boolean(left.primary)) || Number(right.state === 'up') - Number(left.state === 'up') || String(left.name).localeCompare(String(right.name))) : [];
-  $('#network-interface-count').textContent = `${interfaces.length} interface`;
-  const primaryInterfaces = interfaces.filter((item) => item.primary);
-  $('#network-primary-summary').textContent = primaryInterfaces.map((item) => item.name).join(', ') || 'Không xác định';
-  $('#network-health-summary').textContent = primaryInterfaces.some((item) => item.state === 'up') || (!primaryInterfaces.length && interfaces.some((item) => item.state === 'up')) ? 'Healthy' : 'Degraded';
-  const visibleInterfaces = interfaces.slice(0, 8);
-  $('#network-interfaces').innerHTML = visibleInterfaces.length ? `${visibleInterfaces.map((item) => `<span class="interface-chip ${item.state === 'up' ? 'is-up' : ''} ${item.primary ? 'is-primary' : ''}"><i></i>${escapeHtml(item.name)}${item.primary ? '<b>Chính</b>' : ''}<small>↓ ${escapeHtml(formatRate(item.receivedBytesPerSecond))} · ↑ ${escapeHtml(formatRate(item.transmittedBytesPerSecond))}</small></span>`).join('')}${interfaces.length > visibleInterfaces.length ? `<span class="interface-chip">+${interfaces.length - visibleInterfaces.length} interface khác</span>` : ''}` : '<span class="interface-chip">Không tìm thấy interface mạng</span>';
-
-  const sampledAt = Number(data.sampledAt) || Date.now();
-  mergeMetricSample({
-    sampledAt,
-    cpu: cpu.usagePercent,
-    memory: memory.usagePercent,
-    disk: disk.loadPercent,
-    receivedRate: network.receivedBytesPerSecond,
-    transmittedRate: network.transmittedBytesPerSecond
-  });
-  renderAllMetricCharts();
-
-  const updatedAt = new Date(sampledAt);
-  $('#metrics-updated-at').textContent = tr('time.updatedAt', { time: window.RemoteeI18n?.formatDate(updatedAt, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) || '–' });
-  const status = $('#metrics-live-status');
-  status.classList.remove('stale');
-  status.innerHTML = `<i></i> Trực tiếp · ${uiSettings.dashboardRefreshSeconds} giây`;
-  $('#metrics-warning').classList.add('hidden');
-  const cpuValue = percent(cpu.usagePercent);
-  const memoryValue = percent(memory.usagePercent);
-  const diskLoadValue = percent(disk.loadPercent);
-  const diskUseValue = percent(disk.usagePercent);
-  $('#dashboard-host-detail').textContent = `CPU ${cpuValue.toFixed(1)}% · RAM ${memoryValue.toFixed(1)}% · I/O ${diskLoadValue.toFixed(1)}%`;
-  $('#metric-cpu').textContent = `${cpuValue.toFixed(1)}%`;
-  $('#dashboard-memory-value').textContent = `${memoryValue.toFixed(1)}%`;
-  $('#dashboard-disk-load-value').textContent = `${diskLoadValue.toFixed(1)}%`;
-  $('#dashboard-disk-use-value').textContent = `${diskUseValue.toFixed(1)}%`;
-  const hostPeak = Math.max(cpuValue, memoryValue, diskLoadValue);
-  $('#dashboard-host-card').classList.toggle('is-critical', hostPeak >= uiSettings.criticalThreshold);
-  $('#dashboard-host-card').classList.toggle('is-warning', hostPeak >= uiSettings.warningThreshold && hostPeak < uiSettings.criticalThreshold);
-  $('#dashboard-storage-card').classList.toggle('is-critical', diskUseValue >= uiSettings.criticalThreshold);
-  $('#dashboard-storage-card').classList.toggle('is-warning', diskUseValue >= uiSettings.warningThreshold && diskUseValue < uiSettings.criticalThreshold);
-  markWorkspaceUpdated(updatedAt);
-  renderDashboardOperations();
-}
-
-async function loadSystemMetrics() {
-  if (systemMetricsRequestInFlight) return;
-  systemMetricsRequestInFlight = true;
-  try {
-    const data = await api('/api/system/metrics');
-    if (!isMounted('dashboard')) return;
-    if (!data.available) throw new Error('Máy chủ không cung cấp được dữ liệu tài nguyên hệ thống.');
-    state.systemMetrics = data;
-    monitorSystemNotifications(data);
-    renderSystemMetrics(data);
-  } catch (error) {
-    if (isMounted('dashboard')) {
-      monitorMetricsConnectionFailure(error.message);
-      const warning = $('#metrics-warning');
-      warning.textContent = error.message;
-      warning.classList.remove('hidden');
-    }
-    throw error;
-  } finally {
-    systemMetricsRequestInFlight = false;
-  }
-}
-
-const stackKeepSecretMarker = '__REMOTEE_KEEP_SECRET__';
-const dockerViewStorageKey = 'remotee-docker-view';
-let stackHealthFilter = 'all';
-
-function setDockerView(view, persist = true) {
-  const next = ['stacks', 'containers', 'images'].includes(view) ? view : 'stacks';
-  state.dockerView = next;
-  if (persist) localStorage.setItem(dockerViewStorageKey, next);
-  $$('[data-docker-view]').forEach((button) => button.classList.toggle('is-active', button.dataset.dockerView === next));
-  $('#docker-stacks-view')?.classList.toggle('hidden', next !== 'stacks');
-  $('#docker-containers-view')?.classList.toggle('hidden', next !== 'containers');
-  $('#docker-images-view')?.classList.toggle('hidden', next !== 'images');
-}
-
-function stackStateMeta(value) {
-  const states = {
-    running: { label: tr('docker.stateRunning'), className: 'is-running' },
-    partial: { label: tr('docker.statePartial'), className: 'is-partial' },
-    stopped: { label: tr('docker.stateStopped'), className: 'is-stopped' },
-    'not-created': { label: tr('docker.stateNotCreated'), className: 'is-idle' }
-  };
-  return states[value] || { label: tr('docker.stateUnknown'), className: 'is-idle' };
-}
-
-function stackActionButton(stack, action, label, tone = 'button-secondary') {
-  return `<button class="button button-small ${tone}" type="button" data-stack-action="${action}" data-stack-id="${stack.id}">${label}</button>`;
-}
-
-function stackMatchesHealthFilter(stack) {
-  if (stackHealthFilter === 'attention') return stack.state === 'partial' || stack.state === 'stopped' || stack.state === 'not-created' || stack.hasPendingVersion;
-  if (stackHealthFilter === 'running') return stack.state === 'running';
-  if (stackHealthFilter === 'stopped') return stack.state === 'stopped' || stack.state === 'not-created';
-  if (stackHealthFilter === 'pending') return Boolean(stack.hasPendingVersion);
-  return true;
-}
-
-function setStackHealthFilter(filter) {
-  stackHealthFilter = ['all', 'attention', 'running', 'stopped', 'pending'].includes(filter) ? filter : 'all';
-  $$('[data-stack-filter]').forEach((button) => button.classList.toggle('is-active', button.dataset.stackFilter === stackHealthFilter));
-  renderStacks();
-}
-
-function renderStacks() {
-  const grid = $('#stacks-grid');
-  if (!grid || !isMounted('containers')) return;
-  const query = ($('#stack-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
-  const stacks = state.stacks.filter((stack) => stackMatchesHealthFilter(stack)
-    && [stack.name, stack.key, stack.description].some((value) => String(value || '').toLocaleLowerCase(currentLocale()).includes(query)));
-  const canOperate = state.stackPermissions?.canOperate && !state.stackPermissions?.readOnly && state.stackPermissions?.composeAvailable;
-  $('#add-stack-button')?.classList.toggle('hidden', !canOperate);
-  $('#stack-count').textContent = state.stacks.length;
-  $('#stack-running-count').textContent = state.stacks.filter((stack) => stack.state === 'running' && !stack.hasPendingVersion).length;
-  $('#stack-service-count').textContent = state.stacks.reduce((total, stack) => total + (Number(stack.serviceCount) || 0), 0);
-  const filterSummary = $('#stack-filter-summary');
-  if (filterSummary) filterSummary.textContent = query || stackHealthFilter !== 'all'
-    ? tr('docker.filteredCount', { visible: stacks.length, total: state.stacks.length })
-    : tr('docker.managedCount', { count: state.stacks.length });
-  grid.innerHTML = stacks.length ? stacks.map((stack) => {
-    const status = stackStateMeta(stack.state);
-    const pending = stack.hasPendingVersion ? `<span class="stack-pending-version">${escapeHtml(tr('docker.pendingDeploy'))}</span>` : '';
-    let actions = `<button class="button button-small button-primary" type="button" data-stack-open="${stack.id}">${escapeHtml(tr('docker.open'))}</button>`;
-    if (canOperate) {
-      if (stack.state === 'running' || stack.state === 'partial') actions = `${stackActionButton(stack, 'restart', escapeHtml(tr('docker.restart')))}${actions}`;
-      else actions = `${stackActionButton(stack, 'start', escapeHtml(tr('docker.start')), 'button-primary')}<button class="button button-small button-secondary" type="button" data-stack-open="${stack.id}">${escapeHtml(tr('docker.open'))}</button>`;
-    }
-    const rowClass = stack.state === 'partial' ? 'is-critical' : stack.state !== 'running' || stack.hasPendingVersion ? 'is-attention' : '';
-    return `<article class="stack-operation-row ${rowClass}">
-      <div class="stack-operation-identity"><span class="stack-operation-icon" aria-hidden="true">▦</span><div class="stack-operation-copy"><strong>${escapeHtml(stack.name)}</strong><small>${escapeHtml(stack.key)}</small><p>${escapeHtml(stack.description || tr('docker.noDescription'))}</p></div></div>
-      <div class="stack-operation-cell"><span class="stack-runtime-pill ${status.className}"><i></i>${escapeHtml(status.label)}</span><small>${escapeHtml(tr('docker.containerCount', { count: Number(stack.containerCount) || 0 }))}</small></div>
-      <div class="stack-operation-cell"><strong>${Number(stack.runningCount) || 0}/${Number(stack.serviceCount) || 0}</strong><small>${escapeHtml(tr('docker.serviceRunning'))}</small></div>
-      <div class="stack-operation-version"><strong>v${Number(stack.version) || 0}</strong>${pending}</div>
-      <div class="stack-operation-cell"><strong>${escapeHtml(dateTime(stack.updatedAt))}</strong><small>${escapeHtml(tr('docker.lastUpdated'))}</small></div>
-      <div class="stack-operation-actions">${actions}</div>
-    </article>`;
-  }).join('') : `<div class="stack-empty"><span>▦</span><strong>${escapeHtml(tr(query || stackHealthFilter !== 'all' ? 'docker.noMatchingApp' : 'docker.noComposeApps'))}</strong><p>${escapeHtml(tr(query || stackHealthFilter !== 'all' ? 'docker.changeFilter' : canOperate ? 'docker.createHint' : 'docker.readOnlyAccount'))}</p></div>`;
-
-  const discoveredSection = $('#discovered-stacks-section');
-  const discoveredGrid = $('#discovered-stacks-grid');
-  const discoveredCount = $('#discovered-stack-count');
-  discoveredSection?.classList.toggle('hidden', !state.discoveredStacks.length);
-  if (discoveredCount) discoveredCount.textContent = tr('docker.projectCount', { count: state.discoveredStacks.length });
-  if (discoveredGrid) discoveredGrid.innerHTML = state.discoveredStacks.map((stack) => {
-    const status = stackStateMeta(stack.state);
-    const description = stack.description || tr('docker.discoveredDescription');
-    const importable = stack.importable !== false;
-    const importError = stack.importError ? `<p class="discovered-stack-error">${escapeHtml(stack.importError)}</p>` : '';
-    return `<article class="discovered-stack-row">
-      <div class="discovered-stack-identity"><span class="discovered-stack-icon" aria-hidden="true">⌁</span><div><div class="discovered-stack-title"><h4>${escapeHtml(stack.name)}</h4><span class="stack-runtime-pill ${status.className}"><i></i>${escapeHtml(status.label)}</span></div><code>${escapeHtml(stack.key)}</code><p>${escapeHtml(description)}</p>${importError}</div></div>
-      <div class="discovered-stack-metrics" aria-label="${escapeHtml(tr('docker.projectInfo'))}"><div><strong>${Number(stack.runningCount) || 0}</strong><small>${escapeHtml(tr('docker.runningCount'))}</small></div><div><strong>${Number(stack.serviceCount) || 0}</strong><small>${escapeHtml(tr('docker.serviceCount'))}</small></div><div><strong>${Number(stack.containerCount) || 0}</strong><small>container</small></div></div>
-      <div class="discovered-stack-actions">${canOperate && importable ? `<button class="button button-primary button-small" type="button" data-stack-import-project="${escapeHtml(stack.key)}">${escapeHtml(tr('docker.manageApplication'))}</button>` : canOperate ? `<span class="muted">${escapeHtml(tr('docker.composeUnreadable'))}</span>` : `<span class="muted">${escapeHtml(tr('docker.viewOnly'))}</span>`}</div>
-    </article>`;
-  }).join('');
-}
-
-async function loadStacks() {
-  const data = await api('/api/docker/stacks');
-  if (!isMounted('containers')) return;
-  state.stacks = data.items || [];
-  state.discoveredStacks = data.discovered || [];
-  state.stackPermissions = { canOperate: data.canOperate, readOnly: data.readOnly, composeAvailable: data.composeAvailable };
-  const canOperate = data.canOperate && !data.readOnly;
-  $('#container-mode').textContent = tr(data.readOnly ? 'docker.modeReadOnly' : canOperate ? 'docker.modeOperational' : 'docker.modeViewOnly');
-  const warning = $('#compose-warning');
-  if (!data.composeAvailable) {
-    warning.textContent = data.composeError || 'Docker Compose CLI chưa sẵn sàng trên máy chủ.';
-    warning.classList.remove('hidden');
-  } else warning.classList.add('hidden');
-  setDockerView(localStorage.getItem(dockerViewStorageKey) || state.dockerView, false);
-  renderStacks();
-}
-
-async function importDiscoveredStack(key, button = null) {
-  const stack = state.discoveredStacks.find((item) => item.key === key);
-  const name = stack?.name || key;
-  if (!await confirmAction({ title: 'Nhập ứng dụng Compose', message: `Đưa “${name}” vào danh sách ứng dụng được quản lý?`, detail: 'Remotee sẽ đọc cấu hình Compose hiện tại và không restart ứng dụng trong lúc nhập.', confirmText: 'Nhập ứng dụng', tone: 'info' })) return;
-  const originalLabel = button?.textContent || '';
-  if (button) {
-    button.disabled = true;
-    button.textContent = 'Đang đọc cấu hình…';
-  }
-  try {
-    const data = await api('/api/docker/stacks/import', {
-      method: 'POST',
-      body: JSON.stringify({ key })
-    });
-    toast(data.message || 'Đã nhập ứng dụng vào Remotee.', 'success');
-    await Promise.all([loadStacks(), loadContainers(), loadImages()]);
-    if (data.id) await openStackDetail(Number(data.id));
-  } catch (error) {
-    toast(error.message);
-    if (stack) stack.importError = error.message;
-    renderStacks();
-    if (button?.isConnected) {
-      button.disabled = false;
-      button.textContent = originalLabel || 'Quản lý ứng dụng';
-    }
-  }
-}
-
-function defaultStackCompose() {
-  return `services:\n  web:\n    image: nginx:alpine\n    restart: unless-stopped\n    ports:\n      - "\${APP_PORT:-8080}:80"\n    networks:\n      - app_network\n\nnetworks:\n  app_network:\n    driver: bridge\n`;
-}
-
-function parseStackEnvironment(value) {
-  const output = {};
-  String(value || '').split(/\r?\n/).forEach((rawLine, index) => {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) return;
-    const separator = line.indexOf('=');
-    if (separator < 1) throw new Error(`Environment dòng ${index + 1} phải có dạng TEN=gia_tri.`);
-    const name = line.slice(0, separator).trim();
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error(`Tên environment “${name}” không hợp lệ.`);
-    if (Object.prototype.hasOwnProperty.call(output, name)) throw new Error(`Environment “${name}” bị khai báo nhiều lần.`);
-    output[name] = line.slice(separator + 1);
-  });
-  return output;
-}
-
-function formatStackEnvironment(environment) {
-  return Object.entries(environment || {}).sort(([left], [right]) => left.localeCompare(right)).map(([name, value]) => `${name}=${value}`).join('\n');
-}
-
-function randomStackSecret(length = 24) {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
-  const bytes = new Uint32Array(length);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map((value) => alphabet[value % alphabet.length]).join('');
-}
-
-function addStackSecretRow(name = '', value = '', existing = false) {
-  const list = $('#stack-secret-list');
-  if (!list) return;
-  const row = document.createElement('div');
-  row.className = 'stack-secret-row';
-  row.dataset.existing = existing ? 'true' : 'false';
-  row.innerHTML = `<input class="stack-secret-name" maxlength="128" placeholder="secret_name" value="${escapeHtml(name)}" ${existing ? 'readonly' : ''} /><input class="stack-secret-value" type="password" maxlength="65536" placeholder="${existing ? 'Để trống để giữ nguyên giá trị' : 'Nhập giá trị secret'}" value="${escapeHtml(value)}" autocomplete="new-password" /><button class="icon-button" type="button" data-stack-remove-secret aria-label="Xoá secret">×</button>`;
-  list.append(row);
-}
-
-function collectStackSecrets() {
-  const output = {};
-  $$('#stack-secret-list .stack-secret-row').forEach((row, index) => {
-    const name = row.querySelector('.stack-secret-name').value.trim();
-    const value = row.querySelector('.stack-secret-value').value;
-    if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(name)) throw new Error(`Tên secret dòng ${index + 1} không hợp lệ.`);
-    if (Object.prototype.hasOwnProperty.call(output, name)) throw new Error(`Secret “${name}” bị trùng.`);
-    if (!value && row.dataset.existing !== 'true') throw new Error(`Secret “${name}” chưa có giá trị.`);
-    output[name] = value || stackKeepSecretMarker;
-  });
-  return output;
-}
-
-function ensureStackSecret(name, suggestedValue) {
-  const existing = $$('#stack-secret-list .stack-secret-row').find((row) => row.querySelector('.stack-secret-name').value.trim() === name);
-  if (!existing) addStackSecretRow(name, suggestedValue, false);
-}
-
-function setStackEditorMode(mode) {
-  const next = mode === 'builder' ? 'builder' : 'compose';
-  $$('[data-stack-editor-mode]').forEach((button) => button.classList.toggle('is-active', button.dataset.stackEditorMode === next));
-  $('#stack-compose-editor').classList.toggle('hidden', next !== 'compose');
-  $('#stack-builder').classList.toggle('hidden', next !== 'builder');
-}
-
-async function openStackEditor(stackId = null, discoveredKey = '') {
-  const editing = Boolean(stackId);
-  let detail = null;
-  if (editing) {
-    try { detail = await api(`/api/docker/stacks/${stackId}`); }
-    catch (error) { toast(error.message); return; }
-  }
-  $('#stack-editor-form').reset();
-  $('#stack-editor-id').value = editing ? String(stackId) : '';
-  $('#stack-editor-title').textContent = editing ? `Chỉnh sửa ${detail.name}` : 'Tạo ứng dụng / Stack';
-  $('#stack-editor-subtitle').textContent = editing ? `Mỗi lần lưu tạo một phiên bản mới cho project ${detail.key}.` : 'Import compose.yaml hoặc tạo nhanh bằng thư viện service.';
-  $('#stack-name').value = editing ? detail.name : discoveredKey || '';
-  $('#stack-key').value = editing ? detail.key : discoveredKey;
-  $('#stack-key').disabled = editing;
-  $('#stack-description').value = editing ? detail.description || '' : '';
-  $('#stack-compose-yaml').value = editing ? detail.composeYaml : defaultStackCompose();
-  $('#stack-environment').value = editing ? formatStackEnvironment(detail.environment) : 'APP_PORT=8080';
-  $('#stack-version-note').value = '';
-  $('#stack-deploy-now').checked = true;
-  $('#stack-secret-list').innerHTML = '';
-  (editing ? detail.secretNames || [] : []).forEach((name) => addStackSecretRow(name, '', true));
-  $$('[data-stack-template]').forEach((input) => { input.checked = false; });
-  setStackEditorMode('compose');
-  $('#save-stack-button').textContent = editing ? 'Lưu phiên bản và deploy' : 'Tạo stack và deploy';
-  openDomainModal('stack-editor-modal', { focus: '#stack-name' });
-}
-
-function closeStackEditor() { closeDomainModal('stack-editor-modal'); }
-function closeStackDetail() {
-  closeDomainModal('stack-detail-modal', { clearStack: true });
-  state.stackDetail = null;
-}
-
-async function saveStack(event) {
-  event.preventDefault();
-  const id = Number($('#stack-editor-id').value) || 0;
-  const editing = id > 0;
-  const button = $('#save-stack-button');
-  button.disabled = true;
-  button.textContent = editing ? 'Đang lưu phiên bản…' : 'Đang tạo stack…';
-  try {
-    const payload = {
-      name: $('#stack-name').value.trim(),
-      description: $('#stack-description').value.trim(),
-      composeYaml: $('#stack-compose-yaml').value,
-      environment: parseStackEnvironment($('#stack-environment').value),
-      secrets: collectStackSecrets(),
-      note: $('#stack-version-note').value.trim(),
-      deploy: $('#stack-deploy-now').checked
-    };
-    if (!editing) payload.key = $('#stack-key').value.trim().toLowerCase();
-    const data = await api(editing ? `/api/docker/stacks/${id}` : '/api/docker/stacks', { method: editing ? 'PUT' : 'POST', body: JSON.stringify(payload) });
-    closeStackEditor();
-    toast(data.message || 'Đã lưu Docker stack.', 'success');
-    await Promise.all([loadStacks(), loadContainers(), loadImages()]);
-    if (editing && domainModalIsOpen('stack-detail-modal')) await openStackDetail(id);
-  } catch (error) { toast(error.message); }
-  finally {
-    button.disabled = false;
-    button.textContent = editing ? 'Lưu phiên bản và deploy' : 'Tạo stack và deploy';
-  }
-}
-
-function stackServiceRuntime(detail) {
-  const runtime = new Map((detail.services || []).map((service) => [service.Service || service.service || service.Name || service.name, service]));
-  const configured = detail.config?.services || {};
-  return Object.entries(configured).map(([name, config]) => ({ name, config, runtime: runtime.get(name) || null }));
-}
-
-function renderStackTopology(config = {}) {
-  const svg = $('#stack-topology-svg');
-  if (!svg) return;
-  const services = Object.entries(config.services || {});
-  const networks = Object.keys(config.networks || {});
-  const volumes = Object.keys(config.volumes || {});
-  if (!services.length) { svg.setAttribute('viewBox', '0 0 700 180'); svg.innerHTML = '<text x="350" y="90" text-anchor="middle" class="stack-topology-empty">Không có dữ liệu topology.</text>'; return; }
-  const serviceX = 55;
-  const resourceX = 610;
-  const serviceGap = 105;
-  const resourceGap = 82;
-  const height = Math.max(240, services.length * serviceGap + 45, (networks.length + volumes.length) * resourceGap + 45);
-  const servicePositions = new Map(services.map(([name], index) => [name, { x: serviceX, y: 30 + index * serviceGap }]));
-  const resourcePositions = new Map();
-  let resourceIndex = 0;
-  networks.forEach((name) => resourcePositions.set(`network:${name}`, { x: resourceX, y: 30 + resourceIndex++ * resourceGap, type: 'network' }));
-  volumes.forEach((name) => resourcePositions.set(`volume:${name}`, { x: resourceX, y: 30 + resourceIndex++ * resourceGap, type: 'volume' }));
-  const edges = [];
-  services.forEach(([name, service]) => {
-    const from = servicePositions.get(name);
-    const dependencies = Array.isArray(service.depends_on) ? service.depends_on : Object.keys(service.depends_on || {});
-    dependencies.forEach((dependency) => {
-      const target = servicePositions.get(dependency);
-      if (target) edges.push(`<path class="stack-topology-edge dependency" d="M ${from.x + 210} ${from.y + 30} C 350 ${from.y + 30}, 350 ${target.y + 30}, ${target.x + 210} ${target.y + 30}" marker-end="url(#stack-arrow)" />`);
-    });
-    const serviceNetworks = Array.isArray(service.networks) ? service.networks : Object.keys(service.networks || {});
-    serviceNetworks.forEach((network) => {
-      const target = resourcePositions.get(`network:${network}`);
-      if (target) edges.push(`<path class="stack-topology-edge network" d="M ${from.x + 210} ${from.y + 30} C 390 ${from.y + 30}, 460 ${target.y + 27}, ${target.x} ${target.y + 27}" />`);
-    });
-    (service.volumes || []).forEach((volume) => {
-      const source = typeof volume === 'string' ? volume.split(':')[0] : volume.source;
-      const target = resourcePositions.get(`volume:${source}`);
-      if (target) edges.push(`<path class="stack-topology-edge volume" d="M ${from.x + 210} ${from.y + 30} C 390 ${from.y + 30}, 460 ${target.y + 27}, ${target.x} ${target.y + 27}" />`);
-    });
-  });
-  const serviceNodes = services.map(([name, service]) => {
-    const position = servicePositions.get(name);
-    const image = service.image || (service.build ? 'build context' : 'không khai báo image');
-    return `<g class="stack-topology-node service" transform="translate(${position.x} ${position.y})"><rect width="210" height="62" rx="12"></rect><text x="16" y="25" class="title">${escapeHtml(name)}</text><text x="16" y="45" class="subtitle">${escapeHtml(String(image).slice(0, 31))}</text></g>`;
-  }).join('');
-  const resourceNodes = [...resourcePositions.entries()].map(([key, position]) => {
-    const name = key.slice(key.indexOf(':') + 1);
-    return `<g class="stack-topology-node ${position.type}" transform="translate(${position.x} ${position.y})"><rect width="220" height="54" rx="12"></rect><text x="16" y="23" class="title">${position.type === 'network' ? 'Network' : 'Volume'} · ${escapeHtml(name)}</text><text x="16" y="41" class="subtitle">${position.type === 'network' ? 'Kết nối service' : 'Dữ liệu bền vững'}</text></g>`;
-  }).join('');
-  svg.setAttribute('viewBox', `0 0 900 ${height}`);
-  svg.innerHTML = `<defs><marker id="stack-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z"></path></marker></defs>${edges.join('')}${serviceNodes}${resourceNodes}`;
-}
-
-function stackDetailAction(id, action, label, tone = 'button-secondary') {
-  return `<button class="button ${tone}" type="button" data-stack-action="${action}" data-stack-id="${id}">${label}</button>`;
-}
-
-function renderStackDetail(detail) {
-  state.stackDetail = detail;
-  $('#stack-detail-title').textContent = detail.name;
-  $('#stack-detail-subtitle').textContent = `${detail.key} · phiên bản v${detail.version}${detail.hasPendingVersion ? ' · chưa deploy phiên bản hiện tại' : ''}`;
-  const canOperate = state.stackPermissions?.canOperate && !state.stackPermissions?.readOnly;
-  const runtimeStates = (detail.services || []).map((item) => String(item.State || item.state || '').toLowerCase());
-  const hasRunningService = runtimeStates.includes('running');
-  if (canOperate) {
-    const primaryAction = detail.hasPendingVersion
-      ? stackDetailAction(detail.id, 'redeploy', 'Deploy pending version', 'button-primary')
-      : hasRunningService
-        ? stackDetailAction(detail.id, 'restart', 'Restart application', 'button-primary')
-        : stackDetailAction(detail.id, 'start', 'Start application', 'button-primary');
-    const stopAction = hasRunningService ? stackDetailAction(detail.id, 'stop', 'Stop', 'button-danger') : '';
-    $('#stack-detail-actions').innerHTML = `${primaryAction}<button class="button button-secondary" type="button" data-stack-detail-tab="logs">View logs</button><button class="button button-secondary" type="button" data-stack-edit="${detail.id}">Edit configuration</button>${stackDetailAction(detail.id, 'rebuild', 'Rebuild')}${stopAction}`;
-  } else {
-    $('#stack-detail-actions').innerHTML = '<span class="muted">Tài khoản hiện tại chỉ có quyền xem application.</span>';
-  }
-  $('#stack-delete-button').classList.toggle('hidden', !canOperate);
-  $('#stack-delete-button').dataset.stackId = detail.id;
-
-  const services = stackServiceRuntime(detail);
-  const running = services.filter((item) => String(item.runtime?.State || '').toLowerCase() === 'running').length;
-  $('#stack-service-summary').innerHTML = `<div><strong>${services.length}</strong><small>service</small></div><div><strong>${running}</strong><small>đang chạy</small></div><div><strong>${Object.keys(detail.config?.networks || {}).length}</strong><small>network</small></div><div><strong>${Object.keys(detail.config?.volumes || {}).length}</strong><small>volume</small></div>`;
-  $('#stack-services-table').innerHTML = services.length ? services.map(({ name, config, runtime }) => {
-    const stateValue = runtime?.State || 'not-created';
-    const health = runtime?.Health || (runtime?.Status?.match(/\(([^)]+)\)/)?.[1] || '–');
-    const ports = runtime?.Ports || (config.ports || []).map((port) => typeof port === 'string' ? port : `${port.published || ''}:${port.target || ''}/${port.protocol || 'tcp'}`).join(', ') || '–';
-    return `<tr><td><span class="table-primary">${escapeHtml(name)}</span></td><td><span class="table-secondary">${escapeHtml(runtime?.Name || runtime?.Names || 'Chưa tạo')}</span></td><td>${escapeHtml(runtime?.Image || config.image || (config.build ? 'Build từ source' : '–'))}</td><td>${statePill(stateValue)}</td><td>${escapeHtml(health)}</td><td class="table-secondary">${escapeHtml(ports)}</td></tr>`;
-  }).join('') : '<tr><td colspan="6" class="empty-state">Compose không khai báo service.</td></tr>';
-
-  const environmentCount = Object.keys(detail.environment || {}).length;
-  const secretCount = (detail.secretNames || []).length;
-  $('#stack-config-summary').innerHTML = `<article><strong>v${detail.version}</strong><small>Phiên bản hiện tại</small></article><article><strong>${environmentCount}</strong><small>Environment</small></article><article><strong>${secretCount}</strong><small>Secrets mã hoá</small></article><article><strong>${escapeHtml(detail.createdBy || '–')}</strong><small>Người tạo</small></article>`;
-  $('#stack-compose-preview').textContent = detail.composeYaml || '';
-  $('#stack-version-list').innerHTML = (detail.versions || []).map((version) => `<article class="stack-version-item ${version.current ? 'is-current' : ''}"><div class="stack-version-number">v${version.number}</div><div class="stack-version-copy"><div><strong>${escapeHtml(version.note || `Phiên bản ${version.number}`)}</strong>${version.current ? '<span>Hiện tại</span>' : ''}${version.deployed ? '<span class="is-deployed">Đang deploy</span>' : ''}</div><small>${escapeHtml(version.createdBy)} · ${escapeHtml(dateTime(version.createdAt))}</small></div>${canOperate && !version.current ? `<button class="button button-secondary button-small" type="button" data-stack-rollback="${version.id}" data-stack-id="${detail.id}">Rollback</button>` : ''}</article>`).join('') || '<div class="stack-empty">Chưa có lịch sử phiên bản.</div>';
-  renderStackTopology(detail.config || {});
-}
-
-async function openStackDetail(id) {
-  openDomainModal('stack-detail-modal', { focus: '[data-close-stack-detail]', replace: true });
-  $('#stack-detail-loading').classList.remove('hidden');
-  $('#stack-detail-content').classList.add('hidden');
-  $('#stack-detail-title').textContent = 'Docker stack';
-  $('#stack-detail-subtitle').textContent = 'Đang tải cấu hình…';
-  try {
-    const detail = await api(`/api/docker/stacks/${id}`);
-    renderStackDetail(detail);
-    $('#stack-detail-loading').classList.add('hidden');
-    $('#stack-detail-content').classList.remove('hidden');
-    selectStackDetailTab('overview');
-  } catch (error) {
-    closeStackDetail();
-    toast(error.message);
-  }
-}
-
-function selectStackDetailTab(tab) {
-  const next = ['overview', 'logs', 'topology', 'config', 'versions'].includes(tab) ? tab : 'overview';
-  $$('[data-stack-detail-tab]').forEach((button) => button.classList.toggle('is-active', button.dataset.stackDetailTab === next));
-  ['overview', 'logs', 'topology', 'config', 'versions'].forEach((name) => $(`#stack-detail-${name}`)?.classList.toggle('hidden', name !== next));
-  if (next === 'logs' && state.stackDetail && $('#stack-log-output').textContent.includes('Chọn “Làm mới”')) loadStackLogs();
-}
-
-async function loadStackLogs() {
-  if (!state.stackDetail) return;
-  const button = $('#stack-refresh-logs');
-  button.disabled = true;
-  $('#stack-log-status').textContent = 'Đang đọc log…';
-  try {
-    const data = await api(`/api/docker/stacks/${state.stackDetail.id}/logs?tail=${encodeURIComponent($('#stack-log-tail').value)}`);
-    $('#stack-log-output').textContent = data.logs || 'Stack chưa phát sinh log.';
-    $('#stack-log-output').scrollTop = $('#stack-log-output').scrollHeight;
-    $('#stack-log-status').textContent = `Đã tải ${data.tail} dòng gần nhất`;
-  } catch (error) { $('#stack-log-status').textContent = 'Không thể tải log'; toast(error.message); }
-  finally { button.disabled = false; }
-}
-
-async function operateStack(id, action) {
-  const stack = state.stacks.find((item) => Number(item.id) === Number(id)) || state.stackDetail;
-  const name = stack?.name || `stack #${id}`;
-  const confirmations = { stop: `Dừng toàn bộ service của “${name}”?`, down: `Down toàn bộ stack “${name}”?`, rebuild: `Rebuild và recreate “${name}”?`, redeploy: `Pull image mới và redeploy toàn bộ “${name}”?` };
-  if (confirmations[action] && !await confirmAction({ title: 'Xác nhận thao tác Docker', message: confirmations[action], detail: action === 'down' ? 'Containers và network của stack sẽ được dừng và gỡ.' : '', confirmText: action === 'stop' ? 'Dừng stack' : action === 'down' ? 'Down stack' : action === 'rebuild' ? 'Rebuild' : 'Redeploy', tone: action === 'down' ? 'danger' : 'warning' })) return;
-  try {
-    const data = await api(`/api/docker/stacks/${id}/actions/${action}`, { method: 'POST' });
-    toast(data.message || `Đã ${action} stack.`, 'success');
-    await Promise.all([loadStacks(), loadContainers(), loadImages()]);
-    if (state.stackDetail && Number(state.stackDetail.id) === Number(id)) await openStackDetail(id);
-  } catch (error) { toast(error.message); }
-}
-
-async function rollbackStack(stackId, versionId) {
-  if (!await confirmAction({ title: 'Rollback phiên bản', message: 'Rollback về phiên bản này và deploy ngay?', detail: 'Phiên bản hiện tại vẫn được giữ trong lịch sử để có thể khôi phục lại.', confirmText: 'Rollback và deploy', tone: 'warning' })) return;
-  try {
-    const data = await api(`/api/docker/stacks/${stackId}/versions/${versionId}/rollback`, { method: 'POST', body: JSON.stringify({ deploy: true }) });
-    toast(data.message, 'success');
-    await Promise.all([loadStacks(), loadContainers(), loadImages()]);
-    await openStackDetail(stackId);
-  } catch (error) { toast(error.message); }
-}
-
-async function deleteStack(id) {
-  const name = state.stackDetail?.name || `stack #${id}`;
-  if (!await confirmAction({ title: 'Xoá Docker stack', message: `Bạn có chắc muốn xoá stack “${name}”?`, detail: 'Containers và network sẽ được gỡ. Named volumes được giữ lại để tránh mất dữ liệu.', confirmText: 'Xoá stack', tone: 'danger' })) return;
-  try {
-    const data = await api(`/api/docker/stacks/${id}`, { method: 'DELETE' });
-    closeStackDetail();
-    toast(data.message, 'success');
-    await Promise.all([loadStacks(), loadContainers(), loadImages()]);
-  } catch (error) { toast(error.message); }
-}
-
-function generateStackFromWizard() {
-  const selected = new Set($$('[data-stack-template]:checked').map((input) => input.value));
-  if (!selected.size) { toast('Hãy chọn ít nhất một thành phần.'); return; }
-  const pgPort = Number($('#stack-builder-postgres-port').value) || 5432;
-  const pgAdminPort = Number($('#stack-builder-pgadmin-port').value) || 5050;
-  const nginxPort = Number($('#stack-builder-nginx-port').value) || 8080;
-  const nodePort = Number($('#stack-builder-node-port').value) || 3000;
-  const sections = ['services:'];
-  const volumes = new Set();
-  const secrets = new Set();
-  const environment = parseStackEnvironment($('#stack-environment').value);
-  if (selected.has('postgres')) {
-    sections.push(`  postgres:\n    image: postgres:17-alpine\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: \${POSTGRES_DB:-app}\n      POSTGRES_USER: \${POSTGRES_USER:-app}\n      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password\n    secrets:\n      - postgres_password\n    volumes:\n      - postgres_data:/var/lib/postgresql/data\n    ports:\n      - "\${POSTGRES_PORT:-${pgPort}}:5432"\n    healthcheck:\n      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]\n      interval: 10s\n      timeout: 5s\n      retries: 5\n    networks:\n      - app_network`);
-    Object.assign(environment, { POSTGRES_DB: environment.POSTGRES_DB || 'app', POSTGRES_USER: environment.POSTGRES_USER || 'app', POSTGRES_PORT: String(pgPort) });
-    volumes.add('postgres_data'); secrets.add('postgres_password'); ensureStackSecret('postgres_password', randomStackSecret());
-  }
-  if (selected.has('pgadmin')) {
-    sections.push(`  pgadmin:\n    image: dpage/pgadmin4:latest\n    restart: unless-stopped\n    environment:\n      PGADMIN_DEFAULT_EMAIL: \${PGADMIN_EMAIL:-admin@example.com}\n      PGADMIN_DEFAULT_PASSWORD_FILE: /run/secrets/pgadmin_password\n    secrets:\n      - pgadmin_password\n    volumes:\n      - pgadmin_data:/var/lib/pgadmin\n    ports:\n      - "\${PGADMIN_PORT:-${pgAdminPort}}:80"${selected.has('postgres') ? '\n    depends_on:\n      postgres:\n        condition: service_healthy' : ''}\n    networks:\n      - app_network`);
-    Object.assign(environment, { PGADMIN_EMAIL: environment.PGADMIN_EMAIL || 'admin@example.com', PGADMIN_PORT: String(pgAdminPort) });
-    volumes.add('pgadmin_data'); secrets.add('pgadmin_password'); ensureStackSecret('pgadmin_password', randomStackSecret());
-  }
-  if (selected.has('redis')) {
-    sections.push(`  redis:\n    image: redis:7-alpine\n    restart: unless-stopped\n    command: ["/bin/sh", "-c", "exec redis-server --appendonly yes --requirepass '$$(cat /run/secrets/redis_password)'"]\n    secrets:\n      - redis_password\n    volumes:\n      - redis_data:/data\n    healthcheck:\n      test: ["CMD-SHELL", "redis-cli -a '$$(cat /run/secrets/redis_password)' ping | grep PONG"]\n      interval: 10s\n      timeout: 5s\n      retries: 5\n    networks:\n      - app_network`);
-    volumes.add('redis_data'); secrets.add('redis_password'); ensureStackSecret('redis_password', randomStackSecret());
-  }
-  if (selected.has('node')) {
-    const dependencies = [];
-    if (selected.has('postgres')) dependencies.push('      postgres:\n        condition: service_healthy');
-    if (selected.has('redis')) dependencies.push('      redis:\n        condition: service_healthy');
-    const nodeSecrets = [...secrets].map((name) => `      - ${name}`).join('\n');
-    sections.push(`  node:\n    image: node:22-alpine\n    restart: unless-stopped\n    working_dir: /app\n    command: ["/bin/sh", "-c", "npm install && npm run start"]\n    environment:\n      NODE_ENV: \${NODE_ENV:-production}\n      PORT: 3000${selected.has('postgres') ? '\n      DATABASE_HOST: postgres' : ''}${selected.has('redis') ? '\n      REDIS_HOST: redis' : ''}\n    volumes:\n      - ./app:/app\n    ports:\n      - "\${NODE_PORT:-${nodePort}}:3000"${nodeSecrets ? `\n    secrets:\n${nodeSecrets}` : ''}${dependencies.length ? `\n    depends_on:\n${dependencies.join('\n')}` : ''}\n    networks:\n      - app_network`);
-    Object.assign(environment, { NODE_ENV: environment.NODE_ENV || 'production', NODE_PORT: String(nodePort) });
-  }
-  if (selected.has('nginx')) {
-    sections.push(`  nginx:\n    image: nginx:alpine\n    restart: unless-stopped\n    ports:\n      - "\${NGINX_PORT:-${nginxPort}}:80"\n    networks:\n      - app_network`);
-    environment.NGINX_PORT = String(nginxPort);
-  }
-  sections.push('\nnetworks:\n  app_network:\n    driver: bridge');
-  if (volumes.size) sections.push(`\nvolumes:\n${[...volumes].map((name) => `  ${name}:`).join('\n')}`);
-  if (secrets.size) sections.push(`\nsecrets:\n${[...secrets].map((name) => `  ${name}:\n    file: ./secrets/${name}`).join('\n')}`);
-  $('#stack-compose-yaml').value = sections.join('\n');
-  $('#stack-environment').value = formatStackEnvironment(environment);
-  setStackEditorMode('compose');
-  toast('Đã sinh compose.yaml. Hãy kiểm tra lại port và environment trước khi lưu.', 'success');
-}
-
-async function importStackComposeFile(file) {
-  if (!file) return;
-  if (file.size > 1024 * 1024) { toast('compose.yaml phải nhỏ hơn 1 MB.'); return; }
-  try {
-    $('#stack-compose-yaml').value = await file.text();
-    setStackEditorMode('compose');
-    toast(`Đã import ${file.name}.`, 'success');
-  } catch (error) { toast(`Không thể đọc file: ${error.message}`); }
-}
-
-function portText(ports) {
-  if (!Array.isArray(ports) || !ports.length) return '–';
-  return ports.slice(0, 3).map((port) => port.PublicPort ? `${port.IP || '0.0.0.0'}:${port.PublicPort} → ${port.PrivatePort}/${port.Type}` : `${port.PrivatePort}/${port.Type}`).join('<br>');
-}
-
-function statePill(value) {
-  const lower = String(value).toLowerCase();
-  const className = lower === 'running' ? 'state-running' : ['exited', 'dead'].includes(lower) ? 'state-exited' : ['created', 'paused'].includes(lower) ? 'state-created' : 'state-other';
-  return `<span class="state-pill ${className}">${escapeHtml(value)}</span>`;
-}
-
-function actionButton(id, action, label, tone = 'button-secondary') {
-  return `<button class="button button-small ${tone}" data-container-action="${action}" data-container-id="${escapeHtml(id)}">${label}</button>`;
-}
-
-function imageActionButton(id, action, label, tone = 'button-secondary') {
-  return `<button class="button button-small ${tone}" data-image-action="${action}" data-image-id="${escapeHtml(id)}">${label}</button>`;
-}
-
-function renderContainers() {
-  const searchInput = $('#container-search');
-  if (!searchInput || !isMounted('containers')) return;
-  const query = searchInput.value.trim().toLocaleLowerCase(currentLocale());
-  const containers = state.containers.filter((container) => [container.name, container.image, container.shortId, container.stackProject, container.stackService].some((value) => String(value || '').toLocaleLowerCase(currentLocale()).includes(query)));
-  const canOperate = state.containerPermissions?.canOperate && !state.containerPermissions?.readOnly;
-  $('#container-count').textContent = query ? `${containers.length} / ${state.containers.length}` : state.containers.length;
-  $('#add-container-button').classList.toggle('hidden', !canOperate);
-  $('#containers-table').innerHTML = containers.length ? containers.map((container) => {
-    let actions = `<span class="muted">${escapeHtml(tr('docker.viewOnly'))}</span>`;
-    if (canOperate) {
-      actions = '<div class="action-group">';
-      if (container.state !== 'running') actions += actionButton(container.id, 'start', escapeHtml(tr('docker.startContainer')));
-      if (container.state === 'running') actions += actionButton(container.id, 'stop', escapeHtml(tr('docker.stopContainer')), 'button-danger');
-      actions += actionButton(container.id, 'restart', escapeHtml(tr('docker.restartContainer')));
-      actions += actionButton(container.id, 'remove', escapeHtml(tr('docker.remove')), 'button-danger');
-      actions += '</div>';
-    }
-    const application = container.stackProject
-      ? `<button class="stack-container-link" type="button" data-stack-project-open="${escapeHtml(container.stackProject)}"><strong>${escapeHtml(container.stackProject)}</strong><small>${escapeHtml(container.stackService || 'service')}</small></button>`
-      : `<span class="muted">${escapeHtml(tr('docker.independent'))}</span>`;
-    return `<tr><td><span class="table-primary">${escapeHtml(container.name)}</span><span class="table-secondary">${escapeHtml(container.shortId)}</span></td><td>${application}</td><td>${escapeHtml(container.image)}</td><td>${statePill(container.state)}</td><td class="table-secondary">${portText(container.ports)}</td><td>${escapeHtml(container.status)}</td><td class="actions">${actions}</td></tr>`;
-  }).join('') : `<tr><td colspan="7" class="empty-state">${escapeHtml(tr(query ? 'docker.noMatchingContainer' : 'docker.noContainers'))}</td></tr>`;
-}
-
-async function loadContainers() {
-  const data = await api('/api/docker/containers');
-  if (!isMounted('containers')) return;
-  state.containers = data.items || [];
-  state.containerPermissions = { canOperate: data.canOperate, readOnly: data.readOnly };
-  const canOperate = data.canOperate && !data.readOnly;
-  $('#container-mode').textContent = tr(data.readOnly ? 'docker.modeReadOnly' : canOperate ? 'docker.modeOperational' : 'docker.modeViewOnly');
-  renderContainers();
-}
-
-function imageTags(image) {
-  return Array.isArray(image?.tags) ? image.tags.filter(Boolean) : [];
-}
-
-function imageLabel(image) {
-  return imageTags(image)[0] || tr('docker.untaggedImage');
-}
-
-function imageUsagePill(containers) {
-  const count = Number(containers) || 0;
-  return count > 0
-    ? `<span class="state-pill state-running">${escapeHtml(tr('docker.imageInUse'))}</span>`
-    : `<span class="state-pill state-other">${escapeHtml(tr('docker.imageUnused'))}</span>`;
-}
-
-function renderImages() {
-  const searchInput = $('#image-search');
-  if (!searchInput || !isMounted('containers')) return;
-  const query = searchInput.value.trim().toLocaleLowerCase(currentLocale());
-  const images = state.images.filter((image) => [image.id, image.shortId, ...imageTags(image)].some((value) => String(value || '').toLocaleLowerCase(currentLocale()).includes(query)));
-  const canOperate = state.imagePermissions?.canOperate && !state.imagePermissions?.readOnly;
-  $('#image-count').textContent = query ? `${images.length} / ${state.images.length}` : state.images.length;
-  $('#add-image-button').classList.toggle('hidden', !canOperate);
-  $('#images-table').innerHTML = images.length ? images.map((image) => {
-    const tags = imageTags(image);
-    const tagDetail = tags.length > 1 ? tr('docker.otherTags', { count: tags.length - 1 }) : image.shortId || '–';
-    const actions = canOperate
-      ? `<div class="action-group">${imageActionButton(image.id, 'tag', escapeHtml(tr('docker.editTag')))}${imageActionButton(image.id, 'remove', escapeHtml(tr('docker.remove')), 'button-danger')}</div>`
-      : `<span class="muted">${escapeHtml(tr('docker.viewOnly'))}</span>`;
-    const usageCount = Number(image.containers) || 0;
-    return `<tr><td><span class="table-primary">${escapeHtml(imageLabel(image))}</span><span class="table-secondary">${escapeHtml(tagDetail)}</span></td><td class="table-secondary image-id">${escapeHtml(image.shortId || image.id || '–')}</td><td>${escapeHtml(formatBytes(image.size))}</td><td>${usageCount}</td><td>${imageUsagePill(usageCount)}</td><td class="actions">${actions}</td></tr>`;
-  }).join('') : `<tr><td colspan="6" class="empty-state">${escapeHtml(tr(query ? 'docker.noMatchingImage' : 'docker.noImages'))}</td></tr>`;
-}
-
-async function loadImages() {
-  const data = await api('/api/docker/images');
-  if (!isMounted('containers')) return;
-  state.images = data.items || [];
-  state.imagePermissions = { canOperate: data.canOperate, readOnly: data.readOnly };
-  renderImages();
-}
-
-async function operateContainer(id, action) {
-  const name = state.containers.find((container) => container.id === id)?.name || id.slice(0, 12);
-  if (action === 'remove' && !await confirmAction({ title: 'Xoá container', message: `Bạn có chắc muốn xoá container “${name}”?`, detail: 'Thao tác này không thể hoàn tác.', confirmText: 'Xoá container', tone: 'danger' })) return;
-  try {
-    await api(`/api/docker/containers/${encodeURIComponent(id)}/${action}`, { method: 'POST' });
-    toast(`Đã ${action} container ${name}.`, 'success');
-    await loadContainers();
-  } catch (error) { toast(error.message); }
-}
-
-function availableContainerImages() {
-  return [...new Set(state.images.flatMap((image) => imageTags(image)))].sort((left, right) => left.localeCompare(right));
-}
-
-function parseContainerEnvironment(value) {
-  return String(value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((variable, index) => {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*=.*$/.test(variable)) throw new Error(`Biến môi trường dòng ${index + 1} phải có dạng TEN=gia_tri.`);
-    return variable;
-  });
-}
-
-function parseContainerPorts(value) {
-  const usedBindings = new Set();
-  return String(value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((mapping, index) => {
-    const match = mapping.match(/^(\d{1,5}):(\d{1,5})(?:\/(tcp|udp))?$/i);
-    if (!match) throw new Error(`Port dòng ${index + 1} phải có dạng port_host:port_container/tcp.`);
-    const hostPort = Number(match[1]);
-    const containerPort = Number(match[2]);
-    const protocol = (match[3] || 'tcp').toLowerCase();
-    if (hostPort < 1 || hostPort > 65535 || containerPort < 1 || containerPort > 65535) throw new Error(`Port dòng ${index + 1} phải nằm trong khoảng 1-65535.`);
-    const bindingKey = `${hostPort}/${protocol}`;
-    if (usedBindings.has(bindingKey)) throw new Error(`Port host ${bindingKey} đang được khai báo nhiều lần.`);
-    usedBindings.add(bindingKey);
-    return { hostPort, containerPort, protocol };
-  });
-}
-
-function openContainerModal() {
-  const form = $('#container-form');
-  form.reset();
-  const images = availableContainerImages();
-  $('#container-image-options').innerHTML = images.map((reference) => `<option value="${escapeHtml(reference)}"></option>`).join('');
-  $('#container-image').value = images[0] || '';
-  openDomainModal('container-modal', { focus: '#container-name', replace: true });
-}
-
-function closeContainerModal() { closeDomainModal('container-modal'); }
-
-async function saveContainer(event) {
-  event.preventDefault();
-  const button = $('#save-container-button');
-  button.disabled = true;
-  button.textContent = 'Đang tạo container…';
-  try {
-    const payload = {
-      name: $('#container-name').value.trim(),
-      image: $('#container-image').value.trim(),
-      command: $('#container-command').value.trim(),
-      environment: parseContainerEnvironment($('#container-environment').value),
-      ports: parseContainerPorts($('#container-ports').value),
-      restartPolicy: $('#container-restart-policy').value,
-      start: $('#container-start').checked
-    };
-    const data = await api('/api/docker/containers', { method: 'POST', body: JSON.stringify(payload) });
-    closeContainerModal();
-    if (data.warning) toast(data.warning, 'warning');
-    else toast(data.started ? `Đã tạo và khởi động container ${payload.name}.` : `Đã tạo container ${payload.name}.`, 'success');
-    await Promise.all([loadContainers(), loadImages()]);
-  } catch (error) { toast(error.message); } finally { button.disabled = false; button.textContent = 'Tạo container'; }
-}
-
-function splitImageTag(reference = '') {
-  const lastSlash = reference.lastIndexOf('/');
-  const lastColon = reference.lastIndexOf(':');
-  if (lastColon > lastSlash) return { repository: reference.slice(0, lastColon), tag: reference.slice(lastColon + 1) };
-  return { repository: reference, tag: 'latest' };
-}
-
-function openImageModal(image = null) {
-  const editing = Boolean(image);
-  $('#image-modal-mode').value = editing ? 'tag' : 'pull';
-  $('#image-modal-title').textContent = editing ? 'Cập nhật tag image' : 'Thêm image từ registry';
-  $('#image-pull-fields').classList.toggle('hidden', editing);
-  $('#image-tag-fields').classList.toggle('hidden', !editing);
-  $('#image-tag-help').classList.toggle('hidden', !editing);
-  $('#image-reference').required = !editing;
-  $('#image-repository').required = editing;
-  $('#image-tag').required = editing;
-  $('#image-source').value = image?.id || '';
-  $('#image-source-display').value = editing ? `${imageLabel(image)} · ${image.shortId || image.id}` : '';
-  const currentTag = imageTags(image)[0] || '';
-  const tagParts = currentTag ? splitImageTag(currentTag) : { repository: '', tag: 'latest' };
-  $('#image-reference').value = '';
-  $('#image-repository').value = editing ? tagParts.repository : '';
-  $('#image-tag').value = editing ? tagParts.tag : 'latest';
-  $('#save-image-button').textContent = editing ? 'Lưu tag' : 'Tải image';
-  openDomainModal('image-modal', { focus: editing ? '#image-repository' : '#image-reference', replace: true });
-}
-
-function closeImageModal() { closeDomainModal('image-modal'); }
-
-async function saveImage(event) {
-  event.preventDefault();
-  const editing = $('#image-modal-mode').value === 'tag';
-  const button = $('#save-image-button');
-  button.disabled = true;
-  try {
-    if (editing) {
-      const source = $('#image-source').value;
-      const repository = $('#image-repository').value.trim();
-      const tag = $('#image-tag').value.trim();
-      await api(`/api/docker/images/${encodeURIComponent(source)}/tag`, { method: 'POST', body: JSON.stringify({ repository, tag }) });
-      toast('Đã cập nhật tag image.', 'success');
-    } else {
-      const reference = $('#image-reference').value.trim();
-      button.textContent = 'Đang tải image…';
-      await api('/api/docker/images/pull', { method: 'POST', body: JSON.stringify({ reference }) });
-      toast('Đã tải image.', 'success');
-    }
-    closeImageModal();
-    await loadImages();
-  } catch (error) { toast(error.message); } finally { button.disabled = false; button.textContent = editing ? 'Lưu tag' : 'Tải image'; }
-}
-
-async function deleteImage(id) {
-  const image = state.images.find((item) => item.id === id);
-  const name = image ? imageLabel(image) : id.slice(0, 20);
-  if (!await confirmAction({ title: 'Xoá Docker image', message: `Bạn có chắc muốn xoá image “${name}”?`, detail: 'Docker sẽ từ chối thao tác nếu image vẫn đang được container sử dụng.', confirmText: 'Xoá image', tone: 'danger' })) return;
-  try {
-    await api(`/api/docker/images/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    toast(`Đã xoá image ${name}.`, 'success');
-    await loadImages();
-  } catch (error) { toast(error.message); }
 }
 
 function isClientFileVolume() { return state.fileVolumeId === 'client'; }
@@ -6349,49 +5077,6 @@ document.addEventListener('click', async (event) => {
   if (event.target.closest('#copy-share-link-button')) copyShareLink();
   if (event.target.closest('#revoke-share-link-button')) revokeShareLink();
   }
-  if (isMounted('containers')) {
-  const dockerView = event.target.closest('[data-docker-view]');
-  if (dockerView) setDockerView(dockerView.dataset.dockerView);
-  const stackFilter = event.target.closest('[data-stack-filter]');
-  if (stackFilter) setStackHealthFilter(stackFilter.dataset.stackFilter);
-  if (event.target.closest('#add-stack-button')) openStackEditor();
-  const stackOpen = event.target.closest('[data-stack-open]');
-  if (stackOpen) openStackDetail(Number(stackOpen.dataset.stackOpen));
-  const stackProjectOpen = event.target.closest('[data-stack-project-open]');
-  if (stackProjectOpen) {
-    const managed = state.stacks.find((stack) => stack.key === stackProjectOpen.dataset.stackProjectOpen);
-    if (managed) openStackDetail(Number(managed.id));
-    else { setDockerView('stacks'); toast('Project này được phát hiện nhưng chưa được nhập vào Remotee.'); }
-  }
-  const stackImport = event.target.closest('[data-stack-import-project]');
-  if (stackImport) importDiscoveredStack(stackImport.dataset.stackImportProject, stackImport);
-  const stackAction = event.target.closest('[data-stack-action]');
-  if (stackAction) operateStack(Number(stackAction.dataset.stackId), stackAction.dataset.stackAction);
-  const stackEdit = event.target.closest('[data-stack-edit]');
-  if (stackEdit) openStackEditor(Number(stackEdit.dataset.stackEdit));
-  const stackDetailTab = event.target.closest('[data-stack-detail-tab]');
-  if (stackDetailTab) selectStackDetailTab(stackDetailTab.dataset.stackDetailTab);
-  if (event.target.closest('#stack-refresh-logs')) loadStackLogs();
-  const stackRollback = event.target.closest('[data-stack-rollback]');
-  if (stackRollback) rollbackStack(Number(stackRollback.dataset.stackId), Number(stackRollback.dataset.stackRollback));
-  if (event.target.closest('#stack-delete-button')) deleteStack(Number($('#stack-delete-button').dataset.stackId));
-  const stackEditorMode = event.target.closest('[data-stack-editor-mode]');
-  if (stackEditorMode) setStackEditorMode(stackEditorMode.dataset.stackEditorMode);
-  if (event.target.closest('#stack-import-compose')) $('#stack-compose-file').click();
-  if (event.target.closest('#stack-generate-compose')) generateStackFromWizard();
-  if (event.target.closest('#stack-add-secret')) addStackSecretRow();
-  const removeStackSecret = event.target.closest('[data-stack-remove-secret]');
-  if (removeStackSecret) removeStackSecret.closest('.stack-secret-row')?.remove();
-  const containerAction = event.target.closest('[data-container-action]'); if (containerAction) operateContainer(containerAction.dataset.containerId, containerAction.dataset.containerAction);
-  if (event.target.closest('#add-container-button')) openContainerModal();
-  if (event.target.closest('#add-image-button')) openImageModal();
-  const imageAction = event.target.closest('[data-image-action]');
-  if (imageAction) {
-    const image = state.images.find((item) => item.id === imageAction.dataset.imageId);
-    if (imageAction.dataset.imageAction === 'tag' && image) openImageModal(image);
-    if (imageAction.dataset.imageAction === 'remove') deleteImage(imageAction.dataset.imageId);
-  }
-  }
   if (isMounted('users')) {
     const addUserButton = event.target.closest('#add-user-button');
     if (addUserButton) openNewUserModal(addUserButton);
@@ -6411,12 +5096,6 @@ document.addEventListener('click', async (event) => {
     const removeSite = event.target.closest('[data-delete-site]'); if (removeSite) deleteSite(Number(removeSite.dataset.deleteSite));
     if (event.target.matches('[data-close-modal]') || event.target === $('#user-modal')) closeUserModal();
     if (event.target.matches('[data-close-site-modal]') || event.target === $('#site-modal')) closeSiteModal();
-  }
-  if (isMounted('containers')) {
-    if (event.target.matches('[data-close-stack-editor]') || event.target === $('#stack-editor-modal')) closeStackEditor();
-    if (event.target.matches('[data-close-stack-detail]') || event.target === $('#stack-detail-modal')) closeStackDetail();
-    if (event.target.matches('[data-close-container-modal]') || event.target === $('#container-modal')) closeContainerModal();
-    if (event.target.matches('[data-close-image-modal]') || event.target === $('#image-modal')) closeImageModal();
   }
   if (isMounted('files')) {
   if (event.target.matches('[data-close-file-modal]') || event.target === $('#file-modal')) closeFileModal();
@@ -6496,9 +5175,6 @@ document.addEventListener('dblclick', (event) => {
 
 document.addEventListener('input', (event) => {
   if (event.target.matches('#audit-search')) renderAudit();
-  if (event.target.matches('#stack-search')) renderStacks();
-  if (event.target.matches('#container-search')) renderContainers();
-  if (event.target.matches('#image-search')) renderImages();
   if (event.target.matches('#member-search')) renderMembers();
   if (event.target.matches('#friends-search')) renderFriends();
   if (event.target.matches('#file-share-history-search')) renderFileShareHistory();
@@ -6522,9 +5198,6 @@ document.addEventListener('input', (event) => {
 document.addEventListener('submit', (event) => {
   if (event.target.matches('#user-form')) { saveUser(event); return; }
   if (event.target.matches('#site-form')) { saveSite(event); return; }
-  if (event.target.matches('#stack-editor-form')) { saveStack(event); return; }
-  if (event.target.matches('#container-form')) { saveContainer(event); return; }
-  if (event.target.matches('#image-form')) { saveImage(event); return; }
   if (event.target.matches('#file-form')) { saveFile(event); return; }
   if (event.target.matches('#share-form')) { saveShare(event); return; }
   if (event.target.matches('#security-reauth-form')) { submitSecurityReauth(event); return; }
@@ -6653,9 +5326,6 @@ document.addEventListener('keydown', (event) => {
       .at(-1);
     const activePanelId = activeHost?.dataset.activeModalPanel || '';
     const closeActivePanel = {
-      'stack-editor-modal': closeStackEditor,
-      'container-modal': closeContainerModal,
-      'image-modal': closeImageModal,
       'user-modal': closeUserModal,
       'site-modal': closeSiteModal,
       'file-modal': closeFileModal,
@@ -6668,11 +5338,6 @@ document.addEventListener('keydown', (event) => {
       closeActivePanel();
       return;
     }
-  }
-  if (event.key === 'Escape' && domainModalIsOpen('stack-detail-modal')) {
-    event.preventDefault();
-    closeStackDetail();
-    return;
   }
   const storageActions = $('.storage-more-actions[open]');
   if (event.key === 'Escape' && storageActions) {
@@ -6897,12 +5562,8 @@ document.addEventListener('remotee-language-change', () => {
     syncSettingsControls();
     settingsSaveState(settingsStatusMessage.key, settingsStatusMessage.params);
   }
-  if (isMounted('dashboard')) renderDashboardOperations();
-  if (isMounted('containers')) {
-    renderStacks();
-    renderContainers();
-    renderImages();
-  }
+  if (isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
+  if (isMounted('containers')) void window.RemoteeReactScreens?.refreshContainers?.();
   if (isMounted('security')) {
     renderSecuritySessions();
     renderSecurityNotifications();
@@ -6923,6 +5584,8 @@ document.addEventListener('remotee-language-change', () => {
 window.RemoteeCommandBridge = {
   api,
   toast,
+  confirmAction,
+  requestSecurityReauthentication: requestSecurityReauthenticationBridge,
   isAuthenticated: () => Boolean(state.user),
   canOpenScreen: (screen) => canOpenScreen(screen),
   navigate: async (screen) => navigate(screen),
@@ -6930,18 +5593,17 @@ window.RemoteeCommandBridge = {
   toggleTheme: () => $('#theme-toggle')?.click(),
   openContainer: async (name) => {
     await navigate('containers');
-    const input = $('#container-search');
-    if (input) {
-      input.value = name || '';
-      renderContainers();
-      input.focus();
-    }
+    window.RemoteeReactScreens?.focusContainer?.(name || '');
+    return true;
   },
   containerAction: async (id, action, name = '') => {
-    const data = await api(`/api/docker/containers/${encodeURIComponent(id)}/${encodeURIComponent(action)}`, { method: 'POST' });
-    toast(data.message || `Đã ${action} container ${name || id.slice(0, 12)}.`, 'success');
+    const completed = await window.RemoteeReactScreens?.runContainerAction?.(id, action, name);
     window.RemoteeCommandPalette?.clearCache?.();
-    if (isMounted('containers')) await loadContainers();
+    return completed !== false;
+  },
+  openStack: async (id) => {
+    await navigate('containers');
+    window.RemoteeReactScreens?.openStack?.(Number(id));
     return true;
   },
   openFile: async (item) => {
@@ -6984,12 +5646,40 @@ window.RemoteeCommandBridge = {
     if (typeof window.selectChatConversation === 'function') await window.selectChatConversation(Number(id));
     return true;
   },
-  openAudit: async () => navigate('activity')
+  openAudit: async () => navigate('activity'),
+  reportDashboardDocker: (docker) => {
+    state.dashboard = docker;
+    monitorDockerNotifications(docker);
+    setDockerStatus(Boolean(docker?.available), docker?.message || 'Docker không khả dụng');
+  },
+  reportDashboardMetrics: (metrics) => {
+    state.systemMetrics = metrics;
+    monitorSystemNotifications(metrics);
+    markWorkspaceUpdated(new Date(Number(metrics?.sampledAt) || Date.now()));
+  },
+  reportDashboardMetricsError: (message) => monitorMetricsConnectionFailure(message)
 };
 
 state.fileViewMode = preferredFileViewMode();
 applyUiSettings();
 
-(async function bootstrap() {
-  try { const data = await api('/api/auth/me'); await showApp(data.user); } catch (_) { showLogin(); }
-})();
+async function bootstrapRemoteeLegacy(initialUser = null) {
+  if (window.RemoteeLegacyBootstrapped) return;
+  window.RemoteeLegacyBootstrapped = true;
+  try {
+    const user = initialUser || (await api('/api/auth/me')).user;
+    await showApp(user);
+  } catch (_) {
+    window.RemoteeLegacyBootstrapped = false;
+    showLogin();
+  }
+}
+
+window.RemoteeLegacyBootstrap = bootstrapRemoteeLegacy;
+if (!document.getElementById('root')) {
+  if (window.RemoteeLegacyDependenciesReady) {
+    void bootstrapRemoteeLegacy();
+  } else {
+    window.addEventListener('remotee-legacy-dependencies-ready', () => void bootstrapRemoteeLegacy(), { once: true });
+  }
+}

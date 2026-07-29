@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta id="theme-color" name="theme-color" content="#f4f7fb" />
+    <title>Remotee</title>
+    <link rel="icon" href="/assets/symbol/favicon.svg?v=20260727-04" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/styles.css?v=20260727-05" />
+    <link rel="stylesheet" href="/assets/tokens.css?v=20260727-02" />
+    <link rel="stylesheet" href="/assets/shell.css?v=20260727-03" />
+    <link rel="stylesheet" href="/assets/quality.css?v=20260727-01" />
+    <link rel="stylesheet" href="/assets/motion.css?v=20260727-01" />
+  </head>
+  <body>
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+    <section id="boot-screen" class="app-boot-screen" aria-live="polite" aria-busy="true">
+      <div class="app-boot-card">
+        <div class="app-boot-brand"><img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260727-04" alt="" /><span><strong>REMOTEE</strong><small>SERVER OPS</small></span></div>
+        <span class="upload-spinner" aria-hidden="true"></span>
+        <h1 data-i18n="auth.restoring">Đang khôi phục phiên đăng nhập…</h1>
+        <p class="muted" data-i18n="auth.restoringDetail">Đang xác thực và mở lại trang bạn vừa sử dụng.</p>
+      </div>
+    </section>
+
+    <div id="app-shell" class="app-shell hidden">
+      <a class="skip-link" href="#screen-root" data-i18n="nav.skip">Bỏ qua điều hướng</a>
+      <aside class="sidebar">
+        <a class="brand brand-home-link" href="/dashboard" data-screen="dashboard" aria-label="Về trang Tổng quan">
+          <img class="brand-mark" src="/assets/symbol/favicon.svg?v=20260727-04" alt="" />
+          <span class="brand-product-copy"><strong class="brand-product-name">Remotee</strong><small data-i18n="shell.serverOperations">Server operations</small></span>
+        </a>
+        <nav class="navigation" aria-label="Điều hướng chính" data-i18n-attrs="aria-label:nav.main">
+          <section class="nav-group" aria-labelledby="nav-monitor-label">
+            <span id="nav-monitor-label" class="nav-group-label" data-i18n="nav.monitor">Monitor</span>
+            <a class="nav-item active" href="/dashboard" data-screen="dashboard"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-activity"></use></svg></span> <span data-i18n="nav.overview">Tổng quan</span></a>
+            <a class="nav-item admin-only" href="/activity" data-screen="activity"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-clock"></use></svg></span> <span data-i18n="nav.activity">Hoạt động</span></a>
+          </section>
+          <section class="nav-group" aria-labelledby="nav-infrastructure-label">
+            <span id="nav-infrastructure-label" class="nav-group-label" data-i18n="nav.infrastructure">Infrastructure</span>
+            <a class="nav-item" href="/containers" data-screen="containers"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-grid"></use></svg></span> <span data-i18n="nav.docker">Docker</span></a>
+            <a class="nav-item" href="/files" data-screen="files"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-folder"></use></svg></span> <span data-i18n="nav.storage">Storage</span></a>
+          </section>
+          <section class="nav-group" aria-labelledby="nav-access-label">
+            <span id="nav-access-label" class="nav-group-label" data-i18n="nav.accessSecurity">Access &amp; Security</span>
+            <a class="nav-item" href="/security" data-screen="security"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-shield-check"></use></svg></span> <span data-i18n="nav.security">Security</span></a>
+            <a class="nav-item admin-only" href="/users" data-screen="users"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-users"></use></svg></span> <span data-i18n="nav.access">Access</span></a>
+          </section>
+          <section class="nav-group" aria-labelledby="nav-collaboration-label">
+            <span id="nav-collaboration-label" class="nav-group-label" data-i18n="nav.collaboration">Collaboration</span>
+            <a class="nav-item" href="/chat" data-screen="chat"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message"></use></svg></span> <span data-i18n="nav.messages">Nhắn tin</span> <b id="chat-nav-badge" class="nav-badge hidden">0</b></a>
+            <a class="nav-item" href="/members" data-screen="members"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-users"></use></svg></span> <span data-i18n="nav.members">Thành viên</span></a>
+          </section>
+        </nav>
+        <div class="sidebar-footer">
+          <div class="sidebar-account-actions">
+            <a class="nav-item" href="/profile" data-screen="profile"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-user-circle"></use></svg></span> <span data-i18n="nav.profile">Hồ sơ</span></a>
+            <a class="nav-item" href="/settings" data-screen="settings"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-settings"></use></svg></span> <span data-i18n="nav.settings">Cài đặt</span></a>
+            <button id="logout-button" class="nav-item nav-danger"><span class="nav-icon" aria-hidden="true">↪</span> <span data-i18n="nav.signOut">Đăng xuất</span></button>
+          </div>
+          <div class="signed-in"><span id="sidebar-avatar" class="avatar">A</span><div><strong id="sidebar-name">Administrator</strong><small id="sidebar-role">admin</small></div></div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="topbar-context">
+            <div class="environment-switcher" aria-label="Môi trường và máy chủ hiện tại" data-i18n-attrs="aria-label:shell.environmentServer">
+              <span class="environment-indicator" aria-hidden="true"></span>
+              <span class="environment-copy"><small id="workspace-environment">Environment</small><strong id="workspace-server" data-i18n="shell.resolvingServer">Đang xác định máy chủ…</strong></span>
+            </div>
+            <span class="topbar-divider" aria-hidden="true"></span>
+            <div class="topbar-title"><p id="page-kicker" class="eyebrow">OVERVIEW</p><h2 id="page-title">Tổng quan</h2></div>
+          </div>
+          <button id="command-palette-trigger" class="command-palette-trigger" type="button" aria-haspopup="dialog" aria-controls="command-palette-backdrop">
+            <span class="command-palette-trigger-icon" aria-hidden="true">⌕</span>
+            <span class="command-palette-trigger-text" data-i18n="shell.commandPlaceholder">Tìm kiếm hoặc chạy lệnh…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <div class="topbar-actions">
+            <div class="operations-status"><span id="docker-status" class="status-chip neutral" data-i18n="shell.checkingSystem">● Đang kiểm tra hệ thống</span><small id="workspace-updated-at" data-i18n="shell.noUpdates">Chưa cập nhật</small></div>
+            <div id="chat-quick-center" class="notification-center chat-quick-center">
+              <button id="chat-quick-button" class="notification-button" type="button" aria-label="Tin nhắn" aria-controls="chat-quick-panel" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-message"></use></svg>
+                <span id="chat-topbar-badge" class="topbar-message-badge hidden">0</span>
+              </button>
+              <section id="chat-quick-panel" class="notification-panel chat-quick-panel hidden" aria-labelledby="chat-quick-title">
+                <div class="notification-heading"><div><p class="eyebrow">MESSAGES</p><h3 id="chat-quick-title">Tin nhắn</h3></div><span id="chat-quick-unread" class="notification-unread-label">0 mới</span></div>
+                <div id="chat-quick-list" class="chat-quick-list"><div class="notification-empty"><span>✉</span><strong>Chưa có cuộc trò chuyện</strong></div></div>
+                <div class="notification-footer"><button class="notification-show-all" type="button" data-open-full-chat>Xem tất cả tin nhắn</button></div>
+              </section>
+            </div>
+            <div id="friends-quick-center" class="notification-center">
+              <button id="friends-sidebar-button" class="notification-button friends-sidebar-button" type="button" title="Bạn bè" aria-label="Mở bảng bạn bè" aria-controls="friends-quick-panel" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-users"></use></svg>
+                <span id="friends-button-badge" class="topbar-message-badge hidden" aria-hidden="true">0</span>
+              </button>
+              <section id="friends-quick-panel" class="notification-panel friends-quick-panel hidden" aria-labelledby="friends-quick-title">
+                <div class="notification-heading">
+                  <div><p class="eyebrow">CONTACTS</p><h3 id="friends-quick-title">Bạn bè</h3></div>
+                  <span id="friends-quick-unread" class="notification-unread-label">0 mới</span>
+                </div>
+                <div id="friends-quick-list" class="friends-quick-list"></div>
+                <div class="notification-footer"><button class="notification-show-all" type="button" data-open-friends-sidebar>Mở danh sách đầy đủ</button></div>
+              </section>
+            </div>
+            <div id="notification-center" class="notification-center">
+              <button id="notification-button" class="notification-button" type="button" aria-label="Thông báo" aria-controls="notification-panel" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-bell"></use></svg>
+                <span id="notification-dot" class="notification-dot hidden" aria-hidden="true"></span>
+              </button>
+              <section id="notification-panel" class="notification-panel hidden" aria-labelledby="notification-title">
+                <div class="notification-heading">
+                  <div><p class="eyebrow">SERVER & MESSAGES</p><h3 id="notification-title">Thông báo</h3></div>
+                  <span id="notification-unread-label" class="notification-unread-label">0 mới</span>
+                </div>
+                <div id="notification-list" class="notification-list" role="list"></div>
+                <div class="notification-footer">
+                  <button id="notification-show-all" class="notification-show-all" type="button">Xem toàn bộ</button>
+                </div>
+              </section>
+            </div>
+            <button id="theme-toggle" class="button button-secondary" type="button" aria-pressed="false"><span id="theme-toggle-icon" aria-hidden="true">◐</span><span id="theme-toggle-label" class="topbar-action-label" data-i18n="shell.darkMode">Giao diện tối</span></button>
+          </div>
+        </header>
+
+        <section id="screen-root" class="screen-root" tabindex="-1" aria-live="polite" aria-busy="false"></section>
+      </main>
+
+      <button id="friends-sidebar-backdrop" class="friends-sidebar-backdrop" type="button" tabindex="-1" aria-label="Đóng danh sách bạn bè"></button>
+      <aside id="friends-sidebar" class="friends-sidebar" aria-label="Người liên hệ">
+        <header class="friends-sidebar-heading">
+          <div><p class="eyebrow">CONTACTS</p><h3>Người liên hệ</h3></div>
+          <div class="friends-heading-actions"><span id="friends-count" class="friends-count">0</span><button id="friends-sidebar-close" class="friends-sidebar-close" type="button" aria-label="Đóng danh sách bạn bè">×</button></div>
+        </header>
+        <section class="self-presence" aria-labelledby="self-presence-title">
+          <div class="self-presence-copy"><span id="self-presence-dot" class="presence-dot is-online" aria-hidden="true"></span><div><strong id="self-presence-title">Trạng thái hoạt động</strong><small id="self-presence-label">Đang đồng bộ…</small></div></div>
+          <label class="presence-switch" title="Cho phép bạn bè thấy khi bạn đang hoạt động">
+            <input id="activity-visibility-toggle" type="checkbox" role="switch" aria-label="Hiển thị trạng thái hoạt động" checked />
+            <span aria-hidden="true"></span>
+          </label>
+        </section>
+        <section id="friend-requests-section" class="friend-updates-section" aria-labelledby="friend-requests-title">
+          <div class="friends-list-heading"><strong id="friend-requests-title">Lời mời kết bạn</strong><span id="friend-requests-count">0 lời mời</span></div>
+          <div id="friend-requests-list" class="friend-updates-list"><div class="friend-requests-empty" role="status">Không có lời mời kết bạn nào.</div></div>
+        </section>
+        <section id="friend-acceptances-section" class="friend-updates-section hidden" aria-labelledby="friend-acceptances-title">
+          <div class="friends-list-heading"><strong id="friend-acceptances-title">Hoạt động mới</strong><span>2 giờ gần đây</span></div>
+          <div id="friend-acceptances-list" class="friend-updates-list"></div>
+        </section>
+        <div class="friends-list-heading"><strong>Bạn bè</strong><span id="friends-online-count">0 đang hoạt động</span></div>
+        <label class="friend-search"><span aria-hidden="true">⌕</span><input id="friends-search" type="search" placeholder="Tìm người liên hệ" autocomplete="off" /></label>
+        <div id="friends-list" class="friends-list"><div class="friends-empty"><span>♙</span><strong>Chưa có bạn bè</strong><p>Gửi lời mời từ trang cá nhân của một thành viên.</p></div></div>
+      </aside>
+    </div>
+
+    <div id="command-palette-backdrop" class="command-palette-backdrop hidden" role="presentation">
+      <section class="command-palette" role="dialog" aria-modal="true" aria-labelledby="command-palette-title">
+        <header class="command-palette-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="command-palette-input" type="search" autocomplete="off" spellcheck="false" placeholder="Tìm container, tệp, thành viên, cuộc trò chuyện, build…" aria-label="Tìm kiếm toàn hệ thống" data-i18n-attrs="aria-label:shell.mainSearch" />
+          <button id="command-palette-close" type="button" aria-label="Đóng Command Palette" data-i18n-attrs="aria-label:shell.paletteClose">Esc</button>
+        </header>
+        <div class="command-palette-heading">
+          <div><p class="eyebrow">COMMAND PALETTE</p><h2 id="command-palette-title" data-i18n="shell.mainSearch">Tìm kiếm toàn hệ thống</h2></div>
+          <span id="command-palette-status" role="status" data-i18n="common.ready">Sẵn sàng</span>
+        </div>
+        <div id="command-palette-results" class="command-palette-results"></div>
+        <section id="command-palette-confirm" class="command-palette-confirm hidden" aria-live="polite">
+          <span class="command-palette-confirm-icon" aria-hidden="true">!</span>
+          <div><p class="eyebrow">CONFIRMATION</p><h3 id="command-palette-confirm-title" data-i18n="shell.paletteConfirm">Xác nhận thao tác</h3><p id="command-palette-confirm-message"></p></div>
+          <div class="command-palette-confirm-actions"><button id="command-palette-confirm-cancel" class="button button-secondary" type="button" data-i18n="common.back">Quay lại</button><button id="command-palette-confirm-action" class="button button-primary" type="button" data-i18n="shell.paletteRun">Thực hiện</button></div>
+        </section>
+        <footer class="command-palette-footer"><span id="command-palette-hint" data-i18n="shell.paletteHint">Nhập lệnh như “restart postgres” hoặc “share UPDATE_LOG_CN.md”.</span><span><kbd>↑↓</kbd> Chọn <kbd>↵</kbd> Mở <kbd>Esc</kbd> Đóng</span></footer>
+      </section>
+    </div>
+
+    <aside id="chat-pip" class="chat-pip hidden" aria-label="Cửa sổ trò chuyện thu nhỏ">
+      <header class="chat-pip-heading">
+        <span id="chat-pip-avatar" class="chat-avatar">?</span>
+        <div><strong id="chat-pip-name">Cuộc trò chuyện</strong><small id="chat-pip-members">Đang tải…</small></div>
+        <button id="chat-pip-expand" type="button" title="Mở toàn màn hình" aria-label="Mở cuộc trò chuyện đầy đủ">↗</button>
+        <button id="chat-pip-minimize" type="button" title="Thu nhỏ thành bong bóng" aria-label="Thu nhỏ cuộc trò chuyện thành bong bóng">−</button>
+        <button id="chat-pip-close" type="button" title="Đóng" aria-label="Đóng trò chuyện">×</button>
+      </header>
+      <div id="chat-pip-messages" class="chat-pip-messages"><div class="chat-list-empty">Đang tải tin nhắn…</div></div>
+      <div id="chat-pip-typing-indicator" class="chat-typing-indicator chat-pip-typing-indicator hidden" role="status" aria-live="polite"></div>
+      <form id="chat-pip-composer" class="chat-pip-composer">
+        <div id="chat-pip-pending-files" class="chat-pending-files chat-pip-pending-files hidden" aria-live="polite"></div>
+        <div class="chat-pip-composer-row">
+          <button id="chat-pip-attach-button" class="chat-pip-tool-button" type="button" title="Chọn ảnh, video hoặc tệp từ thiết bị" aria-label="Đính kèm ảnh, video hoặc tệp từ thiết bị">＋</button>
+          <button id="chat-pip-samba-button" class="chat-pip-tool-button" type="button" title="Chọn tệp từ Storage" aria-label="Đính kèm tệp từ Storage">▤</button>
+          <input id="chat-pip-file-input" class="hidden" type="file" multiple />
+          <textarea id="chat-pip-input" rows="1" maxlength="4000" placeholder="Nhập tin nhắn…"></textarea>
+          <button id="chat-pip-send" class="chat-pip-send" type="submit" aria-label="Gửi tin nhắn">➤</button>
+        </div>
+      </form>
+    </aside>
+
+    <div id="chat-bubbles" class="chat-bubbles hidden" aria-label="Các cuộc trò chuyện đã thu nhỏ"></div>
+
+    <div id="chat-image-lightbox" class="chat-image-lightbox hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="chat-image-lightbox-caption">
+      <button id="chat-image-lightbox-close" class="chat-image-lightbox-close" type="button" data-close-chat-image aria-label="Đóng ảnh">×</button>
+      <figure class="chat-image-lightbox-content">
+        <img id="chat-image-lightbox-image" alt="" />
+        <figcaption id="chat-image-lightbox-caption"></figcaption>
+      </figure>
+    </div>
+
+    <div id="samba-picker-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="samba-picker-title">
+      <section class="modal-card chat-modal-card samba-picker-card">
+        <div class="modal-heading"><div><p class="eyebrow">FILE WORKSPACE</p><h3 id="samba-picker-title">Chọn tệp từ Storage</h3></div><button class="icon-button" type="button" data-close-samba-picker aria-label="Đóng">×</button></div>
+        <nav id="chat-samba-breadcrumb" class="file-breadcrumb" aria-label="Đường dẫn Storage"></nav>
+        <div id="chat-samba-list" class="chat-samba-list"><div class="chat-list-empty">Đang tải…</div></div>
+        <div class="modal-actions"><button class="button button-secondary" type="button" data-close-samba-picker>Đóng</button></div>
+      </section>
+    </div>
+
+    <div id="security-reauth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="security-reauth-title">
+      <form id="security-reauth-form" class="modal-card security-form-card">
+        <div class="modal-heading"><div><p class="eyebrow">CONFIRM YOUR IDENTITY</p><h3 id="security-reauth-title">Nhập lại mật khẩu</h3><p class="muted">Thao tác này có thể thay đổi hệ thống hoặc quyền truy cập.</p></div><button type="button" class="icon-button" data-close-security-reauth aria-label="Đóng">×</button></div>
+        <label>Mật khẩu hiện tại<input id="security-reauth-password" type="password" maxlength="256" autocomplete="current-password" required></label>
+        <p class="field-help">Sau khi xác minh, các thao tác nguy hiểm được phép trong thời gian ngắn.</p>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-security-reauth>Huỷ</button><button id="security-reauth-submit" class="button button-primary" type="submit">Xác minh và tiếp tục</button></div>
+      </form>
+    </div>
+
+    <script src="/assets/i18n-catalog.js?v=20260727-02" defer></script>
+    <script src="/assets/i18n.js?v=20260727-02" defer></script>
+    <script src="/assets/ui-feedback.js?v=20260727-01" defer></script>
+    <script src="/assets/app.js?v=20260727-04" defer></script>
+    <script src="/assets/chat.js?v=20260727-01" defer></script>
+    <script src="/assets/command-palette.js?v=20260715-01" defer></script>
+  </body>
+</html>

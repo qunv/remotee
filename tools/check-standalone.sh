@@ -19,7 +19,7 @@ required=(
   config/remotee.json
   db/migrations/001_init.sql
   docker-compose.yml docker-compose.local.yml docker-compose.release.yml
-  ui/index.html
+  ui/package.json ui/package-lock.json ui/index.html ui/src/main.tsx
   tools/backup-remotee.sh tools/deploy-production.sh
 )
 for path in "${required[@]}"; do
@@ -31,7 +31,12 @@ done
 
 find_source_symlinks() {
   find "$project_root" \
-    \( -path "$project_root/.git" -o -path "$project_root/local-data" \) -prune -o \
+    \( -path "$project_root/.git" \
+       -o -path "$project_root/local-data" \
+       -o -path "$project_root/release-evidence" \
+       -o -path "$project_root/release-observation" \
+       -o -path "$project_root/ui/node_modules" \
+       -o -path "$project_root/ui/dist" \) -prune -o \
     -type l -print
 }
 if find_source_symlinks | grep -q .; then
@@ -53,7 +58,10 @@ forbidden = (
     "src/web/routes/file_routes.cpp",
 )
 violations = []
+ignored_roots = {".git", "local-data", "release-evidence", "release-observation", "node_modules", "dist"}
 for path in root.rglob("*"):
+    if ignored_roots.intersection(path.relative_to(root).parts):
+        continue
     if not path.is_file() or path.name == "check-standalone.sh":
         continue
     if path.suffix != ".sh" and path.name not in {"Makefile", "Dockerfile"}:
@@ -77,11 +85,18 @@ mkdir -p "$copy_root"
     --exclude='./local-data' \
     --exclude='./release-evidence' \
     --exclude='./release-observation' \
+    --exclude='./ui/node_modules' \
+    --exclude='./ui/dist' \
     -cf - .
 ) | tar -xf - -C "$copy_root"
 
 cd "$copy_root"
 python3 -m json.tool config/remotee.json >/dev/null
+(
+  cd ui
+  npm ci
+  npm run build
+)
 before="$(sha256sum internal/files/text_contract_generated.go | awk '{print $1}')"
 go generate ./internal/files
 after="$(sha256sum internal/files/text_contract_generated.go | awk '{print $1}')"

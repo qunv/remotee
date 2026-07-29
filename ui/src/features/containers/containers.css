@@ -124,3 +124,58 @@
   .stack-detail-actions .button { flex:0 0 auto; }
   .stack-service-summary,.stack-config-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* React Containers domain */
+body.react-domain-modal-open { overflow:hidden; }
+.react-containers-page .button { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.react-containers-page .button svg,.react-containers-page .workspace-icon svg,.react-containers-page .docker-summary-icon svg { width:15px; height:15px; }
+.react-containers-page .docker-view-tabs { display:flex; width:fit-content; padding:3px; border:1px solid var(--line); background:var(--surface-subtle); }
+.react-containers-page .docker-view-tabs button { display:inline-flex; align-items:center; gap:6px; border:0; color:var(--muted); background:transparent; cursor:pointer; }
+.react-containers-page .docker-view-tabs button.is-active { color:var(--primary); background:var(--surface); box-shadow:var(--shadow-sm); }
+.react-containers-page .docker-view-tabs svg { width:14px; height:14px; }
+.react-containers-page .is-spinning { animation:react-docker-spin .8s linear infinite; }
+@keyframes react-docker-spin { to { transform:rotate(360deg); } }
+.react-docker-notice,#compose-warning,.react-stack-detail-error { display:flex; align-items:center; gap:8px; }
+.react-docker-notice svg,#compose-warning svg { width:17px; height:17px; flex:0 0 auto; }
+.react-stack-workspace { display:grid; gap:14px; }
+.react-stack-edit { min-width:30px!important; padding-inline:7px!important; }
+.react-stack-edit svg { width:13px; height:13px; }
+.stack-operation-icon svg,.discovered-stacks-banner-icon svg,.discovered-stack-icon svg { width:17px; height:17px; }
+.stack-empty span svg { width:20px; height:20px; }
+.react-port-text { white-space:pre-line; }
+.react-modal-backdrop { z-index:35; }
+.react-modal-panel { min-height:100%; }
+.react-modal-panel .icon-button svg { width:16px; height:16px; }
+.react-modal-panel .modal-card { max-height:calc(100dvh - 36px); overflow:auto; color:var(--ink); background:var(--surface); border-color:var(--line); }
+.react-modal-panel .modal-heading h3 { color:var(--ink); }
+.react-modal-panel .modal-card label { color:var(--ink-soft); }
+.react-modal-panel .modal-card input,.react-modal-panel .modal-card textarea,.react-modal-panel .modal-card select { color:var(--ink); background:var(--surface); border-color:var(--line); }
+.react-modal-panel .icon-button { color:var(--muted); background:var(--surface-subtle); }
+.react-stack-policy-notice { margin-top:13px; }
+.stack-compose-toolbar,.stack-builder-heading,.stack-secrets-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.stack-compose-toolbar strong,.stack-compose-toolbar small,.stack-builder-heading strong,.stack-builder-heading small,.stack-secrets-heading strong,.stack-secrets-heading small { display:block; }
+.stack-compose-toolbar small,.stack-builder-heading small,.stack-secrets-heading small { margin-top:3px; color:var(--muted); font-size:9px; }
+.stack-code-editor { min-height:360px; margin-top:10px; font:11px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; tab-size:2; }
+.stack-builder-options { margin-top:12px; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.stack-config-grid { display:grid; margin-top:14px; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+.stack-config-grid textarea { min-height:188px; font:10px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.stack-save-options { margin-top:14px; align-items:end; }
+.stack-secret-row .icon-button svg { width:14px; height:14px; }
+.react-stack-detail-backdrop { padding:12px; place-items:stretch; }
+.react-stack-detail-backdrop .react-modal-panel { place-items:stretch end; }
+.react-stack-detail-backdrop .stack-detail-card { max-height:none; overflow:hidden; }
+.react-stack-detail-backdrop .stack-detail-header .icon-button svg { width:18px; height:18px; }
+.stack-detail-icon svg { width:20px; height:20px; }
+.stack-detail-actions button svg,.stack-detail-tabs button svg,.stack-detail-footer button svg,.stack-log-toolbar button svg { width:14px; height:14px; }
+.stack-detail-tabs button { display:inline-flex; align-items:center; gap:6px; }
+.react-stack-detail-panes { min-height:0; overflow:hidden; }
+.stack-detail-footer { display:flex; align-items:center; gap:12px; justify-content:flex-end; }
+.react-stack-detail-error { margin:20px; justify-content:space-between; }
+.stack-log-toolbar { display:flex; align-items:end; gap:10px; margin-bottom:10px; }
+.stack-log-toolbar label { display:grid; gap:4px; color:var(--muted); font-size:9px; }
+.stack-log-toolbar select { min-height:32px; }
+.stack-log-toolbar > span { flex:1; }
+.stack-compose-preview { overflow:auto; white-space:pre; font:10px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.stack-topology-node text { pointer-events:none; }
+@media(max-width:900px){.stack-builder-options{grid-template-columns:repeat(2,minmax(0,1fr))}.stack-config-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.react-containers-page .docker-view-tabs{width:100%}.react-modal-backdrop{padding:0}.react-modal-panel .modal-card{width:100%;max-height:100dvh;border-radius:0}.stack-builder-options{grid-template-columns:1fr}.stack-compose-toolbar,.stack-builder-heading,.stack-secrets-heading{align-items:stretch;flex-direction:column}.stack-log-toolbar{align-items:stretch;flex-direction:column}.stack-detail-footer{align-items:stretch;flex-direction:column}.stack-detail-footer .button{width:100%}}
