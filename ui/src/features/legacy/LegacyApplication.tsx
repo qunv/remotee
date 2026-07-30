@@ -5,6 +5,7 @@ import legacyDocument from '../../../legacy/index.html?raw';
 import { mountDashboard, refreshDashboard, unmountDashboard } from '../dashboard/dashboard-bridge';
 import { mountFiles, navigateFiles, previewFile, refreshFiles, unmountFiles } from '../files/files-bridge';
 import { mountChat, openChatConversation, openChatPip, refreshChat, startDirectChat, unmountChat } from '../chat/chat-bridge';
+import { mountMembers, refreshMembers, unmountMembers } from '../members/members-bridge';
 import {
   focusContainer,
   mountContainers,
@@ -102,12 +103,16 @@ export function LegacyApplication() {
       openChatConversation,
       openChatPip,
       startDirectChat,
+      mountMembers,
+      unmountMembers,
+      refreshMembers,
     };
     return () => {
       unmountDashboard();
       unmountContainers();
       unmountFiles();
       unmountChat();
+      unmountMembers();
       delete window.RemoteeReactScreens;
     };
   }, []);

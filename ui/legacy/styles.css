@@ -396,11 +396,9 @@ input:disabled {
 }
 
 .avatar.has-image,
-.profile-avatar.has-image,
-.member-avatar.has-image { background: #dbe3ef; }
+.profile-avatar.has-image { background: #dbe3ef; }
 .avatar img,
-.profile-avatar img,
-.member-avatar img {
+.profile-avatar img {
   display: block;
   width: 100%;
   height: 100%;
@@ -3785,124 +3783,37 @@ tbody tr:last-child td {
   box-shadow: 0 15px 38px rgba(38, 64, 111, 0.09);
 }
 
-.members-search {
-  width: min(390px, 38vw);
-  flex: 0 0 auto;
-}
 
-.members-heading-actions {
-  min-width: 0;
-}
 
-.members-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
-  gap: 14px;
-}
 
-.member-card {
-  display: grid;
-  min-width: 0;
-  min-height: 165px;
-  padding: 20px;
-  grid-template-columns: 51px minmax(0, 1fr) 20px;
-  align-items: start;
-  gap: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  color: inherit;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
-}
 
-.member-card:hover {
-  border-color: #b9c9eb;
-  box-shadow: 0 12px 28px rgba(29, 51, 91, 0.1);
-  transform: translateY(-2px);
-}
 
-.member-avatar {
-  display: grid;
-  width: 51px;
-  height: 51px;
-  border-radius: 50%;
-  color: #fff;
-  background: linear-gradient(145deg, #5d8dff, #8157dc);
-  box-shadow: 0 5px 14px rgba(78, 103, 232, 0.25);
-  font-size: 18px;
-  font-weight: 800;
-  place-items: center;
-}
 
-.member-card-copy,
-.member-card-heading {
-  display: flex;
-  min-width: 0;
-}
 
-.member-card-copy {
-  flex-direction: column;
-}
 
-.member-card-heading {
-  align-items: center;
-  gap: 8px;
-}
 
-.member-card-heading strong {
-  overflow: hidden;
-  color: var(--ink);
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.member-card-copy > small {
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 10px;
-}
 
-.member-card-description {
-  display: -webkit-box;
-  min-height: 34px;
-  overflow: hidden;
-  margin-top: 13px;
-  color: var(--ink-soft);
-  font-size: 11px;
-  line-height: 1.55;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
 
-.member-card-meta {
-  margin-top: 10px;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.member-card-arrow {
-  align-self: center;
-  color: #91a0b6;
-  font-size: 17px;
-  transition: color 150ms ease, transform 150ms ease;
-}
 
-.member-card:hover .member-card-arrow {
-  color: var(--primary);
-  transform: translateX(3px);
-}
 
-.members-empty {
-  grid-column: 1 / -1;
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 .profile-identity .eyebrow {
   margin-bottom: 4px;
@@ -5123,7 +5034,6 @@ body.system-dialog-open { overflow: hidden; }
   color: var(--ink-soft);
 }
 
-:root[data-theme="dark"] .member-card,
 :root[data-theme="dark"] .profile-fields {
   border-color: var(--line);
   background: var(--surface);
@@ -5192,18 +5102,14 @@ body.system-dialog-open { overflow: hidden; }
 :root[data-theme="dark"] .detail-education .profile-detail-icon { color: #c0adff; background: #352d56; }
 :root[data-theme="dark"] .detail-joined .profile-detail-icon { color: #70d8b6; background: #203f38; }
 
-:root[data-theme="dark"] .member-card:hover {
-  border-color: #526682;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
-}
+
 
 :root[data-theme="dark"] .profile-fields {
   background: var(--surface-subtle);
 }
 
 :root[data-theme="dark"] .profile-fields legend,
-:root[data-theme="dark"] .profile-panel-heading h3,
-:root[data-theme="dark"] .member-card-heading strong {
+:root[data-theme="dark"] .profile-panel-heading h3 {
   color: var(--ink);
 }
 
@@ -5592,11 +5498,11 @@ body.system-dialog-open { overflow: hidden; }
   .network-totals > div { padding: 0; border-left: 0; }
   .interface-chip { width: 100%; }
   .section-heading .muted { font-size: 12px; }
-  .members-page-heading { flex-direction: column; }
-  .members-heading-actions { width: 100%; flex-wrap: wrap; align-items: stretch; }
-  .members-heading-actions .members-search { width: auto; flex: 1 1 240px; }
-  .members-heading-actions .button { flex: 1 1 160px; }
-  .members-grid { grid-template-columns: 1fr; }
+
+
+
+
+
   .profile-page-heading { align-items: flex-start; flex-direction: column; }
   .profile-page-heading .heading-actions { width: 100%; }
   .profile-page-heading .heading-actions .button { flex: 1; }

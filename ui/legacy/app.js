@@ -1,4 +1,4 @@
-const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, users: [], sites: [], members: [], profile: null, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, auditEvents: [], systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
+const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, users: [], sites: [], profile: null, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, auditEvents: [], systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
 let redirectingToLogin = false;
 let healthNotificationTimer = null;
 let friendsRequest = null;
@@ -103,7 +103,7 @@ const screenDefinitions = {
     scripts: ['/assets/private-drive.js?v=20260727-03']
   },
   chat: { kickerKey: 'screen.chat.kicker', titleKey: 'screen.chat.title', path: '/chat', reactScreen: 'chat' },
-  members: { kickerKey: 'screen.members.kicker', titleKey: 'screen.members.title', template: '/assets/screens/members.html', path: '/members' },
+  members: { kickerKey: 'screen.members.kicker', titleKey: 'screen.members.title', path: '/members', reactScreen: 'members' },
   users: {
     kickerKey: 'screen.users.kicker', titleKey: 'screen.users.title', template: '/assets/screens/users.html', path: '/users',
     styles: ['/assets/security-access.css?v=20260727-01']
@@ -910,7 +910,7 @@ async function dismissFriendAcceptance(notificationId, button = null) {
 async function refreshFriendshipViews() {
   await loadFriends(true, true);
   if (isMounted('profile')) await loadProfile();
-  if (isMounted('members')) await loadMembers();
+  if (isMounted('members')) await window.RemoteeReactScreens?.refreshMembers?.();
 }
 
 async function sendFriendRequest(userId, button = null) {
@@ -1295,6 +1295,7 @@ async function unmountScreen(screen) {
   if (screen === 'dashboard') window.RemoteeReactScreens?.unmountDashboard?.();
   if (screen === 'containers') window.RemoteeReactScreens?.unmountContainers?.();
   if (screen === 'chat') window.RemoteeReactScreens?.unmountChat?.();
+  if (screen === 'members') window.RemoteeReactScreens?.unmountMembers?.();
   if (screen === 'files') {
     window.RemoteeReactScreens?.unmountFiles?.();
     closeFileActionMenu();
@@ -1370,7 +1371,9 @@ async function navigate(screen, options = {}) {
             ? window.RemoteeReactScreens?.mountFiles
             : screenDefinitions[screen].reactScreen === 'chat'
               ? window.RemoteeReactScreens?.mountChat
-              : null;
+              : screenDefinitions[screen].reactScreen === 'members'
+                ? window.RemoteeReactScreens?.mountMembers
+                : null;
       if (!mountReactScreen) throw new Error('React screen bridge chưa sẵn sàng.');
       screenRoot.innerHTML = '';
       state.mountedScreen = screen;
@@ -1417,7 +1420,10 @@ async function refreshScreen() {
       return;
     }
     if (screen === 'users') await loadAccessControl();
-    if (screen === 'members') await loadMembers();
+    if (screen === 'members') {
+      await window.RemoteeReactScreens?.refreshMembers?.();
+      return;
+    }
     if (screen === 'profile') await loadProfile();
     if (screen === 'activity') await loadAudit();
     if (screen === 'settings') await loadSettingsWorkspace();
@@ -4542,32 +4548,6 @@ function siteAccessPills(siteKeys = [], role = '') {
   return siteKeys.map((siteKey) => `<span class="state-pill active-pill">${escapeHtml(siteKey)}</span>`).join(' ');
 }
 
-function renderMembers() {
-  if (!isMounted('members')) return;
-  const query = ($('#member-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
-  const members = state.members.filter((member) => [member.displayName, member.username, member.hometown, member.education, member.description]
-    .some((value) => String(value || '').toLocaleLowerCase(currentLocale()).includes(query)));
-  $('#members-grid').innerHTML = members.length ? members.map((member) => {
-    const friendship = member.friendshipStatus === 'friend'
-      ? ` · ✓ ${tr('members.friend')}`
-      : member.friendshipStatus === 'pending_sent'
-        ? ` · ${tr('members.pendingSent')}`
-        : member.friendshipStatus === 'pending_received' ? ` · ${tr('members.pendingReceived')}` : '';
-    return `<button class="member-card" type="button" data-view-profile="${member.id}" aria-label="${escapeHtml(tr('members.viewProfile', { name: member.displayName }))}">
-      <span class="member-avatar ${member.avatarUrl ? 'has-image' : ''}">${avatarMarkup(member.displayName, member.avatarUrl)}</span>
-      <span class="member-card-copy"><span class="member-card-heading"><strong>${escapeHtml(member.displayName)}</strong>${rolePill(member.role)}</span><small>@${escapeHtml(member.username)}</small><span class="member-card-description">${escapeHtml(member.description || tr('profile.noDescription'))}</span><span class="member-card-meta">${member.hometown ? `⌖ ${escapeHtml(member.hometown)}` : `⌖ ${escapeHtml(tr('members.noHometown'))}`}${escapeHtml(friendship)}</span></span>
-      <span class="member-card-arrow" aria-hidden="true">→</span>
-    </button>`;
-  }).join('') : `<p class="empty-state members-empty">${escapeHtml(tr(query ? 'members.noMatches' : 'members.noActive'))}</p>`;
-}
-
-async function loadMembers() {
-  const data = await api('/api/profiles');
-  if (!isMounted('members')) return;
-  state.members = data.items || [];
-  renderMembers();
-}
-
 function renderProfile(profile) {
   if (!isMounted('profile')) return;
   const ownProfile = Number(profile.id) === Number(state.user.id);
@@ -4861,7 +4841,7 @@ async function saveUser(event) {
     toast(id ? 'Đã cập nhật người dùng.' : 'Đã tạo người dùng mới.', 'success');
     closeUserModal();
     if (isMounted('users')) await loadAccessControl();
-    else if (isMounted('members')) await loadMembers();
+    else if (isMounted('members')) await window.RemoteeReactScreens?.refreshMembers?.();
   } catch (error) { toast(error.message); } finally { $('#save-user-button').disabled = false; }
 }
 
@@ -5201,7 +5181,6 @@ document.addEventListener('dblclick', (event) => {
 
 document.addEventListener('input', (event) => {
   if (event.target.matches('#audit-search')) renderAudit();
-  if (event.target.matches('#member-search')) renderMembers();
   if (event.target.matches('#friends-search')) renderFriends();
   if (event.target.matches('#file-share-history-search')) renderFileShareHistory();
   if (event.target.matches('#file-text-content')) updateTextEditorStats();
@@ -5604,7 +5583,7 @@ document.addEventListener('remotee-language-change', () => {
   }
   if (isMounted('activity')) renderAudit();
   if (isMounted('files')) void window.RemoteeReactScreens?.refreshFiles?.();
-  if (isMounted('members')) renderMembers();
+  if (isMounted('members')) void window.RemoteeReactScreens?.refreshMembers?.();
   if (isMounted('profile') && state.profile) renderProfile(state.profile);
   if (isMounted('users')) void loadAccessControl().catch((error) => toast(error.message));
 });
@@ -5663,11 +5642,16 @@ window.RemoteeCommandBridge = {
     return true;
   },
   openProfile: async (id) => navigate('profile', { profileId: Number(id) }),
+  openProfile: async (id) => {
+    openMemberProfile(Number(id));
+    return true;
+  },
   openConversation: async (id) => {
     await navigate('chat');
     window.RemoteeReactScreens?.openChatConversation?.(Number(id));
     return true;
   },
+  refreshFriends: async () => loadFriends(true, true),
   notifyChat: (notification = {}) => {
     const conversationId = Number(notification.conversationId);
     const lastMessageId = Number(notification.lastMessageId);

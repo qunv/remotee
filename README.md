@@ -85,9 +85,10 @@ make ui-shell-smoke  # Chrome headless: shell, Dashboard, Docker views/modals, B
 make ui-files-smoke           # Files browser, preview, inspector, Back và compatibility workflows
 make ui-file-mutations-smoke  # create/upload/edit/copy/move/archive/delete với cleanup chọn lọc
 make ui-chat-smoke            # Chat page, quick center, PIP, attachment, edit/revoke và fixture cleanup
+make ui-members-smoke         # Members search, Profile/Back, direct Chat và Access Control
 ```
 
-UI mới nằm trong `ui/src`. React hiện sở hữu login, toàn bộ authenticated application shell, Dashboard, Docker/Containers, server Files workspace và Chat. Files dùng typed pagination/search, list/grid, breadcrumb, metadata inspector, preview, mutations, multipart upload và ZIP archive jobs; compatibility component chỉ còn sharing overlays. Chat dùng một React Query cache chung cho full page, sidebar unread badge, topbar quick center, PIP và minimized bubbles; conversation/message polling, typing heartbeat, local/Storage attachments, edit, hide và revoke được tách thành hooks và components riêng. Dashboard, Docker và Chat không còn tải HTML/CSS/JS legacy tương ứng. React API client kế thừa security re-auth: response `428 reauthRequired` mở global re-auth overlay rồi retry request đúng một lần. Client File System Access, Private Drive và các domain chưa chuyển vẫn được cô lập trong `ui/legacy` qua compatibility boundary.
+UI mới nằm trong `ui/src`. React hiện sở hữu login, toàn bộ authenticated application shell, Dashboard, Docker/Containers, server Files workspace, Chat và Members directory. Files dùng typed pagination/search, list/grid, breadcrumb, metadata inspector, preview, mutations, multipart upload và ZIP archive jobs; compatibility component chỉ còn sharing overlays. Chat dùng một React Query cache chung cho full page, sidebar unread badge, topbar quick center, PIP và minimized bubbles; conversation/message polling, typing heartbeat, local/Storage attachments, edit, hide và revoke được tách thành hooks và components riêng. Members dùng typed profile directory query, reusable card/grid/avatar components, Profile navigation và direct Chat bridge. Dashboard, Docker, Chat và Members không còn tải HTML/CSS/JS legacy tương ứng. React API client kế thừa security re-auth: response `428 reauthRequired` mở global re-auth overlay rồi retry request đúng một lần. Client File System Access, Private Drive và các domain chưa chuyển vẫn được cô lập trong `ui/legacy` qua compatibility boundary.
 
 ## Development gates
 
@@ -97,6 +98,7 @@ make ui-shell-smoke
 make ui-files-smoke
 make ui-file-mutations-smoke
 make ui-chat-smoke
+make ui-members-smoke
 gofmt -w .
 go test ./...
 go test -race ./...

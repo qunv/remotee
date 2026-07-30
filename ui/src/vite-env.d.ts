@@ -35,12 +35,17 @@ interface RemoteeReactScreens {
   openChatConversation: (id: number) => void;
   openChatPip: (id: number) => void;
   startDirectChat: (userId: number) => Promise<number>;
+  mountMembers: (container: HTMLElement, user: RemoteeScreenUser) => void;
+  unmountMembers: () => void;
+  refreshMembers: () => Promise<void>;
 }
 
 interface RemoteeCommandBridge {
   toast?: (message: string, type?: 'success' | 'warning' | 'error') => void;
   navigate?: (screen: string) => Promise<unknown>;
+  openProfile?: (id: number) => Promise<unknown>;
   notifyChat?: (notification: { conversationId: number; lastMessageId: number; title: string; message: string; createdAt: string }) => void;
+  refreshFriends?: () => Promise<void>;
   requestSecurityReauthentication?: () => Promise<void>;
   confirmAction?: (options: {
     title: string;

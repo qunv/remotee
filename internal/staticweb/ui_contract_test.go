@@ -37,7 +37,7 @@ func readUIFile(t *testing.T, root, name string) string {
 
 func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"security.html", "users.html", "activity.html", "files.html", "settings.html", "members.html", "profile.html"} {
+	for _, name := range []string{"security.html", "users.html", "activity.html", "files.html", "settings.html", "profile.html"} {
 		source := readUIFile(t, filepath.Join(root, "screens"), name)
 		seen := map[string]bool{}
 		for _, match := range htmlIDPattern.FindAllStringSubmatch(source, -1) {
@@ -299,6 +299,81 @@ func TestChatDomainIsOwnedByReactQuery(t *testing.T) {
 		if strings.Contains(legacyCSS, forbidden) {
 			t.Errorf("legacy stylesheet still contains Chat selector %q", forbidden)
 		}
+	}
+}
+
+func TestMembersDirectoryIsOwnedByReactQuery(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "members")
+	page := readUIFile(t, featureRoot, "MembersPage.tsx")
+	api := readUIFile(t, featureRoot, "members-api.ts")
+	bridge := readUIFile(t, featureRoot, "members-bridge.tsx")
+	model := readUIFile(t, featureRoot, "members-model.ts")
+	card := readUIFile(t, filepath.Join(featureRoot, "components"), "MemberCard.tsx")
+	grid := readUIFile(t, filepath.Join(featureRoot, "components"), "MemberGrid.tsx")
+	hook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useMembers.ts")
+	actions := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useMemberActions.ts")
+	legacyRoot := uiRootForTest(t)
+	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css")
+
+	for _, marker := range []string{"data-react-members=\"true\"", "WorkspaceHeader", "SearchField", "MemberGrid", "startDirectChat", "openProfile"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("React Members page missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"apiRequest", "/api/profiles", "/api/friends/requests", "/accept", "MemberProfile", "friendshipStatus", "avatarUrl"} {
+		if !strings.Contains(api, marker) {
+			t.Errorf("typed Members API missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"createRoot", "QueryClientProvider", "MembersPage", "membersQueryKey", "invalidateQueries"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("Members bridge missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"filterMembers", "friendshipLabel", "friendshipTone", "roleLabel"} {
+		if !strings.Contains(model, marker) {
+			t.Errorf("Members model missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"data-view-profile", "data-message-user", "data-member-friend-action", "MemberAvatar", "react-member-relationship"} {
+		if !strings.Contains(card, marker) {
+			t.Errorf("Member card missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"MemberCard", "onFriendAction, busyMemberId", "react-members-empty", "aria-live=\"polite\""} {
+		if !strings.Contains(grid, marker) {
+			t.Errorf("Member grid missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useQuery", "membersQueryKey", "membersApi.list", "refetchInterval: 30_000"} {
+		if !strings.Contains(hook, marker) {
+			t.Errorf("Members query hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useMutation", "sendFriendRequest", "acceptFriendRequest", "deleteFriendRequest", "refreshFriends", "invalidateQueries"} {
+		if !strings.Contains(actions, marker) {
+			t.Errorf("Members friendship mutation hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"reactScreen: 'members'", "RemoteeReactScreens?.unmountMembers", "RemoteeReactScreens?.refreshMembers", "RemoteeReactScreens?.mountMembers", "openProfile:", "refreshFriends:"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Members bridge missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"/assets/screens/members.html", "function renderMembers()", "function loadMembers()", "state.members", "#member-search"} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Members runtime still contains %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{".member-card", ".member-avatar", ".members-grid", ".members-search", "#members-grid", "#member-search"} {
+		if strings.Contains(legacyCSS, forbidden) {
+			t.Errorf("legacy styles still contain Members selector %q", forbidden)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "screens", "members.html")); !os.IsNotExist(err) {
+		t.Fatal("legacy Members screen must be retired from screens/")
 	}
 }
 
