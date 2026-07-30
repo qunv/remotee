@@ -54,7 +54,7 @@ function legacyCompatibilityPlugin(): Plugin {
         await cp(resolve(legacyRoot, directory), resolve(assetsRoot, directory), { recursive: true });
       }
       const rootAssets = [
-        'storage-workspace.css', 'app.js', 'command-palette.js',
+        'storage-workspace.css', 'app.js',
         'i18n-catalog.js', 'i18n.js', 'login.css',
         'login.js', 'motion.css', 'quality.css',
         'shell.css', 'styles.css', 'tokens.css',

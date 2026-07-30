@@ -54,13 +54,68 @@ func TestLegacyFilesScreenIsRetired(t *testing.T) {
 
 func TestReactFilesOverlaysAreNotMountedInLegacyIndex(t *testing.T) {
 	index := readUIFile(t, uiRootForTest(t), "index.html")
-	for _, forbidden := range []string{"file-share-history-modal", "share-modal", "file-info-modal", "file-text-modal", "file-video-viewer-modal"} {
+	for _, forbidden := range []string{"file-share-history-modal", "share-modal", "file-info-modal", "file-text-modal", "file-video-viewer-modal", "command-palette-backdrop"} {
 		if strings.Contains(index, `id="`+forbidden+`"`) {
-			t.Errorf("legacy index must not eagerly mount React Files overlay %q", forbidden)
+			t.Errorf("legacy index must not eagerly mount React overlay %q", forbidden)
 		}
 	}
-	if !strings.Contains(index, `id="command-palette-backdrop"`) {
-		t.Error("index.html missing global command palette overlay")
+}
+
+func TestCommandPaletteIsOwnedByReactQuery(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	reactRoot := reactUIRoot(t)
+	featureRoot := filepath.Join(reactRoot, "src", "features", "command-palette")
+	component := readUIFile(t, featureRoot, "CommandPalette.tsx")
+	api := readUIFile(t, featureRoot, "command-palette-api.ts")
+	model := readUIFile(t, featureRoot, "command-palette-model.ts")
+	hook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useCommandPalette.ts")
+	css := readUIFile(t, featureRoot, "command-palette.css")
+	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyApp := readUIFile(t, legacyRoot, "app.js")
+	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
+	legacyApplication := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "LegacyApplication.tsx")
+	vite := readUIFile(t, reactRoot, "vite.config.ts")
+
+	for _, marker := range []string{"useCommandPalette", `role="dialog"`, `aria-modal="true"`, `data-i18n-ignore="true"`, "commandPaletteLanguage()", "event.ctrlKey || event.metaKey", "setDebouncedQuery", "300", "window.RemoteeCommandPalette", "command-palette-confirm", "previousFocus.current"} {
+		if !strings.Contains(component, marker) {
+			t.Errorf("React Command Palette missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/docker/containers", "/api/profiles", "/api/chat/conversations", "/api/audit", "/api/files/search"} {
+		if !strings.Contains(api, endpoint) {
+			t.Errorf("typed Command Palette API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"CommandPaletteResult", "commandScore", "normalizeCommandText", "groupCommandResults"} {
+		if !strings.Contains(model, marker) {
+			t.Errorf("Command Palette model missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useQuery", "staleTime", "signal", "containerCommand", "shareCommand", "bridge?.shareFile", "bridge?.containerAction"} {
+		if !strings.Contains(hook, marker) {
+			t.Errorf("Command Palette hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{".command-palette-backdrop", "body.command-palette-open", "@media", "prefers-reduced-motion"} {
+		if !strings.Contains(css, marker) {
+			t.Errorf("React Command Palette CSS missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"/assets/command-palette.js", `id="command-palette-backdrop"`} {
+		if strings.Contains(legacyIndex, forbidden) || strings.Contains(legacyApplication, forbidden) || strings.Contains(vite, forbidden) {
+			t.Errorf("active compatibility layer still contains Command Palette ownership %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{".command-palette-backdrop", ".command-palette-result", "openShareModal("} {
+		if strings.Contains(legacyStyles, forbidden) || strings.Contains(legacyApp, forbidden) {
+			t.Errorf("legacy runtime still contains retired Command Palette ownership %q", forbidden)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "command-palette.js")); !os.IsNotExist(err) {
+		t.Fatal("active legacy Command Palette script must be retired")
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "retired", "command-palette.js")); err != nil {
+		t.Fatal("retired Command Palette script must remain available for migration history")
 	}
 }
 

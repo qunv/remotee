@@ -29,6 +29,7 @@ interface RemoteeReactScreens {
   refreshFiles: () => Promise<void>;
   navigateFiles: (volume: string, path: string, highlight?: string) => void;
   previewFile: (volume: string, path: string) => void;
+  shareFile: (item: { name: string; path: string; directory: boolean; size: number; modifiedAt: string; type?: string }) => void;
   mountChat: (container: HTMLElement, user: RemoteeScreenUser) => void;
   unmountChat: () => void;
   refreshChat: () => Promise<void>;
@@ -75,8 +76,20 @@ interface RemoteeReactSecurity {
 }
 
 interface RemoteeCommandBridge {
+  api?: <T = unknown>(path: string, options?: RequestInit) => Promise<T>;
   toast?: (message: string, type?: 'success' | 'warning' | 'error') => void;
+  isAuthenticated?: () => boolean;
+  canOpenScreen?: (screen: string) => boolean;
   navigate?: (screen: string) => Promise<unknown>;
+  refresh?: () => Promise<unknown>;
+  toggleTheme?: () => unknown;
+  openContainer?: (name: string) => Promise<unknown>;
+  containerAction?: (id: string, action: 'start' | 'stop' | 'restart' | 'remove', name?: string) => Promise<boolean>;
+  openStack?: (id: number) => Promise<unknown>;
+  openFile?: (item: { name: string; path: string; directory: boolean; size?: number; modifiedAt?: string }) => Promise<unknown>;
+  shareFile?: (item: { name: string; path: string; directory: boolean; size?: number; modifiedAt?: string }) => Promise<unknown>;
+  openConversation?: (id: number) => Promise<unknown>;
+  openAudit?: (query?: string) => Promise<unknown>;
   openProfile?: (id: number) => Promise<unknown>;
   notifyChat?: (notification: { conversationId: number; lastMessageId: number; title: string; message: string; createdAt: string }) => void;
   refreshFriends?: () => Promise<void>;
@@ -113,6 +126,11 @@ interface RemoteeCommandBridge {
 declare global {
   interface Window {
     RemoteeI18n?: RemoteeI18n;
+    RemoteeCommandPalette?: {
+      open: (initialValue?: string) => void;
+      close: () => void;
+      clearCache: () => void;
+    };
     RemoteeLegacyRuntimeLoaded?: boolean;
     RemoteeLegacyDependenciesReady?: boolean;
     RemoteeLegacyBootstrapped?: boolean;

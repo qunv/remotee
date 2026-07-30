@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, LoaderCircle, RotateCw, ServerCog } from 'lucide-react';
 import legacyDocument from '../../../legacy/index.html?raw';
 import { mountDashboard, refreshDashboard, unmountDashboard } from '../dashboard/dashboard-bridge';
-import { mountFiles, navigateFiles, previewFile, refreshFiles, unmountFiles } from '../files/files-bridge';
+import { mountFiles, navigateFiles, previewFile, refreshFiles, shareFile, unmountFiles } from '../files/files-bridge';
 import { mountChat, openChatConversation, openChatPip, refreshChat, startDirectChat, unmountChat } from '../chat/chat-bridge';
 import { mountMembers, refreshMembers, unmountMembers } from '../members/members-bridge';
 import { mountProfile, refreshProfile, unmountProfile } from '../profile/profile-bridge';
@@ -28,7 +28,6 @@ const legacyScripts = [
   '/assets/i18n.js',
   '/assets/ui-feedback.js',
   '/assets/app.js',
-  '/assets/command-palette.js',
 ] as const;
 
 function extractLegacySurfaces(source: string): string {
@@ -104,6 +103,7 @@ export function LegacyApplication() {
       refreshFiles,
       navigateFiles,
       previewFile,
+      shareFile,
       mountChat,
       unmountChat,
       refreshChat,

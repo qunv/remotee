@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FileItem } from '../../files-api';
 import { privateDriveKeys } from '../../private-drive/private-drive-api';
@@ -13,6 +13,15 @@ function toast(message: string, type: 'success' | 'warning' | 'error' = 'success
 export function useFileSharing() {
   const queryClient = useQueryClient();
   const [overlay, setOverlay] = useState<FileSharingOverlay>(null);
+
+  useEffect(() => {
+    const openFromBridge = (event: Event) => {
+      const item = (event as CustomEvent<{ item?: FileItem }>).detail?.item;
+      if (item?.path) setOverlay({ kind: 'create', item });
+    };
+    window.addEventListener('remotee-react-files-share', openFromBridge);
+    return () => window.removeEventListener('remotee-react-files-share', openFromBridge);
+  }, []);
 
   const invalidate = async () => {
     await Promise.all([

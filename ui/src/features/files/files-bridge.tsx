@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { RemoteeUser } from '../../lib/api';
 import { queryClient } from '../../lib/query-client';
 import { FilesPage } from './FilesPage';
+import type { FileItem } from './files-api';
 
 let filesRoot: Root | null = null;
 let filesContainer: HTMLElement | null = null;
@@ -38,4 +39,8 @@ export function navigateFiles(volume: string, path: string, highlight = ''): voi
 
 export function previewFile(volume: string, path: string): void {
   dispatchAfterCommit('remotee-react-files-preview', { volume, path });
+}
+
+export function shareFile(item: FileItem): void {
+  dispatchAfterCommit('remotee-react-files-share', { item });
 }

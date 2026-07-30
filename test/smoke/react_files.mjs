@@ -105,13 +105,29 @@ await evaluate(`(() => {
   card.querySelector('[data-react-file-share]').click();
   return true;
 })()`);
-await waitFor(`Boolean(document.querySelector('.react-create-share-dialog')) && document.querySelector('.react-create-share-dialog')?.textContent.includes('Tạo link chia sẻ')`, 'React Create Share dialog');
-await evaluate(`document.querySelector('.react-create-share-dialog button[aria-label="Đóng"]').click(); true`);
+await waitFor(`Boolean(document.querySelector('.react-create-share-dialog #react-create-share-form'))`, 'React Create Share dialog');
+await evaluate(`document.querySelector('.react-create-share-dialog .private-drive-modal-heading .icon-button').click(); true`);
 await waitFor(`!document.querySelector('.react-create-share-dialog')`, 'React Create Share close');
 
+await evaluate(`window.RemoteeCommandPalette.open('share readme.txt'); true`);
+const commandShare = await waitFor(`(() => {
+  const result=[...document.querySelectorAll('[data-command-result]')].find((item)=>item.textContent.includes('readme.txt'));
+  if (!result) return null;
+  const state = { text: result.textContent, legacyScript: performance.getEntriesByType('resource').some((entry)=>entry.name.includes('/assets/command-palette.js')) };
+  result.click();
+  return state;
+})()`, 'Command Palette share result');
+if (commandShare.legacyScript) throw new Error('Legacy Command Palette script was requested.');
+await waitFor(`Boolean(document.querySelector('#command-palette-confirm'))`, 'Command Palette share confirmation');
+await evaluate(`document.querySelector('#command-palette-confirm-action').click(); true`);
+await waitFor(`!document.querySelector('#command-palette-backdrop')`, 'Command Palette closes after share action');
+await waitFor(`Boolean(document.querySelector('.react-create-share-dialog .private-drive-modal-heading .icon-button'))`, 'Command Palette opens React Create Share');
+await evaluate(`document.querySelector('.react-create-share-dialog .private-drive-modal-heading .icon-button').click(); true`);
+await waitFor(`!document.querySelector('.react-create-share-dialog')`, 'Command Palette Create Share close');
+
 await evaluate(`document.querySelector('[data-react-share-history]').click(); true`);
-await waitFor(`Boolean(document.querySelector('.react-share-history-dialog')) && document.querySelector('.react-share-history-dialog')?.textContent.includes('Lịch sử chia sẻ link')`, 'React Share History dialog');
-await evaluate(`document.querySelector('.react-share-history-dialog button[aria-label="Đóng"]').click(); true`);
+await waitFor(`Boolean(document.querySelector('.react-share-history-dialog .react-share-history-toolbar'))`, 'React Share History dialog');
+await evaluate(`document.querySelector('.react-share-history-dialog .private-drive-modal-heading .icon-button').click(); true`);
 await waitFor(`!document.querySelector('.react-share-history-dialog')`, 'React Share History close');
 
 await evaluate(`document.querySelector('#file-new-folder-button').click(); true`);
@@ -120,12 +136,12 @@ await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'
 await waitFor(`!document.querySelector('#react-file-mutation-modal')`, 'React modal close');
 
 await evaluate(`document.querySelector('[data-private-drive-view="recent"]').click(); true`);
-await waitFor(`Boolean(document.querySelector('.react-private-drive-dialog')) && document.querySelector('.react-private-drive-dialog')?.textContent.includes('File gần đây')`, 'React Private Drive recent dialog');
-await evaluate(`document.querySelector('.react-private-drive-dialog button[aria-label="Đóng"]').click(); true`);
-await waitFor(`!document.querySelector('.react-private-drive-dialog')`, 'React Private Drive close');
+await waitFor(`Boolean(document.querySelector('.react-private-drive-view-dialog .private-drive-modal-heading .icon-button'))`, 'React Private Drive recent dialog');
+await evaluate(`document.querySelector('.react-private-drive-view-dialog .private-drive-modal-heading .icon-button').click(); true`);
+await waitFor(`!document.querySelector('.react-private-drive-view-dialog')`, 'React Private Drive close');
 
 await evaluate(`history.back(); true`);
 await waitFor(`!location.search.includes('path=react-files-smoke') && Boolean(document.querySelector('[data-file-item-path="react-files-smoke"]'))`, 'browser Back root');
 if (runtimeErrors.length) throw new Error(`Browser runtime errors: ${runtimeErrors.join(' | ')}`);
-process.stdout.write(`${JSON.stringify({ root, preview, info, back: true, runtimeErrors: runtimeErrors.length })}\n`);
+process.stdout.write(`${JSON.stringify({ root, preview, info, commandShare, back: true, runtimeErrors: runtimeErrors.length })}\n`);
 socket.close();

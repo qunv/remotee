@@ -3,7 +3,7 @@ import { ChatQuickCenter } from '../chat/components/ChatQuickCenter';
 import type { ScreenName } from './navigation';
 import { screenHeadings } from './navigation';
 
-export function Topbar({ activeScreen }: { activeScreen: ScreenName }) {
+export function Topbar({ activeScreen, onOpenCommandPalette }: { activeScreen: ScreenName; onOpenCommandPalette: () => void }) {
   const heading = screenHeadings[activeScreen];
   const hostname = window.location.hostname || 'remotee-server';
   const localEnvironment = ['localhost', '127.0.0.1', '::1'].includes(hostname) || hostname.endsWith('.local');
@@ -22,7 +22,7 @@ export function Topbar({ activeScreen }: { activeScreen: ScreenName }) {
         <div className="topbar-title"><p id="page-kicker" className="eyebrow">{heading.kicker}</p><h2 id="page-title">{heading.title}</h2></div>
       </div>
 
-      <button id="command-palette-trigger" className="command-palette-trigger" type="button" aria-haspopup="dialog" aria-controls="command-palette-backdrop">
+      <button id="command-palette-trigger" className="command-palette-trigger" type="button" aria-haspopup="dialog" aria-controls="command-palette-backdrop" onClick={() => onOpenCommandPalette()}>
         <span className="command-palette-trigger-icon" aria-hidden="true"><Search /></span>
         <span className="command-palette-trigger-text" data-i18n="shell.commandPlaceholder">Tìm kiếm hoặc chạy lệnh…</span>
         <kbd>Ctrl K</kbd>

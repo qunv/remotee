@@ -205,6 +205,38 @@ await waitFor(`location.pathname === '/dashboard'
   && document.querySelector('#screen-root')?.getAttribute('aria-busy') === 'false'
   && Boolean(document.querySelector('[data-react-dashboard="true"]'))`, 'browser Back navigation');
 
+await evaluate(`document.querySelector('#command-palette-trigger').click(); true`);
+const commandPalette = await waitFor(`(() => {
+  const backdrop=document.querySelector('#command-palette-backdrop');
+  const dialog=backdrop?.querySelector('[role="dialog"]');
+  const input=dialog?.querySelector('#command-palette-input');
+  const results=dialog?.querySelectorAll('[data-command-result]').length||0;
+  if(!dialog||!input||results<2)return null;
+  return {
+    reactAdapter:Boolean(window.RemoteeCommandPalette),
+    results,
+    bodyLocked:document.body.classList.contains('command-palette-open'),
+    legacyScript:performance.getEntriesByType('resource').some((entry)=>entry.name.includes('/assets/command-palette.js'))
+  };
+})()`, 'React Command Palette');
+if (!commandPalette.reactAdapter || !commandPalette.bodyLocked || commandPalette.legacyScript) {
+  throw new Error(`Command Palette ownership invalid: ${JSON.stringify(commandPalette)}`);
+}
+await evaluate(`(() => {
+  const input=document.querySelector('#command-palette-input');
+  const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+  setter.call(input,'dashboard');
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  return true;
+})()`);
+await waitFor(`[...document.querySelectorAll('[data-command-result]')].some((item)=>/Tổng quan|Dashboard|Overview/.test(item.textContent||''))`, 'Command Palette filtered result');
+await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
+await waitFor(`!document.querySelector('#command-palette-backdrop')&&!document.body.classList.contains('command-palette-open')`, 'Command Palette Escape close');
+await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true})); true`);
+await waitFor(`Boolean(document.querySelector('#command-palette-backdrop #command-palette-input'))`, 'Command Palette Ctrl K open');
+await evaluate(`document.querySelector('#command-palette-close').click(); true`);
+await waitFor(`!document.querySelector('#command-palette-backdrop')`, 'Command Palette close button');
+
 const themeBefore = await evaluate(`document.documentElement.dataset.theme`);
 await evaluate(`document.querySelector('#theme-toggle').click(); true`);
 const themeAfter = await waitFor(`document.documentElement.dataset.theme !== ${JSON.stringify(themeBefore)}
@@ -217,6 +249,6 @@ const sessionStatus = await evaluate(`fetch('/api/auth/me', {credentials:'same-o
 if (sessionStatus !== 401) throw new Error(`Logout session status is ${sessionStatus}, want 401`);
 if (browserErrors.length) throw new Error(`Browser runtime errors: ${browserErrors.join(' | ')}`);
 
-process.stdout.write(`${JSON.stringify({ dashboard, containers, containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, logout: true })}\n`);
+process.stdout.write(`${JSON.stringify({ dashboard, containers, commandPalette, containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, logout: true })}\n`);
 socket.close();
 NODE

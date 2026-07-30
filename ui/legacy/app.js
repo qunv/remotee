@@ -2429,6 +2429,10 @@ function fileGridCard(file) {
   </article>`;
 }
 
+function isClientFileVolume() {
+  return state.fileVolumeId === 'client';
+}
+
 function currentFileVolume() {
   if (isClientFileVolume()) {
     return clientDriveRootHandle ? { id: 'client', label: clientDriveLabel || clientDriveRootHandle.name || 'Ổ máy này', kind: 'client', writable: true } : null;
@@ -4557,16 +4561,18 @@ window.RemoteeCommandBridge = {
   shareFile: async (item) => {
     const path = normalizeFilePath(item?.path || '');
     if (!path) throw new Error('Không xác định được tệp hoặc thư mục cần chia sẻ.');
-    if (!state.files.some((file) => file.path === path)) {
-      state.files.push({
-        name: item?.name || path.split('/').pop() || path,
-        path,
-        directory: Boolean(item?.directory),
-        size: Number(item?.size) || 0,
-        modifiedAt: item?.modifiedAt || ''
-      });
+    const shareItem = {
+      name: item?.name || path.split('/').pop() || path,
+      path,
+      directory: Boolean(item?.directory),
+      size: Number(item?.size) || 0,
+      modifiedAt: item?.modifiedAt || ''
+    };
+    if (!isMounted('files') || state.fileVolumeId !== 'samba') {
+      await navigate('files', { filePath: parentDirectory(path), fileVolumeId: 'samba' });
+      window.RemoteeReactScreens?.navigateFiles?.('samba', parentDirectory(path), path);
     }
-    openShareModal(path);
+    window.RemoteeReactScreens?.shareFile?.(shareItem);
     return true;
   },
   openProfile: async (id) => {
