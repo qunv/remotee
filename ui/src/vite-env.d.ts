@@ -212,19 +212,6 @@ interface RemoteeCommandBridge {
   reportDashboardMetrics?: (metrics: unknown) => void;
   reportDashboardMetricsError?: (message: string) => void;
   previewFile?: (path: string, volume?: string) => Promise<boolean>;
-  syncFilesState?: (snapshot: {
-    items: Array<{ name: string; path: string; directory: boolean; size: number; modifiedAt: string; type?: string }>;
-    volumes: Array<{ id: string; label: string; kind: string; removable: boolean; writable: boolean; totalBytes: number; availableBytes: number }>;
-    path: string;
-    volumeId: string;
-    volumeKind: string;
-    root: string;
-    canModify: boolean;
-    canShare: boolean;
-    hasMore: boolean;
-    nextOffset: number;
-    view: 'list' | 'grid';
-  }) => void;
 }
 
 declare global {

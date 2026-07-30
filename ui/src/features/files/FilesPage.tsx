@@ -32,19 +32,8 @@ export function FilesPage({ user }: { user: RemoteeUser }) {
   const privateDrive = usePrivateDrive({ currentPath: navigation.path, refreshFiles: data.refresh });
   const sharing = useFileSharing();
   const drop = useExternalFileDrop({ enabled: !clientActive && data.canModify, onUpload: (files) => void operations.transfer.upload(files) });
-  const clientItems = clientDrive.listQuery.data ?? [];
-  const bridgeVolumes = clientDrive.volume && !data.volumes.some((volume) => volume.id === clientDrive.volume?.id) ? [...data.volumes, clientDrive.volume] : data.volumes;
-  const bridgeListing = clientActive && clientDrive.connected ? { volumeKind: 'client', root: clientDrive.label } : data.listing;
-
   useFilesBridge({
     navigation,
-    listing: bridgeListing,
-    items: clientActive ? clientItems : data.listedItems,
-    volumes: bridgeVolumes,
-    canModify: clientActive ? clientDrive.connected : data.canModify,
-    canShare: clientActive ? false : data.canShare,
-    hasMore: clientActive ? false : data.hasMore,
-    view: data.view,
     onPreview: clientActive ? clientOperations.openPreview : setPreviewItem,
     onInfo: clientActive ? clientOperations.openInfo : setInfoItem,
     resolveItem: clientActive && clientDrive.rootHandle ? (path) => resolveClientItem(clientDrive.rootHandle!, path) : undefined,

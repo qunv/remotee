@@ -1420,10 +1420,13 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	vite := readUIFile(t, root, "vite.config.ts")
 
 	composition := strings.Join([]string{page, workspace, overlays, workspaceData, filesBridgeHook, privateDriveOverlays, sharingOverlays}, "\n")
-	for _, marker := range []string{"useInfiniteQuery", "data-react-files=\"true\"", "FileBrowser", "FileInfoModal", "FilePreviewModal", "PrivateDriveOverlays", "SharingOverlays", "syncFilesState"} {
+	for _, marker := range []string{"useInfiniteQuery", "data-react-files=\"true\"", "FileBrowser", "FileInfoModal", "FilePreviewModal", "PrivateDriveOverlays", "SharingOverlays", "remotee-react-files-navigate", "remotee-react-files-preview"} {
 		if !strings.Contains(composition, marker) {
 			t.Errorf("React Files composition missing %q", marker)
 		}
+	}
+	if strings.Contains(filesBridgeHook, "syncFilesState") {
+		t.Error("React Files bridge must not synchronize listing state back into legacy app.js")
 	}
 	for _, endpoint := range []string{"/api/storage/volumes", "/api/files", "/api/files/search", "/api/files/info", "/api/files/text", "/api/files/media", "/api/files/download", "/api/files/video-progress", "/api/drive/office-preview"} {
 		if !strings.Contains(api, endpoint) {
@@ -1539,9 +1542,14 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("React Files lifecycle missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"RemoteeReactScreens?.refreshFiles", "RemoteeReactScreens?.navigateFiles", "syncFilesState"} {
+	for _, marker := range []string{"RemoteeReactScreens?.navigateFiles", "RemoteeReactScreens?.previewFile", "RemoteeReactScreens?.shareFile"} {
 		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Files compatibility bridge missing %q", marker)
+			t.Errorf("legacy Files command adapter missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"syncFilesState", "state.files", "state.filePath", "state.fileVolumeId"} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Files state synchronization still contains %q", forbidden)
 		}
 	}
 	for _, forbidden := range []string{
@@ -1614,13 +1622,14 @@ func TestFilesServerMutationsAreOwnedByReact(t *testing.T) {
 			t.Errorf("React Files text editor missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"legacyFileBrowser", "document.querySelector('[data-react-files=\"true\"]')"} {
-		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Files browser fallback guard missing %q", marker)
+	for _, forbidden := range []string{
+		"legacyFileBrowser", "document.querySelector('[data-react-files=\"true\"]')", "fileApiUrl", "openDirectory", "loadFiles",
+		"renderFiles", "loadClientFiles", "connectClientDrive", "activeUploadSession", "activeArchiveJob", "fileClipboard",
+		"fileMovePickerState", "stopFileVolumePolling", "uploadFiles", "startFolderDownload", "handleExternalFileDrop",
+	} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Files browser runtime still contains %q", forbidden)
 		}
-	}
-	if strings.Contains(legacy, "legacyFileViewer") {
-		t.Error("legacy Files runtime must not retain a viewer fallback")
 	}
 }
 
@@ -1675,7 +1684,7 @@ func TestFileViewerLifecycleIsOwnedByReact(t *testing.T) {
 			t.Errorf("React Client Drive overlays missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"function openFilePreview", "RemoteeReactScreens?.previewFile?.(state.fileVolumeId || 'samba', path)"} {
+	for _, marker := range []string{"function openFilePreview", "window.RemoteeNavigation?.getRoute?.()", "RemoteeReactScreens?.previewFile?.(route?.fileVolumeId || 'samba', normalized)"} {
 		if !strings.Contains(legacy, marker) {
 			t.Errorf("legacy Files compatibility preview adapter missing %q", marker)
 		}
@@ -1685,6 +1694,7 @@ func TestFileViewerLifecycleIsOwnedByReact(t *testing.T) {
 		"videoProgressSaveTimer", "openTextEditor", "saveTextEditor", "closeTextEditor", "openImageViewer", "closeImageViewer",
 		"openVideoViewer", "closeVideoViewer", "persistVideoProgress", "mountFileViewerControls", "file-video-player",
 		"file-image-viewer-modal", "file-text-modal", "legacyFileViewer", "/api/files/video-progress", "fileMediaUrl",
+		"file-context-menu", "file-info-modal", "file-move-picker-modal", "activeUploadSession", "activeArchiveJob",
 	} {
 		if strings.Contains(legacy, forbidden) {
 			t.Errorf("legacy Files runtime still owns retired viewer lifecycle %q", forbidden)
@@ -2106,8 +2116,6 @@ func TestReactDomainEscapeGuardsUseMountedReauthPresence(t *testing.T) {
 }
 
 func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
-	root := uiRootForTest(t)
-	app := readUIFile(t, root, "app.js")
 	audit := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "activity", "components"), "AuditDetailDrawer.tsx")
 	securityReauth := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "security", "components"), "SecurityReauthDialog.tsx")
 	securityDialogs := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "security", "components"), "SecurityDialogFrame.tsx")
@@ -2120,7 +2128,6 @@ func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 		source  string
 		markers []string
 	}{
-		"app.js":                   {app, []string{"function trapKeyboardFocus", "openDomainModal"}},
 		"MessageComposer.tsx":      {chatComposer, []string{"onKeyDown", "event.key === 'Enter'", "!event.shiftKey", "event.currentTarget.form?.requestSubmit()"}},
 		"Chat dialogs":             {chatDialogs, []string{"event.key === 'Escape'", "document.addEventListener('keydown'", "document.removeEventListener('keydown'"}},
 		"ContainersPage.tsx":       {containers, []string{"closeOnEscape", "stopImmediatePropagation", "react-domain-modal-open"}},
