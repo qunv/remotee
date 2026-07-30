@@ -71,6 +71,13 @@ interface RemoteeUiPreferences {
   criticalThreshold: number;
 }
 
+interface RemoteePreferencesApi {
+  get: () => RemoteeUiPreferences;
+  preview: (preferences: RemoteeUiPreferences, restartPolling?: boolean, source?: string) => RemoteeUiPreferences;
+  toggleTheme: () => void;
+  refresh: () => Promise<unknown>;
+}
+
 interface RemoteeReactSecurity {
   requestReauthentication: () => Promise<void>;
 }
@@ -204,6 +211,7 @@ declare global {
     systemPrompt?: RemoteeFeedbackApi['prompt'];
     RemoteeNotifications?: RemoteeNotificationsApi;
     RemoteeFriends?: RemoteeFriendsApi;
+    RemoteePreferences?: RemoteePreferencesApi;
     RemoteeCommandBridge?: RemoteeCommandBridge;
   }
 }

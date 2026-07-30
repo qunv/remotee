@@ -153,6 +153,18 @@ if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.l
   throw new Error(`Dashboard shell invalid: ${JSON.stringify(dashboard)}`);
 }
 
+const preferences = await waitFor(`(() => {
+  if(!window.RemoteePreferences)return null;
+  const current=window.RemoteePreferences.get();
+  const cached=JSON.parse(localStorage.getItem(${JSON.stringify(`remotee-ui-settings:${process.env.TEST_USERNAME}`)})||'null');
+  const root=document.documentElement;
+  if(!cached||!root.dataset.theme||!root.dataset.accent||!root.dataset.density||!root.dataset.fontSize||!root.dataset.reduceMotion||!root.dataset.contacts)return null;
+  return {adapter:true,current,cached,theme:root.dataset.theme,accent:root.dataset.accent,density:root.dataset.density,fontSize:root.dataset.fontSize,reduceMotion:root.dataset.reduceMotion,contacts:root.dataset.contacts,language:root.lang};
+})()`, 'React UI Preferences Provider');
+if (!preferences.adapter || preferences.current.accent !== preferences.accent || preferences.cached.accent !== preferences.accent) {
+  throw new Error(`Preferences ownership invalid: ${JSON.stringify(preferences)}`);
+}
+
 await evaluate(`(() => {
   window.__notificationHealthRequests=[];
   window.__friendsRequests=[];
@@ -469,6 +481,16 @@ const themeBefore = await evaluate(`document.documentElement.dataset.theme`);
 await evaluate(`document.querySelector('#theme-toggle').click(); true`);
 const themeAfter = await waitFor(`document.documentElement.dataset.theme !== ${JSON.stringify(themeBefore)}
   && document.documentElement.dataset.theme`, 'theme toggle');
+const themeState = await waitFor(`(() => {
+  const theme=document.documentElement.dataset.theme;
+  const button=document.querySelector('#theme-toggle');
+  const cached=JSON.parse(localStorage.getItem(${JSON.stringify(`remotee-ui-settings:${process.env.TEST_USERNAME}`)})||'null');
+  const current=window.RemoteePreferences?.get();
+  const meta=document.querySelector('#theme-color')?.content||'';
+  if(!cached||!current||current.themeMode!==theme||cached.themeMode!==theme||button?.getAttribute('aria-pressed')!==String(theme==='dark'))return null;
+  if(meta!==(theme==='dark'?'#101827':'#f4f7fb'))return null;
+  return {theme,mode:current.themeMode,cached:cached.themeMode,pressed:button.getAttribute('aria-pressed'),meta};
+})()`, 'React theme cache and DOM synchronization');
 
 await evaluate(`document.querySelector('#logout-button').click(); true`);
 await waitFor(`location.pathname === '/login'
@@ -477,6 +499,6 @@ const sessionStatus = await evaluate(`fetch('/api/auth/me', {credentials:'same-o
 if (sessionStatus !== 401) throw new Error(`Logout session status is ${sessionStatus}, want 401`);
 if (browserErrors.length) throw new Error(`Browser runtime errors: ${browserErrors.join(' | ')}`);
 
-process.stdout.write(`${JSON.stringify({ dashboard, containers, notificationHealthPolling, friendsPolling, friends, friendsQuick, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, logout: true })}\n`);
+process.stdout.write(`${JSON.stringify({ dashboard, preferences, containers, notificationHealthPolling, friendsPolling, friends, friendsQuick, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, themeState, logout: true })}\n`);
 socket.close();
 NODE

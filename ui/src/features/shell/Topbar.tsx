@@ -1,12 +1,15 @@
-import { Moon, Search } from 'lucide-react';
+import { Moon, Search, Sun } from 'lucide-react';
 import { ChatQuickCenter } from '../chat/components/ChatQuickCenter';
 import { NotificationCenter, OperationsStatus } from '../notifications/NotificationCenter';
 import { FriendsQuickCenter } from '../friends/components/FriendsQuickCenter';
+import { useUiPreferences } from '../preferences/UiPreferencesProvider';
 import type { ScreenName } from './navigation';
 import { screenHeadings } from './navigation';
 
 export function Topbar({ activeScreen, onOpenCommandPalette }: { activeScreen: ScreenName; onOpenCommandPalette: () => void }) {
   const heading = screenHeadings[activeScreen];
+  const uiPreferences = useUiPreferences();
+  const dark = uiPreferences.resolvedTheme === 'dark';
   const hostname = window.location.hostname || 'remotee-server';
   const localEnvironment = ['localhost', '127.0.0.1', '::1'].includes(hostname) || hostname.endsWith('.local');
 
@@ -35,9 +38,9 @@ export function Topbar({ activeScreen, onOpenCommandPalette }: { activeScreen: S
         <ChatQuickCenter />
         <FriendsQuickCenter />
         <NotificationCenter />
-        <button id="theme-toggle" className="button button-secondary" type="button" aria-pressed="false">
-          <span id="theme-toggle-icon" aria-hidden="true"><Moon /></span>
-          <span id="theme-toggle-label" className="topbar-action-label" data-i18n="shell.darkMode">Giao diện tối</span>
+        <button id="theme-toggle" className="button button-secondary" type="button" aria-pressed={dark} aria-label={dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'} onClick={uiPreferences.toggleTheme}>
+          <span id="theme-toggle-icon" aria-hidden="true">{dark ? <Sun /> : <Moon />}</span>
+          <span id="theme-toggle-label" className="topbar-action-label" data-i18n={dark ? 'shell.lightMode' : 'shell.darkMode'}>{dark ? 'Giao diện sáng' : 'Giao diện tối'}</span>
         </button>
       </div>
     </header>

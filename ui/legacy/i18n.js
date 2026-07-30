@@ -384,4 +384,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObserver, { once: true });
   else startObserver();
+  window.dispatchEvent(new CustomEvent('remotee-i18n-ready'));
 })();

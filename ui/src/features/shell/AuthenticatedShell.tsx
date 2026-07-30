@@ -9,6 +9,7 @@ import { SecurityReauthDialog } from '../security/components/SecurityReauthDialo
 import { CommandPalette } from '../command-palette/CommandPalette';
 import { NotificationProvider } from '../notifications/NotificationProvider';
 import { FriendsProvider } from '../friends/FriendsProvider';
+import { UiPreferencesProvider } from '../preferences/UiPreferencesProvider';
 
 export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
   const activeScreen = screenFromLocation();
@@ -17,6 +18,7 @@ export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
   const closeCommandPalette = useCallback(() => setPalette((current) => ({ ...current, open: false })), []);
 
   return (
+    <UiPreferencesProvider user={user}>
     <NotificationProvider user={user}>
     <ChatShellProvider user={user}>
     <FriendsProvider user={user}>
@@ -34,6 +36,7 @@ export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
     </FriendsProvider>
     </ChatShellProvider>
     </NotificationProvider>
+    </UiPreferencesProvider>
   );
 }
 

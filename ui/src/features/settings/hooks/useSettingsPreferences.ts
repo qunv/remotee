@@ -9,7 +9,7 @@ export type SettingsSaveState = 'loading' | 'local' | 'saving' | 'saved' | 'erro
 export function useSettingsPreferences() {
   const queryClient = useQueryClient();
   const query = useSettings();
-  const initial = normalizePreferences(window.RemoteeCommandBridge?.getUiSettings?.() as UiPreferences | undefined);
+  const initial = normalizePreferences(window.RemoteePreferences?.get());
   const [preferences, setPreferences] = useState(initial);
   const [saveState, setSaveState] = useState<SettingsSaveState>('loading');
   const mounted = useRef(true);
@@ -21,7 +21,7 @@ export function useSettingsPreferences() {
   const mutation = useMutation({ mutationFn: settingsApi.update });
 
   const applyPreview = useCallback((next: UiPreferences, restartPolling = false) => {
-    return normalizePreferences(window.RemoteeCommandBridge?.previewUiSettings?.(next, restartPolling) as UiPreferences | undefined ?? next);
+    return normalizePreferences(window.RemoteePreferences?.preview(next, restartPolling, 'settings-page') ?? next);
   }, []);
 
   const finishSave = useCallback(async (next: UiPreferences, response: Awaited<ReturnType<typeof settingsApi.update>>) => {
@@ -91,8 +91,8 @@ export function useSettingsPreferences() {
 
   useEffect(() => {
     if (!query.data || pending.current || saving.current || mutation.isPending) return;
-    const bridge = normalizePreferences(window.RemoteeCommandBridge?.getUiSettings?.() as UiPreferences | undefined);
-    const next = query.data.hasUserPreferences ? normalizePreferences(query.data.preferences) : bridge;
+    const cached = normalizePreferences(window.RemoteePreferences?.get());
+    const next = query.data.hasUserPreferences ? normalizePreferences(query.data.preferences) : cached;
     setPreferences(applyPreview(next, true));
     setSaveState(query.data.hasUserPreferences ? 'saved' : 'local');
   }, [applyPreview, mutation.isPending, query.data]);

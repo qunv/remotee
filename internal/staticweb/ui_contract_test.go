@@ -166,6 +166,66 @@ func TestFeedbackRuntimeIsOwnedByReact(t *testing.T) {
 	}
 }
 
+func TestUiPreferencesLifecycleIsOwnedByReact(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	reactRoot := reactUIRoot(t)
+	featureRoot := filepath.Join(reactRoot, "src", "features", "preferences")
+	provider := readUIFile(t, featureRoot, "UiPreferencesProvider.tsx")
+	cache := readUIFile(t, featureRoot, "preferences-cache.ts")
+	dom := readUIFile(t, featureRoot, "preferences-dom.ts")
+	shell := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "AuthenticatedShell.tsx")
+	topbar := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "Topbar.tsx")
+	settingsHook := readUIFile(t, filepath.Join(reactRoot, "src", "features", "settings", "hooks"), "useSettingsPreferences.ts")
+	notifications := readUIFile(t, filepath.Join(reactRoot, "src", "features", "notifications"), "NotificationProvider.tsx")
+	legacy := readUIFile(t, legacyRoot, "app.js")
+	i18n := readUIFile(t, legacyRoot, "i18n.js")
+
+	for _, marker := range []string{"useSettings", "settingsApi.update", "loadCachedPreferences", "persistCachedPreferences", "applyPreferencesToDocument", "broadcastPreferences", "window.RemoteePreferences", "prefers-color-scheme: dark", "remotee-i18n-ready", "350"} {
+		if !strings.Contains(provider, marker) {
+			t.Errorf("React UI Preferences Provider missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"remotee-ui-settings", "remotee-ui-settings-owner", "remotee-language", "remotee-theme", "accountStorageKey", "SameSite=Lax"} {
+		if !strings.Contains(cache, marker) {
+			t.Errorf("UI Preferences cache missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"root.dataset.theme", "root.dataset.accent", "root.dataset.density", "root.dataset.fontSize", "root.dataset.reduceMotion", "root.dataset.contacts", "--primary", "theme-color", "RemoteeI18n", "RemoteeFriends", "remotee-ui-settings-change"} {
+		if !strings.Contains(dom, marker) {
+			t.Errorf("UI Preferences DOM owner missing %q", marker)
+		}
+	}
+	if !strings.Contains(shell, "<UiPreferencesProvider") {
+		t.Error("authenticated shell must mount UiPreferencesProvider")
+	}
+	for _, marker := range []string{"useUiPreferences", "uiPreferences.toggleTheme", `id="theme-toggle"`, "aria-pressed={dark}"} {
+		if !strings.Contains(topbar, marker) {
+			t.Errorf("React Topbar theme control missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"RemoteePreferences?.get", "RemoteePreferences?.preview"} {
+		if !strings.Contains(settingsHook, marker) {
+			t.Errorf("Settings hook missing React preferences adapter %q", marker)
+		}
+	}
+	if !strings.Contains(notifications, "useUiPreferences") {
+		t.Error("Notification Provider must consume the React preferences context")
+	}
+	for _, forbidden := range []string{"normalizeUiSettings", "loadUiSettings", "persistUiSettings", "cachedUiSettingsForUser", "scheduleUserPreferencesSave", "applyTheme(", "applyUiSettings(", "userSettingsSaveTimer", "accentPalettes", "/api/settings/preferences", "prefers-color-scheme: dark", "$('#theme-toggle').addEventListener"} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy app still contains UI Preferences ownership %q", forbidden)
+		}
+	}
+	for _, delegate := range []string{"toggleTheme: () => window.RemoteePreferences?.toggleTheme()", "getUiSettings: () => window.RemoteePreferences?.get()", "window.RemoteePreferences?.preview"} {
+		if !strings.Contains(legacy, delegate) {
+			t.Errorf("legacy compatibility bridge missing preferences delegate %q", delegate)
+		}
+	}
+	if !strings.Contains(i18n, "remotee-i18n-ready") {
+		t.Error("legacy i18n adapter must signal readiness to the React preferences owner")
+	}
+}
+
 func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
 	legacyRoot := uiRootForTest(t)
 	reactRoot := reactUIRoot(t)
@@ -180,7 +240,7 @@ func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
 	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
 
-	for _, marker := range []string{"useQuery", "notificationApi.health", "refetchInterval", "refetchIntervalInBackground", "window.RemoteeNotifications", "remotee-navigation-change", "remotee-ui-settings-change", "remotee-react-chat-open-pip", "persistNotificationState"} {
+	for _, marker := range []string{"useQuery", "notificationApi.health", "refetchInterval", "refetchIntervalInBackground", "window.RemoteeNotifications", "remotee-navigation-change", "useUiPreferences", "remotee-react-chat-open-pip", "persistNotificationState"} {
 		if !strings.Contains(provider, marker) {
 			t.Errorf("React Notification Provider missing %q", marker)
 		}
@@ -300,7 +360,7 @@ func TestFriendsAndPresenceAreOwnedByReactQuery(t *testing.T) {
 			t.Errorf("legacy app still contains Friends/Presence ownership %q", forbidden)
 		}
 	}
-	for _, adapter := range []string{"RemoteeFriends?.refresh", "RemoteeFriends?.closeSidebar", "RemoteeFriends?.closePanels"} {
+	for _, adapter := range []string{"RemoteeFriends?.refresh", "RemoteeFriends?.closePanels"} {
 		if !strings.Contains(legacyApp, adapter) {
 			t.Errorf("legacy compatibility layer missing Friends adapter %q", adapter)
 		}
@@ -921,7 +981,7 @@ func TestSettingsDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Settings model missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"settingsApi.update", "window.setTimeout", "350", "remotee-ui-settings-change", "previewUiSettings", "invalidateQueries", "['dashboard', 'settings']"} {
+	for _, marker := range []string{"settingsApi.update", "window.setTimeout", "350", "remotee-ui-settings-change", "RemoteePreferences", ".preview", "invalidateQueries", "['dashboard', 'settings']"} {
 		if !strings.Contains(hook, marker) {
 			t.Errorf("Settings preference hook missing %q", marker)
 		}
@@ -944,7 +1004,7 @@ func TestSettingsDomainIsOwnedByReactQuery(t *testing.T) {
 			}
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'settings'", "RemoteeReactScreens?.unmountSettings", "RemoteeReactScreens?.refreshSettings", "window.RemoteeReactScreens?.mountSettings", "getUiSettings", "previewUiSettings"} {
+	for _, marker := range []string{"reactScreen: 'settings'", "RemoteeReactScreens?.unmountSettings", "RemoteeReactScreens?.refreshSettings", "window.RemoteeReactScreens?.mountSettings", "getUiSettings", "previewUiSettings", "RemoteePreferences?.get", "RemoteePreferences?.preview"} {
 		if !strings.Contains(legacy, marker) {
 			t.Errorf("legacy Settings bridge missing %q", marker)
 		}
@@ -1088,22 +1148,23 @@ func TestSecurityDomainIsOwnedByReactQuery(t *testing.T) {
 }
 
 func TestFirstLoginSettingsDefaultsDoNotRequireDangerousMutation(t *testing.T) {
-	legacy := readUIFile(t, uiRootForTest(t), "app.js")
-	start := strings.Index(legacy, "async function loadAccountSettingsFromDatabase()")
+	root := reactUIRoot(t)
+	provider := readUIFile(t, filepath.Join(root, "src", "features", "preferences"), "UiPreferencesProvider.tsx")
+	start := strings.Index(provider, "const data = settingsQuery.data;")
 	if start < 0 {
-		t.Fatal("legacy bootstrap settings loader is missing")
+		t.Fatal("React preferences database synchronization is missing")
 	}
-	remainder := legacy[start:]
-	end := strings.Index(remainder, "\nasync function ")
+	remainder := provider[start:]
+	end := strings.Index(remainder, "\n  useEffect(() => {")
 	if end < 0 {
-		t.Fatal("cannot isolate bootstrap settings loader")
+		t.Fatal("cannot isolate React preferences database synchronization")
 	}
 	loader := remainder[:end]
-	if strings.Contains(loader, "/api/settings/preferences") {
-		t.Fatal("first-login settings bootstrap must not issue a dangerous preferences mutation")
+	if strings.Contains(loader, "settingsApi.update") || strings.Contains(loader, "mutateTheme") {
+		t.Fatal("first-login preferences synchronization must not issue a dangerous mutation")
 	}
-	if !strings.Contains(loader, "normalizeUiSettings(localCache)") {
-		t.Fatal("first-login settings bootstrap must apply local/default preferences")
+	if !strings.Contains(loader, "data.hasUserPreferences") || !strings.Contains(loader, "loadCachedPreferences(user.username)") {
+		t.Fatal("first-login preferences synchronization must apply account cache/defaults")
 	}
 }
 

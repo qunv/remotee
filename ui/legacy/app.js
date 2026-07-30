@@ -18,8 +18,6 @@ let pageOverscrollOffset = 0;
 let pageOverscrollReleaseTimer = null;
 let pageOverscrollTouchY = null;
 let pageOverscrollTouchScrollable = false;
-let userSettingsSaveTimer = null;
-let userSettingsSaveGeneration = 0;
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -81,169 +79,9 @@ const screenDefinitions = {
 const screenTemplates = new Map();
 const screenStylePromises = new Map();
 const screenScriptPromises = new Map();
-const themeStorageKey = 'remotee-theme';
 const transferStateStorageKey = 'remotee-transfer-state';
 const fileViewStorageKey = 'remotee-file-view';
-const preferenceMaxAgeSeconds = 365 * 24 * 60 * 60;
 const transferStateMaxAgeMs = 30 * 60 * 1000;
-const uiSettingsStorageKey = 'remotee-ui-settings';
-const uiSettingsOwnerStorageKey = 'remotee-ui-settings-owner';
-const accentPalettes = {
-  blue: { primary: '#3d6df2', dark: '#2f59cf', soft: '#eaf0ff', softDark: '#1b315b' },
-  indigo: { primary: '#5965d8', dark: '#4651bd', soft: '#eef0ff', softDark: '#292e58' },
-  violet: { primary: '#8155d9', dark: '#6941bd', soft: '#f2ebff', softDark: '#342650' },
-  emerald: { primary: '#0c9b78', dark: '#087b60', soft: '#e5f8f2', softDark: '#153d36' },
-  amber: { primary: '#c77b16', dark: '#a5610d', soft: '#fff3df', softDark: '#44351d' },
-  rose: { primary: '#cf526c', dark: '#b33e57', soft: '#ffedf1', softDark: '#482631' }
-};
-const defaultUiSettings = Object.freeze({
-  language: window.RemoteeI18n?.getLanguage?.() || 'vi',
-  themeMode: 'system', accent: 'blue', density: 'comfortable', fontSize: 'standard', reduceMotion: false,
-  showContacts: true, dashboardRefreshSeconds: 5,
-  healthRefreshSeconds: 10, warningThreshold: 75, criticalThreshold: 90
-});
-
-function normalizeUiSettings(value = {}) {
-  const defaults = { ...defaultUiSettings, language: window.RemoteeI18n?.getLanguage?.() || defaultUiSettings.language };
-  const normalized = { ...defaults, ...(value && typeof value === 'object' ? value : {}) };
-  if (!['vi', 'en'].includes(normalized.language)) normalized.language = window.RemoteeI18n?.getLanguage?.() || 'vi';
-  if (!['light', 'dark', 'system'].includes(normalized.themeMode)) normalized.themeMode = 'system';
-  if (!accentPalettes[normalized.accent]) normalized.accent = 'blue';
-  if (!['comfortable', 'compact'].includes(normalized.density)) normalized.density = 'comfortable';
-  if (!['standard', 'large', 'extra-large'].includes(normalized.fontSize)) normalized.fontSize = 'standard';
-  normalized.reduceMotion = Boolean(normalized.reduceMotion);
-  normalized.showContacts = normalized.showContacts !== false;
-  normalized.dashboardRefreshSeconds = [3, 5, 10, 30].includes(Number(normalized.dashboardRefreshSeconds)) ? Number(normalized.dashboardRefreshSeconds) : 5;
-  normalized.healthRefreshSeconds = [5, 10, 30, 60].includes(Number(normalized.healthRefreshSeconds)) ? Number(normalized.healthRefreshSeconds) : 10;
-  normalized.warningThreshold = Math.max(50, Math.min(89, Number(normalized.warningThreshold) || 75));
-  normalized.criticalThreshold = Math.max(normalized.warningThreshold + 1, Math.min(99, Number(normalized.criticalThreshold) || 90));
-  return normalized;
-}
-
-function loadUiSettings() {
-  try {
-    const saved = window.localStorage.getItem(uiSettingsStorageKey);
-    if (saved) return normalizeUiSettings(JSON.parse(saved));
-    const legacyTheme = window.localStorage.getItem(themeStorageKey) || readCookie(themeStorageKey);
-    return normalizeUiSettings({ themeMode: ['light', 'dark'].includes(legacyTheme) ? legacyTheme : 'system' });
-  } catch (_) { return normalizeUiSettings(); }
-}
-
-function persistUiSettings() {
-  // localStorage is only a startup cache. PostgreSQL is the source of truth
-  // after the user has authenticated.
-  try {
-    const serialized = JSON.stringify(uiSettings);
-    window.localStorage.setItem(uiSettingsStorageKey, serialized);
-    if (state.user?.username) {
-      window.localStorage.setItem(`${uiSettingsStorageKey}:${state.user.username}`, serialized);
-      window.localStorage.setItem(uiSettingsOwnerStorageKey, state.user.username);
-    }
-  } catch (_) { /* Optional cache. */ }
-}
-
-function cachedUiSettingsForUser(username) {
-  try {
-    const accountValue = window.localStorage.getItem(`${uiSettingsStorageKey}:${username}`);
-    if (accountValue) return normalizeUiSettings(JSON.parse(accountValue));
-    const legacyOwner = window.localStorage.getItem(uiSettingsOwnerStorageKey);
-    if (!legacyOwner) {
-      window.localStorage.setItem(uiSettingsOwnerStorageKey, username);
-      return normalizeUiSettings(uiSettings);
-    }
-  } catch (_) { /* Use defaults when the cache is unavailable or invalid. */ }
-  return normalizeUiSettings();
-}
-
-function userPreferencesPayload(value = uiSettings) {
-  const normalized = normalizeUiSettings(value);
-  return { version: 1, ...normalized };
-}
-
-function broadcastUiSettingsChange(source = 'legacy') {
-  window.dispatchEvent(new CustomEvent('remotee-ui-settings-change', {
-    detail: { source, preferences: userPreferencesPayload() }
-  }));
-}
-
-function scheduleUserPreferencesSave() {
-  if (!state.user) return;
-  const generation = ++userSettingsSaveGeneration;
-  if (userSettingsSaveTimer) window.clearTimeout(userSettingsSaveTimer);
-  userSettingsSaveTimer = window.setTimeout(async () => {
-    userSettingsSaveTimer = null;
-    try {
-      const data = await api('/api/settings/preferences', {
-        method: 'PUT',
-        body: JSON.stringify(userPreferencesPayload())
-      });
-      if (generation !== userSettingsSaveGeneration) return;
-      uiSettings = normalizeUiSettings(data.preferences || uiSettings);
-      persistUiSettings();
-      applyUiSettings(false, 'legacy-save');
-    } catch (error) {
-      if (generation !== userSettingsSaveGeneration) return;
-      toast(error.message);
-    }
-  }, 350);
-}
-
-let uiSettings = loadUiSettings();
-
-function readCookie(name) {
-  const prefix = `${encodeURIComponent(name)}=`;
-  const item = document.cookie.split('; ').find((cookie) => cookie.startsWith(prefix));
-  return item ? decodeURIComponent(item.slice(prefix.length)) : '';
-}
-
-function writeCookie(name, value) {
-  document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; Path=/; Max-Age=${preferenceMaxAgeSeconds}; SameSite=Lax`;
-}
-
-function preferredTheme() {
-  if (uiSettings.themeMode === 'light' || uiSettings.themeMode === 'dark') return uiSettings.themeMode;
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-function applyAccentPalette(theme = preferredTheme()) {
-  const palette = accentPalettes[uiSettings.accent] || accentPalettes.blue;
-  document.documentElement.style.setProperty('--primary', palette.primary);
-  document.documentElement.style.setProperty('--primary-dark', palette.dark);
-  document.documentElement.style.setProperty('--primary-soft', theme === 'dark' ? palette.softDark : palette.soft);
-  document.documentElement.dataset.accent = uiSettings.accent;
-}
-
-function applyTheme(theme, persist = true, source = 'legacy-theme') {
-  const isDark = theme === 'dark';
-  document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
-  document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
-  applyAccentPalette(isDark ? 'dark' : 'light');
-  $('#theme-color').content = isDark ? '#101827' : '#f4f7fb';
-  $('#theme-toggle').setAttribute('aria-pressed', String(isDark));
-  $('#theme-toggle').setAttribute('aria-label', tr(isDark ? 'shell.switchLight' : 'shell.switchDark'));
-  $('#theme-toggle-icon').textContent = isDark ? '☀' : '◐';
-  $('#theme-toggle-label').textContent = tr(isDark ? 'shell.lightMode' : 'shell.darkMode');
-  if (!persist) return;
-  uiSettings.themeMode = isDark ? 'dark' : 'light';
-  persistUiSettings();
-  try { window.localStorage.setItem(themeStorageKey, isDark ? 'dark' : 'light'); } catch (_) { /* Theme cache is optional. */ }
-  writeCookie(themeStorageKey, isDark ? 'dark' : 'light');
-  scheduleUserPreferencesSave('settings.themeSaved');
-  broadcastUiSettingsChange(source);
-}
-
-function applyUiSettings(restartPolling = false, source = 'legacy') {
-  uiSettings = normalizeUiSettings(uiSettings);
-  document.documentElement.dataset.density = uiSettings.density;
-  document.documentElement.dataset.fontSize = uiSettings.fontSize;
-  document.documentElement.dataset.reduceMotion = String(uiSettings.reduceMotion);
-  document.documentElement.dataset.contacts = uiSettings.showContacts ? 'shown' : 'hidden';
-  applyTheme(preferredTheme(), false);
-  window.RemoteeI18n?.setLanguage(uiSettings.language);
-  if (!uiSettings.showContacts) window.RemoteeFriends?.closeSidebar?.();
-  if (restartPolling && state.user && isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
-  broadcastUiSettingsChange(source);
-}
 
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
@@ -373,7 +211,7 @@ function pageOverscrollContent() {
 }
 
 function pageOverscrollReduced() {
-  return Boolean(uiSettings?.reduceMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  return Boolean(document.documentElement.dataset.reduceMotion === 'true' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 }
 
 function pageOverscrollBlocked() {
@@ -483,9 +321,6 @@ function showLogin() {
   stopArchiveStatusPolling();
   activeArchiveJob = null;
   clearTransferState();
-  if (userSettingsSaveTimer) window.clearTimeout(userSettingsSaveTimer);
-  userSettingsSaveTimer = null;
-  userSettingsSaveGeneration += 1;
   stopFileVolumePolling();
   state.user = null;
   state.mountedScreen = null;
@@ -497,23 +332,6 @@ function showLogin() {
   window.location.replace(`/login${next}`);
 }
 
-async function loadAccountSettingsFromDatabase() {
-  const localCache = cachedUiSettingsForUser(state.user.username);
-  const data = await api('/api/settings');
-
-  if (data.hasUserPreferences) {
-    uiSettings = normalizeUiSettings(data.preferences);
-  } else {
-    // A first-time account must be able to enter the application without a
-    // dangerous settings mutation. Keep the local/default preferences until
-    // the user explicitly changes Settings, when the normal re-auth flow runs.
-    uiSettings = normalizeUiSettings(localCache);
-  }
-
-  persistUiSettings();
-  applyUiSettings();
-}
-
 function applyRoleVisibility() {
   const isAdmin = state.user?.role === 'admin';
   $$('.admin-only').forEach((item) => item.classList.toggle('hidden', !isAdmin));
@@ -521,13 +339,6 @@ function applyRoleVisibility() {
 
 async function showApp(user) {
   state.user = user;
-  let settingsLoadError = null;
-  try {
-    await loadAccountSettingsFromDatabase();
-  } catch (error) {
-    settingsLoadError = error;
-    applyUiSettings();
-  }
 
   $('#boot-screen')?.classList.add('hidden');
   $('#app-shell').classList.remove('hidden');
@@ -552,7 +363,6 @@ async function showApp(user) {
     navigationOptions.fileVolumeId = fileVolumeFromLocation();
   }
   await navigate(screen, navigationOptions);
-  if (settingsLoadError) toast(`Không thể đồng bộ cài đặt từ database: ${settingsLoadError.message}`);
 }
 
 function screenFromPath(pathname) {
@@ -2081,7 +1891,7 @@ function applyFileHighlight() {
   if (!matches.length) return false;
   const target = matches.find((item) => item.offsetParent !== null) || matches[0];
   window.requestAnimationFrame(() => {
-    target.scrollIntoView({ behavior: uiSettings.reduceMotion ? 'auto' : 'smooth', block: 'center', inline: 'nearest' });
+    target.scrollIntoView({ behavior: document.documentElement.dataset.reduceMotion === 'true' ? 'auto' : 'smooth', block: 'center', inline: 'nearest' });
   });
   if (fileHighlightTimer) window.clearTimeout(fileHighlightTimer);
   fileHighlightTimer = window.setTimeout(() => {
@@ -3585,20 +3395,6 @@ document.addEventListener('change', async (event) => {
   if (event.target.matches('#stack-compose-file')) { await importStackComposeFile(event.target.files?.[0]); event.target.value = ''; return; }
   if (event.target.matches('#file-video-speed')) { $('#file-video-player').playbackRate = Number(event.target.value) || 1; return; }
   if (event.target.matches('#file-video-resolution')) { applyVideoDisplayHeight(event.target.value); return; }
-  if (event.target.matches('[data-language-select]')) {
-    uiSettings = normalizeUiSettings({ ...uiSettings, language: event.target.value });
-    persistUiSettings();
-    applyUiSettings(false, 'legacy-language');
-    scheduleUserPreferencesSave();
-    return;
-  }
-  if (event.target.matches('[data-setting-theme]')) {
-    uiSettings.themeMode = event.target.value;
-    persistUiSettings();
-    applyUiSettings(false, 'legacy-theme-choice');
-    scheduleUserPreferencesSave();
-    return;
-  }
   const folderUpload = event.target.matches('#folder-upload-input');
   if (!folderUpload && !event.target.matches('#file-upload-input')) return;
   await uploadFiles(event.target.files, folderUpload);
@@ -3689,7 +3485,6 @@ document.addEventListener('keydown', (event) => {
 
 $('#logout-button').addEventListener('click', logout);
 $('#refresh-button')?.addEventListener('click', refreshScreen);
-$('#theme-toggle').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
 function mountFileViewerControls() {
   const fileImagePreview = $('#file-image-preview');
@@ -3832,9 +3627,6 @@ window.addEventListener('popstate', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) void persistVideoProgress({ force: true });
 });
-window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
-  if (uiSettings.themeMode === 'system') applyTheme(preferredTheme(), false);
-});
 
 document.addEventListener('remotee-language-change', () => {
   const definition = screenDefinitions[state.screen];
@@ -3842,7 +3634,6 @@ document.addEventListener('remotee-language-change', () => {
     $('#page-kicker').textContent = tr(definition.kickerKey);
     $('#page-title').textContent = tr(definition.titleKey);
   }
-  applyTheme(preferredTheme(), false);
   if (state.user) syncWorkspaceContext();
   if (isMounted('settings')) void window.RemoteeReactScreens?.refreshSettings?.();
   if (isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
@@ -3863,7 +3654,7 @@ window.RemoteeCommandBridge = {
   canOpenScreen: (screen) => canOpenScreen(screen),
   navigate: async (screen) => navigate(screen),
   refresh: async () => refreshScreen(),
-  toggleTheme: () => $('#theme-toggle')?.click(),
+  toggleTheme: () => window.RemoteePreferences?.toggleTheme(),
   openContainer: async (name) => {
     await navigate('containers');
     window.RemoteeReactScreens?.focusContainer?.(name || '');
@@ -3920,13 +3711,8 @@ window.RemoteeCommandBridge = {
     return true;
   },
   refreshFriends: async () => window.RemoteeFriends?.refresh?.(),
-  getUiSettings: () => userPreferencesPayload(),
-  previewUiSettings: (preferences = {}, restartPolling = false) => {
-    uiSettings = normalizeUiSettings(preferences);
-    persistUiSettings();
-    applyUiSettings(Boolean(restartPolling), 'react-preview');
-    return userPreferencesPayload();
-  },
+  getUiSettings: () => window.RemoteePreferences?.get(),
+  previewUiSettings: (preferences = {}, restartPolling = false) => window.RemoteePreferences?.preview(preferences, Boolean(restartPolling), 'legacy-adapter'),
   syncCurrentUser: (patch = {}) => {
     if (!state.user) return;
     if (typeof patch.displayName === 'string' && patch.displayName.trim()) state.user.displayName = patch.displayName.trim();
@@ -3956,7 +3742,6 @@ window.RemoteeCommandBridge = {
 };
 
 state.fileViewMode = preferredFileViewMode();
-applyUiSettings();
 
 async function bootstrapRemoteeLegacy(initialUser = null) {
   if (window.RemoteeLegacyBootstrapped) return;

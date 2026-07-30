@@ -70,8 +70,8 @@ const loginStatus = await evaluate(`fetch('/api/auth/login',{method:'POST',heade
 if (loginStatus !== 200) throw new Error(`login status ${loginStatus}`);
 
 await command('Page.navigate', { url: `${baseUrl}/settings` });
-const root = await waitFor(`(() => { const page=document.querySelector('[data-react-settings="true"]'); if(location.pathname!=='/settings'||!page||!document.querySelector('#settings-language')||!document.querySelector('#settings-reset-local'))return null; return {legacyTemplate:performance.getEntriesByType('resource').some((entry)=>entry.name.includes('/assets/screens/settings.html')),sections:document.querySelectorAll('.react-settings-section').length}; })()`, 'React Settings root');
-if (root.legacyTemplate || root.sections !== 4) throw new Error(`Settings root contract failed: ${JSON.stringify(root)}`);
+const root = await waitFor(`(() => { const page=document.querySelector('[data-react-settings="true"]'); if(location.pathname!=='/settings'||!page||!document.querySelector('#settings-language')||!document.querySelector('#settings-reset-local')||!window.RemoteePreferences)return null; return {legacyTemplate:performance.getEntriesByType('resource').some((entry)=>entry.name.includes('/assets/screens/settings.html')),sections:document.querySelectorAll('.react-settings-section').length,preferencesAdapter:true,theme:document.documentElement.dataset.theme,accent:document.documentElement.dataset.accent}; })()`, 'React Settings root');
+if (root.legacyTemplate || root.sections !== 4 || !root.preferencesAdapter) throw new Error(`Settings root contract failed: ${JSON.stringify(root)}`);
 await waitFor(`document.querySelector('.react-settings-save-state')?.classList.contains('is-local')`, 'first-login local preference state');
 const initialPuts = await evaluate(`(window.__settingsRequests||[]).filter((item)=>item.path==='/api/settings/preferences'&&item.method==='PUT').length`);
 if (initialPuts !== 0) throw new Error(`First-login Settings issued ${initialPuts} preference PUT request(s).`);
@@ -91,10 +91,12 @@ await setValue('#settings-dashboard-refresh', '10');
 await setValue('#settings-health-refresh', '30');
 await setValue('#settings-language', 'en');
 await setValue('#settings-warning-threshold', '80');
-await waitFor(`document.documentElement.dataset.accent==='emerald'&&document.documentElement.dataset.density==='compact'&&document.documentElement.dataset.fontSize==='large'&&document.documentElement.lang==='en'&&document.querySelector('#settings-warning-value')?.textContent==='80%'`, 'Settings live preview batch');
+await waitFor(`document.documentElement.dataset.accent==='emerald'&&document.documentElement.dataset.density==='compact'&&document.documentElement.dataset.fontSize==='large'&&document.documentElement.lang==='en'&&document.querySelector('#settings-warning-value')?.textContent==='80%'&&window.RemoteePreferences?.get().accent==='emerald'`, 'Settings live preview batch');
 await waitFor(`document.querySelector('.react-settings-save-state')?.classList.contains('is-saved')&&(window.__settingsRequests||[]).filter((item)=>item.path==='/api/settings/preferences'&&item.method==='PUT').length>${putsBeforeBatch}`, 'Settings batch persistence');
 const stored = await evaluate(`fetch('/api/settings',{credentials:'same-origin'}).then((response)=>response.json())`);
 if (!stored.hasUserPreferences || stored.preferences.themeMode !== 'dark' || stored.preferences.accent !== 'emerald' || stored.preferences.density !== 'compact' || stored.preferences.fontSize !== 'large' || stored.preferences.dashboardRefreshSeconds !== 10 || stored.preferences.healthRefreshSeconds !== 30 || stored.preferences.language !== 'en' || stored.preferences.warningThreshold !== 80) throw new Error(`Stored Settings mismatch: ${JSON.stringify(stored)}`);
+const accountCache = await evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(`remotee-ui-settings:${process.env.SETTINGS_USERNAME}`)})||'null')`);
+if (!accountCache || accountCache.accent !== 'emerald' || accountCache.density !== 'compact' || accountCache.language !== 'en') throw new Error(`Account preference cache mismatch: ${JSON.stringify(accountCache)}`);
 
 const reloadMarker = `smokeReload=${Date.now()}`;
 await command('Page.navigate', { url: `${baseUrl}/settings?${reloadMarker}` });
@@ -129,7 +131,7 @@ await evaluate(`history.back(); true`);
 await waitFor(`location.pathname==='/settings'&&Boolean(document.querySelector('[data-react-settings="true"]'))`, 'Dashboard browser Back to Settings');
 
 if (runtimeErrors.length) throw new Error(`Browser runtime errors: ${runtimeErrors.join(' | ')}`);
-const result = { root:true,firstLogin:true,reauth:true,livePreview:true,persistence:true,profile:true,security:true,reset:true,dashboard:true,back:true,reauthStatuses,runtimeErrors:runtimeErrors.length };
+const result = { root:true,preferencesAdapter:true,firstLogin:true,reauth:true,livePreview:true,persistence:true,accountCache:true,profile:true,security:true,reset:true,dashboard:true,back:true,reauthStatuses,runtimeErrors:runtimeErrors.length };
 await import('node:fs/promises').then(({ writeFile }) => writeFile(resultFile, JSON.stringify(result)));
 process.stdout.write(`${JSON.stringify(result)}\n`);
 socket.close();

@@ -2,9 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { useQuery } from '@tanstack/react-query';
 import type { RemoteeUser } from '../../lib/api';
 import type { DockerDashboard, SystemMetricsSnapshot } from '../dashboard/dashboard-api';
-import { normalizePreferences, settingsDefaults } from '../settings/settings-model';
-import type { UiPreferences } from '../settings/settings-api';
-import { useSettings } from '../settings/hooks/useSettings';
+import { useUiPreferences } from '../preferences/UiPreferencesProvider';
 import { notificationApi } from './notification-api';
 import { createNotificationState, notificationReducer, persistNotificationState } from './notification-model';
 import type { ChatNotificationInput, NotificationItem, RemoteeNotificationsApi } from './notification-types';
@@ -30,23 +28,8 @@ const NotificationContext = createContext<NotificationContextValue | null>(null)
 
 export function NotificationProvider({ user, children }: { user: RemoteeUser; children: ReactNode }) {
   const [state, dispatch] = useReducer(notificationReducer, user.username, createNotificationState);
-  const settingsQuery = useSettings();
-  const [preferences, setPreferences] = useState<UiPreferences>(() => normalizePreferences(window.RemoteeCommandBridge?.getUiSettings?.() as UiPreferences | undefined ?? settingsDefaults));
+  const { preferences } = useUiPreferences();
   const [activeScreen, setActiveScreen] = useState(() => screenFromPath(window.location.pathname));
-
-  useEffect(() => {
-    if (!settingsQuery.data) return;
-    setPreferences(normalizePreferences(settingsQuery.data.preferences));
-  }, [settingsQuery.data]);
-
-  useEffect(() => {
-    const sync = (event: Event) => {
-      const detail = (event as CustomEvent<{ preferences?: UiPreferences }>).detail;
-      if (detail?.preferences) setPreferences(normalizePreferences(detail.preferences));
-    };
-    window.addEventListener('remotee-ui-settings-change', sync);
-    return () => window.removeEventListener('remotee-ui-settings-change', sync);
-  }, []);
 
   useEffect(() => {
     const sync = () => setActiveScreen(screenFromPath(window.location.pathname));
