@@ -136,7 +136,8 @@ if (loginResult.status !== 200) throw new Error(`Login failed with status ${logi
 await command('Page.navigate', { url: `${baseUrl}/dashboard` });
 const dashboard = await waitFor(`(() => {
   const root = document.querySelector('#screen-root');
-  if (location.pathname !== '/dashboard' || root?.getAttribute('aria-busy') !== 'false') return null;
+  const page = root?.querySelector('[data-react-dashboard="true"]');
+  if (location.pathname !== '/dashboard' || root?.getAttribute('aria-busy') !== 'false' || !page) return null;
   return {
     shellCount: document.querySelectorAll('#app-shell').length,
     reactShell: document.querySelector('#app-shell')?.dataset.reactShell,
@@ -237,6 +238,102 @@ await waitFor(`Boolean(document.querySelector('#command-palette-backdrop #comman
 await evaluate(`document.querySelector('#command-palette-close').click(); true`);
 await waitFor(`!document.querySelector('#command-palette-backdrop')`, 'Command Palette close button');
 
+const feedback = await waitFor(`(() => {
+  const region=document.querySelector('#toast-region[data-react-feedback="true"]');
+  const backdrop=document.querySelector('#system-dialog-backdrop[data-react-feedback-dialog="true"]');
+  if(!region||!backdrop||!backdrop.classList.contains('hidden'))return null;
+  return {
+    reactAdapter:Boolean(window.RemoteeUIFeedback),
+    modalAdapter:Boolean(window.RemoteeModalHost),
+    toastAdapter:typeof window.systemToast==='function',
+    confirmAdapter:typeof window.systemConfirm==='function',
+    promptAdapter:typeof window.systemPrompt==='function',
+    legacyScript:performance.getEntriesByType('resource').some((entry)=>entry.name.includes('/assets/ui-feedback.js'))
+  };
+})()`, 'React Feedback Provider');
+if (!feedback.reactAdapter || !feedback.modalAdapter || !feedback.toastAdapter || !feedback.confirmAdapter || !feedback.promptAdapter || feedback.legacyScript) {
+  throw new Error(`Feedback ownership invalid: ${JSON.stringify(feedback)}`);
+}
+
+await evaluate(`window.systemToast('React feedback smoke','success',{duration:5000,title:'Feedback ready'}); true`);
+const feedbackToast = await waitFor(`(() => {
+  const item=document.querySelector('#toast-region .toast.success');
+  return item?.textContent.includes('React feedback smoke') ? {role:item.getAttribute('role'),title:item.querySelector('.toast-title')?.textContent||''} : null;
+})()`, 'React feedback toast');
+await evaluate(`document.querySelector('#toast-region .toast-close').click(); true`);
+await waitFor(`!document.querySelector('#toast-region .toast')`, 'React feedback toast dismiss');
+
+await evaluate(`(() => {
+  const trigger=document.querySelector('#command-palette-trigger');
+  trigger.focus();
+  window.__feedbackCancelResult='pending';
+  window.systemConfirm({title:'Cancel smoke',message:'Cancel this dialog?',confirmText:'Continue',tone:'warning'}).then((value)=>{window.__feedbackCancelResult=value;});
+  return true;
+})()`);
+const feedbackCancel = await waitFor(`(() => {
+  const backdrop=document.querySelector('#system-dialog-backdrop:not(.hidden)');
+  if(!backdrop||document.activeElement?.id!=='system-dialog-confirm'||!document.body.classList.contains('system-dialog-open'))return null;
+  return {title:document.querySelector('#system-dialog-title')?.textContent||'',focused:document.activeElement?.id||'',bodyLocked:true};
+})()`, 'React feedback cancel dialog');
+await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
+await waitFor(`document.querySelector('#system-dialog-backdrop')?.classList.contains('hidden')
+  && window.__feedbackCancelResult===false
+  && document.activeElement?.id==='command-palette-trigger'
+  && !document.body.classList.contains('system-dialog-open')`, 'React feedback cancel and focus restore');
+
+await evaluate(`(() => {
+  window.__feedbackQueueResults=[];
+  window.systemConfirm({title:'Queue confirm',message:'Run the first queued action?',confirmText:'Confirm',tone:'info'}).then((value)=>window.__feedbackQueueResults.push(value));
+  window.systemPrompt({title:'Queue prompt',message:'Enter the queued value.',label:'Value',value:'initial',required:true,confirmText:'Save'}).then((value)=>window.__feedbackQueueResults.push(value));
+  return true;
+})()`);
+await waitFor(`document.querySelector('#system-dialog-backdrop:not(.hidden) #system-dialog-title')?.textContent==='Queue confirm'`, 'first queued feedback dialog');
+await evaluate(`document.querySelector('#system-dialog-confirm').click(); true`);
+await waitFor(`document.querySelector('#system-dialog-backdrop:not(.hidden) #system-dialog-title')?.textContent==='Queue prompt'
+  && document.activeElement?.id==='system-dialog-input'`, 'second queued feedback dialog');
+await evaluate(`(() => {
+  const input=document.querySelector('#system-dialog-input');
+  const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+  setter.call(input,'queued-value');
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  document.querySelector('#system-dialog-confirm').click();
+  return true;
+})()`);
+await waitFor(`document.querySelector('#system-dialog-backdrop')?.classList.contains('hidden')
+  && JSON.stringify(window.__feedbackQueueResults)===JSON.stringify([true,'queued-value'])`, 'queued feedback results');
+
+const feedbackModalHost = await evaluate(`(() => {
+  const origin=document.createElement('button');
+  origin.id='feedback-modal-origin';
+  origin.textContent='origin';
+  document.body.append(origin);
+  const host=document.createElement('div');
+  host.id='feedback-modal-host';
+  host.className='hidden';
+  host.dataset.modalHost='';
+  host.setAttribute('aria-hidden','true');
+  host.innerHTML='<section id="feedback-modal-one" class="hidden" data-modal-panel tabindex="-1"><button id="feedback-modal-one-button">One</button></section><section id="feedback-modal-two" class="hidden" data-modal-panel tabindex="-1"><button id="feedback-modal-two-button">Two</button></section>';
+  document.body.append(host);
+  origin.focus();
+  window.RemoteeModalHost.open('feedback-modal-one',{focus:'#feedback-modal-one-button'});
+  return true;
+})()`);
+await waitFor(`document.body.classList.contains('domain-modal-open')
+  && document.querySelector('#feedback-modal-host')?.dataset.activeModalPanel==='feedback-modal-one'
+  && document.activeElement?.id==='feedback-modal-one-button'`, 'React modal host first panel');
+await evaluate(`window.RemoteeModalHost.open('feedback-modal-two',{focus:'#feedback-modal-two-button'}); true`);
+await waitFor(`document.querySelector('#feedback-modal-host')?.dataset.activeModalPanel==='feedback-modal-two'
+  && document.querySelector('#feedback-modal-one')?.classList.contains('hidden')
+  && document.activeElement?.id==='feedback-modal-two-button'`, 'React modal host stacked panel');
+await evaluate(`window.RemoteeModalHost.close('feedback-modal-two'); true`);
+await waitFor(`document.querySelector('#feedback-modal-host')?.dataset.activeModalPanel==='feedback-modal-one'
+  && !document.querySelector('#feedback-modal-one')?.classList.contains('hidden')`, 'React modal host stack restore');
+await evaluate(`window.RemoteeModalHost.close('feedback-modal-one'); true`);
+await waitFor(`document.querySelector('#feedback-modal-host')?.classList.contains('hidden')
+  && !document.body.classList.contains('domain-modal-open')
+  && document.activeElement?.id==='feedback-modal-origin'`, 'React modal host close and focus restore');
+await evaluate(`document.querySelector('#feedback-modal-host').remove(); document.querySelector('#feedback-modal-origin').remove(); true`);
+
 const themeBefore = await evaluate(`document.documentElement.dataset.theme`);
 await evaluate(`document.querySelector('#theme-toggle').click(); true`);
 const themeAfter = await waitFor(`document.documentElement.dataset.theme !== ${JSON.stringify(themeBefore)}
@@ -249,6 +346,6 @@ const sessionStatus = await evaluate(`fetch('/api/auth/me', {credentials:'same-o
 if (sessionStatus !== 401) throw new Error(`Logout session status is ${sessionStatus}, want 401`);
 if (browserErrors.length) throw new Error(`Browser runtime errors: ${browserErrors.join(' | ')}`);
 
-process.stdout.write(`${JSON.stringify({ dashboard, containers, commandPalette, containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, logout: true })}\n`);
+process.stdout.write(`${JSON.stringify({ dashboard, containers, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, logout: true })}\n`);
 socket.close();
 NODE

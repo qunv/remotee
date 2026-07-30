@@ -22,11 +22,11 @@ import {
 import { AuthenticatedShell } from '../shell/AuthenticatedShell';
 import { ApiError, authApi, type RemoteeUser } from '../../lib/api';
 import { requestSecurityReauthentication } from '../security/security-reauth';
+import { FeedbackProvider } from '../feedback/FeedbackProvider';
 
 const legacyScripts = [
   '/assets/i18n-catalog.js',
   '/assets/i18n.js',
-  '/assets/ui-feedback.js',
   '/assets/app.js',
 ] as const;
 
@@ -185,10 +185,10 @@ export function LegacyApplication() {
   }
 
   return (
-    <>
+    <FeedbackProvider>
       <AuthenticatedShell user={sessionQuery.data.user} />
       <div data-react-legacy-surfaces dangerouslySetInnerHTML={{ __html: legacySurfaces }} />
-    </>
+    </FeedbackProvider>
   );
 }
 

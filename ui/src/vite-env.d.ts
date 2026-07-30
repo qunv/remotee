@@ -75,6 +75,52 @@ interface RemoteeReactSecurity {
   requestReauthentication: () => Promise<void>;
 }
 
+interface RemoteeFeedbackToastOptions {
+  duration?: number;
+  title?: string;
+  icon?: 'check' | 'error' | 'warning' | 'info' | 'question';
+}
+
+interface RemoteeFeedbackConfirmOptions {
+  title?: string;
+  message?: string;
+  detail?: string;
+  kicker?: string;
+  confirmText?: string;
+  cancelText?: string;
+  tone?: 'danger' | 'warning' | 'info' | 'success';
+  icon?: 'check' | 'error' | 'warning' | 'info' | 'question';
+}
+
+interface RemoteeFeedbackPromptOptions extends RemoteeFeedbackConfirmOptions {
+  label?: string;
+  value?: string | number;
+  placeholder?: string;
+  required?: boolean;
+  multiline?: boolean;
+  inputType?: string;
+  min?: string | number;
+  max?: string | number;
+  step?: string | number;
+  hint?: string;
+  select?: boolean;
+}
+
+interface RemoteeFeedbackApi {
+  toast: (message: string, tone?: 'success' | 'error' | 'warning' | 'info', options?: RemoteeFeedbackToastOptions) => void;
+  confirm: (options?: RemoteeFeedbackConfirmOptions) => Promise<boolean>;
+  prompt: (options?: RemoteeFeedbackPromptOptions) => Promise<string | null>;
+}
+
+interface RemoteeModalHostApi {
+  open: (target: HTMLElement | string, options?: { focus?: string; replace?: boolean; unlockBody?: boolean }) => HTMLElement | null;
+  close: (target: HTMLElement | string, options?: { clearStack?: boolean; returnFocusSelector?: string; restoreFocus?: boolean }) => boolean;
+  closeHost: (target: HTMLElement | string, options?: { clearStack?: boolean; returnFocusSelector?: string; restoreFocus?: boolean }) => boolean;
+  isOpen: (target: HTMLElement | string) => boolean;
+  contains: (target: HTMLElement | string) => boolean;
+  syncBodyLock: () => void;
+}
+
 interface RemoteeCommandBridge {
   api?: <T = unknown>(path: string, options?: RequestInit) => Promise<T>;
   toast?: (message: string, type?: 'success' | 'warning' | 'error') => void;
@@ -137,6 +183,11 @@ declare global {
     RemoteeLegacyBootstrap?: (user?: RemoteeScreenUser) => Promise<void>;
     RemoteeReactScreens?: RemoteeReactScreens;
     RemoteeReactSecurity?: RemoteeReactSecurity;
+    RemoteeUIFeedback?: RemoteeFeedbackApi;
+    RemoteeModalHost?: RemoteeModalHostApi;
+    systemToast?: RemoteeFeedbackApi['toast'];
+    systemConfirm?: RemoteeFeedbackApi['confirm'];
+    systemPrompt?: RemoteeFeedbackApi['prompt'];
     RemoteeCommandBridge?: RemoteeCommandBridge;
   }
 }

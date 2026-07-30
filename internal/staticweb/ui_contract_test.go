@@ -119,6 +119,53 @@ func TestCommandPaletteIsOwnedByReactQuery(t *testing.T) {
 	}
 }
 
+func TestFeedbackRuntimeIsOwnedByReact(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	reactRoot := reactUIRoot(t)
+	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
+	legacyApplication := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "LegacyApplication.tsx")
+	vite := readUIFile(t, reactRoot, "vite.config.ts")
+	provider := readUIFile(t, filepath.Join(reactRoot, "src", "features", "feedback"), "FeedbackProvider.tsx")
+	modalHost := readUIFile(t, filepath.Join(reactRoot, "src", "features", "feedback"), "modal-host.ts")
+	feedbackCSS := readUIFile(t, filepath.Join(reactRoot, "src", "features", "feedback"), "feedback.css")
+
+	for _, marker := range []string{"FeedbackProvider", "window.RemoteeUIFeedback", "window.systemToast", "window.systemConfirm", "window.systemPrompt", "id=\"toast-region\"", "id=\"system-dialog-backdrop\"", "dialogQueueRef", "previousFocus", "event.key === 'Escape'", "event.key === 'Tab'"} {
+		if !strings.Contains(provider, marker) {
+			t.Errorf("React Feedback Provider missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHostApi", "domain-modal-open", "previousFocus", "data-modal-host"} {
+		if !strings.Contains(modalHost, marker) {
+			t.Errorf("typed React modal host missing %q", marker)
+		}
+	}
+	for _, marker := range []string{".toast-region", ".system-dialog-backdrop", "body.system-dialog-open", "toast-progress", "system-dialog-field"} {
+		if !strings.Contains(feedbackCSS, marker) {
+			t.Errorf("React feedback CSS missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"/assets/ui-feedback.js", "id=\"toast-region\""} {
+		if strings.Contains(legacyIndex, forbidden) || strings.Contains(legacyApplication, forbidden) || strings.Contains(vite, forbidden) {
+			t.Errorf("legacy feedback ownership still contains %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{".toast-region", ".system-dialog-backdrop", "body.system-dialog-open"} {
+		if strings.Contains(legacyStyles, forbidden) {
+			t.Errorf("legacy styles still contain feedback ownership %q", forbidden)
+		}
+	}
+	if !strings.Contains(legacyApplication, "<FeedbackProvider>") {
+		t.Error("authenticated application must mount the React Feedback Provider")
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "ui-feedback.js")); !os.IsNotExist(err) {
+		t.Fatal("active legacy feedback script must be retired")
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "retired", "ui-feedback.js")); err != nil {
+		t.Fatal("retired feedback script must remain available for migration history")
+	}
+}
+
 func TestReactFilesUsesTypedDialogHosts(t *testing.T) {
 	root := filepath.Join(reactUIRoot(t), "src", "features", "files")
 	dialog := readUIFile(t, filepath.Join(root, "components"), "FileWorkspaceDialog.tsx")
@@ -1553,7 +1600,8 @@ func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 	audit := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "activity", "components"), "AuditDetailDrawer.tsx")
 	securityReauth := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "security", "components"), "SecurityReauthDialog.tsx")
 	securityDialogs := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "security", "components"), "SecurityDialogFrame.tsx")
-	feedback := readUIFile(t, root, "ui-feedback.js")
+	feedback := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "feedback"), "FeedbackProvider.tsx")
+	modalHost := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "feedback"), "modal-host.ts")
 	chatComposer := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "chat", "components"), "MessageComposer.tsx")
 	chatDialogs := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "chat", "components"), "NewConversationDialog.tsx") + readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "chat", "components"), "EditMessageDialog.tsx")
 	containers := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "containers"), "ContainersPage.tsx")
@@ -1568,7 +1616,8 @@ func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 		"AuditDetailDrawer.tsx":    {audit, []string{"previousFocus", "keyboardEvent.key !== 'Escape'", "stopImmediatePropagation", "react-domain-modal-open"}},
 		"SecurityReauthDialog.tsx": {securityReauth, []string{"previousFocus", "event.key !== 'Escape'", "subscribeSecurityReauthentication", "data-react-security-reauth"}},
 		"SecurityDialogFrame.tsx":  {securityDialogs, []string{"previousFocus", "event.key === 'Escape'", "role=\"dialog\"", "aria-modal=\"true\""}},
-		"ui-feedback.js":           {feedback, []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHost"}},
+		"FeedbackProvider.tsx":     {feedback, []string{"previousFocus", "event.key === 'Escape'", "event.key === 'Tab'", "system-dialog-open", "dialogQueueRef"}},
+		"modal-host.ts":            {modalHost, []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHostApi", "previousFocus"}},
 	} {
 		for _, marker := range contract.markers {
 			if !strings.Contains(contract.source, marker) {

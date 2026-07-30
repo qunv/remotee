@@ -58,7 +58,6 @@ function legacyCompatibilityPlugin(): Plugin {
         'i18n-catalog.js', 'i18n.js', 'login.css',
         'login.js', 'motion.css', 'quality.css',
         'shell.css', 'styles.css', 'tokens.css',
-        'ui-feedback.js',
       ];
       await Promise.all(rootAssets.map((name) => cp(resolve(legacyRoot, name), resolve(assetsRoot, name))));
       await Promise.all([
