@@ -56,7 +56,7 @@ func TestReactTechnologyStackContract(t *testing.T) {
 		"src/main.tsx":                                                           {"createRoot", "QueryClientProvider"},
 		"src/features/login/LoginPage.tsx":                                       {"useMutation", "authApi.login", "lucide-react"},
 		"src/lib/api.ts":                                                         {"reauthRequired", "requestSecurityReauthentication", "REAUTH_UNAVAILABLE", "apiRequest<T>(path, options, true)"},
-		"src/features/shell/AuthenticatedShell.tsx":                              {"id=\"app-shell\"", "id=\"screen-root\"", "<ChatShellProvider", "<Sidebar", "<Topbar", "<FriendsSidebar", "<SecurityReauthDialog", "<CommandPalette", "memo(function ScreenHost"},
+		"src/features/shell/AuthenticatedShell.tsx":                              {"id=\"app-shell\"", "id=\"screen-root\"", "<NotificationProvider", "<ChatShellProvider", "<Sidebar", "<Topbar", "<FriendsSidebar", "<SecurityReauthDialog", "<CommandPalette", "memo(function ScreenHost"},
 		"src/features/shell/Sidebar.tsx":                                         {"data-screen={item.screen}", "id=\"logout-button\"", "navigationGroups"},
 		"src/features/shell/Topbar.tsx":                                          {"id=\"page-kicker\"", "id=\"page-title\"", "id=\"command-palette-trigger\"", "lucide-react"},
 		"src/features/shell/FriendsSidebar.tsx":                                  {"id=\"friends-sidebar\"", "id=\"friends-search\""},
@@ -68,6 +68,11 @@ func TestReactTechnologyStackContract(t *testing.T) {
 		"src/features/feedback/FeedbackProvider.tsx":                             {"window.RemoteeUIFeedback", "window.systemToast", "window.systemConfirm", "window.systemPrompt", "system-dialog-backdrop", "toast-region", "dialogQueueRef", "useLayoutEffect"},
 		"src/features/feedback/feedback-types.ts":                                {"RemoteeFeedbackApi", "FeedbackPromptOptions", "RemoteeModalHostApi"},
 		"src/features/feedback/modal-host.ts":                                    {"createModalHost", "modalHostState", "modalFocusableSelector", "domain-modal-open"},
+		"src/features/notifications/NotificationProvider.tsx":                   {"useQuery", "notificationApi.health", "refetchInterval", "window.RemoteeNotifications", "remotee-navigation-change", "remotee-ui-settings-change"},
+		"src/features/notifications/NotificationCenter.tsx":                     {"data-react-notification-center", "data-react-health-status", "id=\"notification-panel\"", "id=\"notification-list\"", "data-notification-pin"},
+		"src/features/notifications/notification-api.ts":                        {"apiRequest", "/api/dashboard", "/api/system/metrics", "Promise.allSettled", "signal"},
+		"src/features/notifications/notification-model.ts":                      {"notificationReducer", "transitionCondition", "metricConditionLevel", "notificationMaxItems", "window.localStorage"},
+		"src/features/notifications/notification-types.ts":                      {"NotificationItem", "NotificationConditionLevel", "RemoteeNotificationsApi"},
 		"src/features/dashboard/DashboardPage.tsx":                               {"useQuery", "data-react-dashboard", "MetricChart", "GaugeCard"},
 		"src/features/dashboard/dashboard-model.ts":                              {"defaultPreferences", "buildAttention", "severityFor"},
 		"src/features/dashboard/components/DashboardSummary.tsx":                 {"HealthBanner", "WorkloadTable", "AttentionList"},
@@ -170,10 +175,16 @@ func TestReactTechnologyStackContract(t *testing.T) {
 		}
 	}
 
-	shellFiles := []string{"AuthenticatedShell.tsx", "Sidebar.tsx", "Topbar.tsx", "FriendsSidebar.tsx"}
+	shellFiles := []string{
+		filepath.Join("shell", "AuthenticatedShell.tsx"),
+		filepath.Join("shell", "Sidebar.tsx"),
+		filepath.Join("shell", "Topbar.tsx"),
+		filepath.Join("shell", "FriendsSidebar.tsx"),
+		filepath.Join("notifications", "NotificationCenter.tsx"),
+	}
 	var shellSource strings.Builder
 	for _, name := range shellFiles {
-		source, err := os.ReadFile(filepath.Join(root, "src", "features", "shell", name))
+		source, err := os.ReadFile(filepath.Join(root, "src", "features", name))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -166,6 +166,68 @@ func TestFeedbackRuntimeIsOwnedByReact(t *testing.T) {
 	}
 }
 
+func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	reactRoot := reactUIRoot(t)
+	featureRoot := filepath.Join(reactRoot, "src", "features", "notifications")
+	provider := readUIFile(t, featureRoot, "NotificationProvider.tsx")
+	component := readUIFile(t, featureRoot, "NotificationCenter.tsx")
+	api := readUIFile(t, featureRoot, "notification-api.ts")
+	model := readUIFile(t, featureRoot, "notification-model.ts")
+	styles := readUIFile(t, featureRoot, "notifications.css")
+	shell := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "AuthenticatedShell.tsx")
+	legacyApp := readUIFile(t, legacyRoot, "app.js")
+	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
+
+	for _, marker := range []string{"useQuery", "notificationApi.health", "refetchInterval", "refetchIntervalInBackground", "window.RemoteeNotifications", "remotee-navigation-change", "remotee-ui-settings-change", "remotee-react-chat-open-pip", "persistNotificationState"} {
+		if !strings.Contains(provider, marker) {
+			t.Errorf("React Notification Provider missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"data-react-notification-center", "data-react-health-status", `id="notification-button"`, `id="notification-panel"`, `id="notification-list"`, "notification-show-all", "data-notification-pin"} {
+		if !strings.Contains(component, marker) {
+			t.Errorf("React Notification Center missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/dashboard", "/api/system/metrics"} {
+		if !strings.Contains(api, endpoint) {
+			t.Errorf("typed notification health API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"notificationReducer", "createNotificationState", "persistNotificationState", "transitionCondition", "metricConditionLevel", "notificationMaxItems", "remotee-notifications", "primary-network", "metrics-connection"} {
+		if !strings.Contains(model, marker) {
+			t.Errorf("notification model missing %q", marker)
+		}
+	}
+	for _, marker := range []string{".notification-center", ".notification-panel", ".notification-item", ".notification-item.notification-chat", `:root[data-theme="dark"]`, "@media (max-width: 900px)"} {
+		if !strings.Contains(styles, marker) {
+			t.Errorf("React Notification Center CSS missing %q", marker)
+		}
+	}
+	if !strings.Contains(shell, "<NotificationProvider") {
+		t.Error("authenticated shell must mount NotificationProvider")
+	}
+	for _, forbidden := range []string{"notificationStorageKey", "renderNotifications", "startHealthNotificationPolling", "monitorSystemNotifications", "monitorDockerNotifications", "notificationConditions", "notificationOpen", "state.notifications", "healthNotificationTimer"} {
+		if strings.Contains(legacyApp, forbidden) {
+			t.Errorf("legacy app still contains Notification Center ownership %q", forbidden)
+		}
+	}
+	for _, bridge := range []string{"RemoteeNotifications?.notifyChat", "RemoteeNotifications?.reportDocker", "RemoteeNotifications?.reportMetrics", "RemoteeNotifications?.reportMetricsError", "remotee-navigation-change"} {
+		if !strings.Contains(legacyApp, bridge) {
+			t.Errorf("legacy compatibility bridge missing %q", bridge)
+		}
+	}
+	if strings.Contains(legacyIndex, `id="notification-center"`) {
+		t.Error("legacy index must not mount Notification Center markup")
+	}
+	for _, forbidden := range []string{".notification-center {", ".notification-panel {", ".notification-item {", ".notification-pin {"} {
+		if strings.Contains(legacyStyles, forbidden) {
+			t.Errorf("legacy styles still contain Notification Center ownership %q", forbidden)
+		}
+	}
+}
+
 func TestReactFilesUsesTypedDialogHosts(t *testing.T) {
 	root := filepath.Join(reactUIRoot(t), "src", "features", "files")
 	dialog := readUIFile(t, filepath.Join(root, "components"), "FileWorkspaceDialog.tsx")
@@ -347,7 +409,7 @@ func TestChatDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("React Chat typing lifecycle missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'chat'", "RemoteeReactScreens?.unmountChat", "RemoteeReactScreens?.refreshChat", "RemoteeReactScreens?.openChatPip", "RemoteeReactScreens?.startDirectChat", "notifyChat:"} {
+	for _, marker := range []string{"reactScreen: 'chat'", "RemoteeReactScreens?.unmountChat", "RemoteeReactScreens?.refreshChat", "RemoteeReactScreens?.startDirectChat", "notifyChat:", "RemoteeNotifications?.notifyChat"} {
 		if !strings.Contains(legacy, marker) {
 			t.Errorf("legacy Chat bridge missing %q", marker)
 		}

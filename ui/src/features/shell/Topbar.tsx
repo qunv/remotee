@@ -1,5 +1,6 @@
-import { Bell, Moon, Search, Users } from 'lucide-react';
+import { Moon, Search, Users } from 'lucide-react';
 import { ChatQuickCenter } from '../chat/components/ChatQuickCenter';
+import { NotificationCenter, OperationsStatus } from '../notifications/NotificationCenter';
 import type { ScreenName } from './navigation';
 import { screenHeadings } from './navigation';
 
@@ -29,10 +30,7 @@ export function Topbar({ activeScreen, onOpenCommandPalette }: { activeScreen: S
       </button>
 
       <div className="topbar-actions">
-        <div className="operations-status">
-          <span id="docker-status" className="status-chip neutral" data-i18n="shell.checkingSystem">● Đang kiểm tra hệ thống</span>
-          <small id="workspace-updated-at" data-i18n="shell.noUpdates">Chưa cập nhật</small>
-        </div>
+        <OperationsStatus />
         <ChatQuickCenter />
         <FriendsQuickCenter />
         <NotificationCenter />
@@ -56,22 +54,6 @@ function FriendsQuickCenter() {
         <div className="notification-heading"><div><p className="eyebrow">CONTACTS</p><h3 id="friends-quick-title">Bạn bè</h3></div><span id="friends-quick-unread" className="notification-unread-label">0 mới</span></div>
         <div id="friends-quick-list" className="friends-quick-list" />
         <div className="notification-footer"><button className="notification-show-all" type="button" data-open-friends-sidebar>Mở danh sách đầy đủ</button></div>
-      </section>
-    </div>
-  );
-}
-
-function NotificationCenter() {
-  return (
-    <div id="notification-center" className="notification-center">
-      <button id="notification-button" className="notification-button" type="button" aria-label="Thông báo" aria-controls="notification-panel" aria-expanded="false">
-        <Bell aria-hidden="true" />
-        <span id="notification-dot" className="notification-dot hidden" aria-hidden="true" />
-      </button>
-      <section id="notification-panel" className="notification-panel hidden" aria-labelledby="notification-title">
-        <div className="notification-heading"><div><p className="eyebrow">SERVER &amp; MESSAGES</p><h3 id="notification-title">Thông báo</h3></div><span id="notification-unread-label" className="notification-unread-label">0 mới</span></div>
-        <div id="notification-list" className="notification-list" role="list" />
-        <div className="notification-footer"><button id="notification-show-all" className="notification-show-all" type="button">Xem toàn bộ</button></div>
       </section>
     </div>
   );

@@ -1,6 +1,5 @@
-const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
+const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false };
 let redirectingToLogin = false;
-let healthNotificationTimer = null;
 let friendsRequest = null;
 let friendsLoaded = false;
 let friendsQuickOpen = false;
@@ -26,7 +25,6 @@ let pageOverscrollTouchY = null;
 let pageOverscrollTouchScrollable = false;
 let userSettingsSaveTimer = null;
 let userSettingsSaveGeneration = 0;
-let workspaceUpdatedAt = null;
 const friendActionsInFlight = new Set();
 
 const $ = (selector) => document.querySelector(selector);
@@ -92,11 +90,8 @@ const screenScriptPromises = new Map();
 const themeStorageKey = 'remotee-theme';
 const transferStateStorageKey = 'remotee-transfer-state';
 const fileViewStorageKey = 'remotee-file-view';
-const notificationStorageKeyPrefix = 'remotee-notifications';
 const preferenceMaxAgeSeconds = 365 * 24 * 60 * 60;
 const transferStateMaxAgeMs = 30 * 60 * 1000;
-const notificationPreviewSize = 4;
-const notificationMaxItems = 50;
 const friendAcceptanceLifetimeMs = 2 * 60 * 60 * 1000;
 const uiSettingsStorageKey = 'remotee-ui-settings';
 const uiSettingsOwnerStorageKey = 'remotee-ui-settings-owner';
@@ -253,10 +248,7 @@ function applyUiSettings(restartPolling = false, source = 'legacy') {
   applyTheme(preferredTheme(), false);
   window.RemoteeI18n?.setLanguage(uiSettings.language);
   if (!uiSettings.showContacts) closeFriendsSidebar();
-  if (restartPolling && state.user) {
-    startHealthNotificationPolling();
-    if (isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
-  }
+  if (restartPolling && state.user && isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
   broadcastUiSettingsChange(source);
 }
 
@@ -383,238 +375,6 @@ function formatRate(value) { return `${formatBytes(value)}/s`; }
 function percent(value) { return Math.max(0, Math.min(100, Number(value) || 0)); }
 function formatUptime(value) { const totalMinutes = Math.max(0, Math.floor((Number(value) || 0) / 60)); const days = Math.floor(totalMinutes / 1440); const hours = Math.floor((totalMinutes % 1440) / 60); const minutes = totalMinutes % 60; return [days ? tr('time.days', { count: days }) : '', hours ? tr('time.hours', { count: hours }) : '', tr('time.minutes', { count: minutes })].filter(Boolean).join(' '); }
 
-function notificationStorageKey() {
-  return `${notificationStorageKeyPrefix}:${state.user?.username || 'guest'}`;
-}
-
-function persistNotifications() {
-  if (!state.user) return;
-  try {
-    window.localStorage.setItem(notificationStorageKey(), JSON.stringify({ items: state.notifications, conditions: state.notificationConditions }));
-  } catch (_) { /* Notification persistence is optional. */ }
-}
-
-function restoreNotifications() {
-  state.notifications = [];
-  state.notificationConditions = {};
-  state.notificationOpen = false;
-  state.notificationShowAll = false;
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(notificationStorageKey()) || '{}');
-    if (Array.isArray(saved.items)) {
-      state.notifications = saved.items.filter((item) => item && item.id && item.title && Number.isFinite(Number(item.createdAt)) && !Number.isNaN(new Date(Number(item.createdAt)).getTime())).slice(0, notificationMaxItems).map((item) => ({
-        id: String(item.id),
-        condition: String(item.condition || ''),
-        type: item.type === 'chat' ? 'chat' : 'system',
-        conversationId: Number(item.conversationId) || 0,
-        title: String(item.title).slice(0, 160),
-        message: String(item.message || '').slice(0, 500),
-        severity: ['critical', 'warning', 'resolved', 'message'].includes(item.severity) ? item.severity : 'warning',
-        createdAt: Number(item.createdAt),
-        read: Boolean(item.read),
-        pinned: Boolean(item.pinned)
-      }));
-    }
-    if (saved.conditions && typeof saved.conditions === 'object' && !Array.isArray(saved.conditions)) {
-      state.notificationConditions = Object.fromEntries(Object.entries(saved.conditions).filter(([, level]) => ['normal', 'warning', 'critical'].includes(level)));
-    }
-  } catch (_) { /* Invalid saved notifications are ignored. */ }
-  renderNotifications();
-}
-
-function notificationTime(value) {
-  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - Number(value)) / 1000));
-  if (elapsedSeconds < 60) return 'Vừa xong';
-  if (elapsedSeconds < 3600) return `${Math.floor(elapsedSeconds / 60)} phút trước`;
-  if (elapsedSeconds < 86400) return `${Math.floor(elapsedSeconds / 3600)} giờ trước`;
-  return dateTime(value);
-}
-
-function updateNotificationBell() {
-  const button = $('#notification-button');
-  const dot = $('#notification-dot');
-  const unreadLabel = $('#notification-unread-label');
-  if (!button || !dot || !unreadLabel) return;
-  const unreadCount = state.notifications.filter((item) => !item.read).length;
-  dot.classList.toggle('hidden', unreadCount === 0);
-  button.classList.toggle('has-unread', unreadCount > 0);
-  button.setAttribute('aria-label', unreadCount ? `Thông báo, ${unreadCount} chưa đọc` : 'Thông báo, không có tin mới');
-  unreadLabel.textContent = `${unreadCount} mới`;
-}
-
-function renderNotifications() {
-  const list = $('#notification-list');
-  const showAllButton = $('#notification-show-all');
-  if (!list || !showAllButton) return;
-  const visibleItems = state.notificationShowAll ? state.notifications : state.notifications.slice(0, notificationPreviewSize);
-  list.innerHTML = visibleItems.length ? visibleItems.map((item) => {
-    if (item.type === 'chat' && item.conversationId) {
-      return `<button class="notification-item notification-chat ${item.read ? '' : 'is-unread'}" type="button" data-chat-notification="${item.conversationId}">
-        <span class="notification-severity" aria-hidden="true">✉</span>
-        <span class="notification-content"><span class="notification-item-heading"><strong>${escapeHtml(item.title)}</strong></span><p>${escapeHtml(item.message)}</p><time datetime="${new Date(item.createdAt).toISOString()}">${escapeHtml(notificationTime(item.createdAt))} · Mở trò chuyện</time></span>
-      </button>`;
-    }
-    const severityLabel = item.severity === 'critical' ? 'Nguy cấp' : item.severity === 'warning' ? 'Cảnh báo' : 'Đã phục hồi';
-    const severityIcon = item.severity === 'resolved' ? '✓' : '!';
-    return `<article class="notification-item severity-${item.severity} ${item.read ? '' : 'is-unread'} ${item.pinned ? 'is-pinned' : ''}" role="listitem">
-      <span class="notification-severity" aria-label="${severityLabel}">${severityIcon}</span>
-      <div class="notification-content"><div class="notification-item-heading"><strong>${escapeHtml(item.title)}</strong><button class="notification-pin" type="button" data-notification-pin="${escapeHtml(item.id)}" aria-label="${item.pinned ? 'Bỏ đánh dấu' : 'Đánh dấu'} ${escapeHtml(item.title)}" aria-pressed="${item.pinned}"><span aria-hidden="true">${item.pinned ? '★' : '☆'}</span></button></div><p>${escapeHtml(item.message)}</p><time datetime="${new Date(item.createdAt).toISOString()}">${escapeHtml(notificationTime(item.createdAt))}</time></div>
-    </article>`;
-  }).join('') : '<div class="notification-empty"><span aria-hidden="true">✓</span><strong>Server đang ổn định</strong><p>Chưa ghi nhận trạng thái bất thường.</p></div>';
-  const hasMore = state.notifications.length > notificationPreviewSize;
-  showAllButton.classList.toggle('hidden', !hasMore);
-  showAllButton.closest('.notification-footer')?.classList.toggle('hidden', !hasMore);
-  showAllButton.textContent = state.notificationShowAll ? 'Thu gọn' : `Xem toàn bộ (${state.notifications.length})`;
-  updateNotificationBell();
-}
-
-function closeNotificationPanel() {
-  state.notificationOpen = false;
-  state.notificationShowAll = false;
-  $('#notification-panel')?.classList.add('hidden');
-  $('#notification-button')?.setAttribute('aria-expanded', 'false');
-}
-
-function markNotificationsRead() {
-  let changed = false;
-  state.notifications.forEach((item) => {
-    if (!item.read) { item.read = true; changed = true; }
-  });
-  if (changed) persistNotifications();
-  updateNotificationBell();
-}
-
-function toggleNotificationPanel() {
-  if (state.notificationOpen) {
-    closeNotificationPanel();
-    return;
-  }
-  state.notificationOpen = true;
-  $('#notification-panel')?.classList.remove('hidden');
-  $('#notification-button')?.setAttribute('aria-expanded', 'true');
-  renderNotifications();
-  markNotificationsRead();
-}
-
-function togglePinnedNotification(id) {
-  const item = state.notifications.find((notification) => notification.id === id);
-  if (!item) return;
-  item.pinned = !item.pinned;
-  persistNotifications();
-  renderNotifications();
-}
-
-function addNotification({ condition, title, message, severity, createdAt = Date.now(), type = 'system', conversationId = 0, id = '' }) {
-  const notification = {
-    id: id || `${condition}-${createdAt}-${Math.random().toString(36).slice(2, 7)}`,
-    condition,
-    type,
-    conversationId,
-    title,
-    message,
-    severity,
-    createdAt,
-    read: state.notificationOpen,
-    pinned: false
-  };
-  state.notifications.unshift(notification);
-  const pinned = state.notifications.filter((item) => item.pinned);
-  const recent = state.notifications.filter((item) => !item.pinned).slice(0, Math.max(0, notificationMaxItems - pinned.length));
-  state.notifications = [...pinned, ...recent].sort((left, right) => right.createdAt - left.createdAt).slice(0, notificationMaxItems);
-  persistNotifications();
-  renderNotifications();
-}
-
-function notificationSeverityRank(level) {
-  return level === 'critical' ? 2 : level === 'warning' ? 1 : 0;
-}
-
-function updateNotificationCondition(condition, nextLevel, createNotification) {
-  const previousLevel = state.notificationConditions[condition];
-  if (previousLevel === nextLevel) return;
-  state.notificationConditions[condition] = nextLevel;
-  if (nextLevel === 'normal' && previousLevel === undefined) {
-    persistNotifications();
-    return;
-  }
-  const isEscalation = notificationSeverityRank(nextLevel) > notificationSeverityRank(previousLevel);
-  const isRecovery = nextLevel === 'normal' && previousLevel && previousLevel !== 'normal';
-  if (isEscalation || isRecovery) addNotification({ condition, ...createNotification(nextLevel, previousLevel) });
-  else persistNotifications();
-}
-
-function metricConditionLevel(value, previousLevel) {
-  const warning = uiSettings.warningThreshold;
-  const critical = uiSettings.criticalThreshold;
-  if (value >= critical) return 'critical';
-  if (value >= warning) return 'warning';
-  if (previousLevel === 'critical' && value >= critical - 5) return 'critical';
-  if (previousLevel === 'warning' && value >= warning - 5) return 'warning';
-  return 'normal';
-}
-
-function monitorDockerNotifications(docker) {
-  const isAvailable = Boolean(docker?.available);
-  updateNotificationCondition('docker-engine', isAvailable ? 'normal' : 'critical', (level) => level === 'normal' ? {
-    title: 'Docker Engine đã kết nối lại',
-    message: 'Kết nối tới Docker daemon đã hoạt động bình thường.',
-    severity: 'resolved'
-  } : {
-    title: 'Không thể kết nối Docker Engine',
-    message: docker?.message || 'Docker daemon không phản hồi.',
-    severity: 'critical'
-  });
-}
-
-function monitorSystemNotifications(data) {
-  const observedAt = Number(data.sampledAt) || Date.now();
-  const definitions = [
-    { key: 'cpu', label: 'CPU', value: percent(data.cpu?.usagePercent) },
-    { key: 'memory', label: 'RAM', value: percent(data.memory?.usagePercent) },
-    { key: 'disk-load', label: 'I/O đĩa', value: percent(data.disk?.loadPercent) },
-    { key: 'disk-usage', label: 'Dung lượng đĩa', value: percent(data.disk?.usagePercent) }
-  ];
-  definitions.forEach(({ key, label, value }) => {
-    const nextLevel = metricConditionLevel(value, state.notificationConditions[key]);
-    updateNotificationCondition(key, nextLevel, (level) => {
-      if (level === 'normal') return { title: `${label} đã trở lại bình thường`, message: `${label} hiện ở mức ${value.toFixed(1)}%.`, severity: 'resolved', createdAt: observedAt };
-      const threshold = level === 'critical' ? 90 : 75;
-      return { title: `${label} ${level === 'critical' ? 'ở mức nguy cấp' : 'đang tải cao'}`, message: `${label} đang ở mức ${value.toFixed(1)}%, vượt ngưỡng ${threshold}%.`, severity: level, createdAt: observedAt };
-    });
-  });
-
-  const interfaces = Array.isArray(data.network?.interfaces) ? data.network.interfaces : [];
-  const primaryInterfaces = interfaces.filter((item) => item.primary);
-  const failedNetworkStates = new Set(['down', 'lowerlayerdown', 'notpresent']);
-  const primaryNetworkDown = primaryInterfaces.length > 0 && primaryInterfaces.every((item) => failedNetworkStates.has(String(item.state).toLowerCase()));
-  updateNotificationCondition('primary-network', primaryNetworkDown ? 'critical' : 'normal', (level) => level === 'normal' ? {
-    title: 'Kết nối mạng chính đã phục hồi',
-    message: 'Ít nhất một interface mạng chính đã hoạt động trở lại.',
-    severity: 'resolved',
-    createdAt: observedAt
-  } : {
-    title: 'Kết nối mạng chính bị gián đoạn',
-    message: `Interface ${primaryInterfaces.map((item) => item.name).join(', ')} không ở trạng thái hoạt động.`,
-    severity: 'critical',
-    createdAt: observedAt
-  });
-
-  updateNotificationCondition('metrics-connection', 'normal', () => ({
-    title: 'Dữ liệu giám sát đã phục hồi',
-    message: 'Remotee đã nhận lại dữ liệu tài nguyên hệ thống.',
-    severity: 'resolved',
-    createdAt: observedAt
-  }));
-}
-
-function monitorMetricsConnectionFailure(message) {
-  updateNotificationCondition('metrics-connection', 'critical', () => ({
-    title: 'Mất kết nối dữ liệu giám sát',
-    message: message || 'Không thể nhận dữ liệu tài nguyên hệ thống.',
-    severity: 'critical'
-  }));
-}
-
 function setFriendsSidebarOpen(open) {
   state.friendsSidebarOpen = Boolean(open);
   $('#friends-sidebar')?.classList.toggle('is-open', state.friendsSidebarOpen);
@@ -693,7 +453,6 @@ function toggleFriendsQuickPanel() {
   $('#friends-sidebar-button')?.setAttribute('aria-expanded', String(friendsQuickOpen));
   if (friendsQuickOpen) {
     closeFriendsSidebar();
-    closeNotificationPanel();
     if (typeof closeChatQuickPanel === 'function') closeChatQuickPanel();
     renderFriendsQuickPanel();
     markFriendAcceptancesRead();
@@ -704,7 +463,6 @@ function toggleFriendsSidebar() {
   setFriendsSidebarOpen(!state.friendsSidebarOpen);
   if (state.friendsSidebarOpen) {
     closeFriendsQuickPanel();
-    closeNotificationPanel();
     if (typeof closeChatQuickPanel === 'function') closeChatQuickPanel();
     markFriendAcceptancesRead();
   }
@@ -1030,7 +788,6 @@ function showLogin() {
   stopFileVolumePolling();
   resetFriendsLoading();
   presenceRevision += 1;
-  stopHealthNotificationPolling();
   state.user = null;
   state.mountedScreen = null;
   state.screenVersion += 1;
@@ -1073,7 +830,6 @@ async function showApp(user) {
     applyUiSettings();
   }
 
-  restoreNotifications();
   $('#boot-screen')?.classList.add('hidden');
   $('#app-shell').classList.remove('hidden');
   syncWorkspaceContext();
@@ -1097,7 +853,6 @@ async function showApp(user) {
     navigationOptions.fileVolumeId = fileVolumeFromLocation();
   }
   await navigate(screen, navigationOptions);
-  startHealthNotificationPolling();
   loadInitialFriends();
   if (settingsLoadError) toast(`Không thể đồng bộ cài đặt từ database: ${settingsLoadError.message}`);
 }
@@ -1257,6 +1012,7 @@ async function navigate(screen, options = {}) {
   if (historyMode === 'push' && currentPath !== targetPath) window.history.pushState(historyState, '', targetPath);
   state.screen = screen;
   state.profileId = requestedProfileId;
+  window.dispatchEvent(new CustomEvent('remotee-navigation-change', { detail: { screen } }));
   if (screen === 'files') {
     state.filePath = requestedFilePath;
     state.fileVolumeId = requestedFileVolumeId;
@@ -1413,52 +1169,6 @@ function syncWorkspaceContext() {
     server.title = hostname;
   }
   $('#app-shell')?.setAttribute('data-role', state.user?.role || 'viewer');
-}
-
-function markWorkspaceUpdated(value = new Date()) {
-  const target = $('#workspace-updated-at');
-  if (!target) return;
-  const date = value instanceof Date ? value : new Date(value);
-  workspaceUpdatedAt = Number.isNaN(date.getTime()) ? null : date;
-  target.textContent = Number.isNaN(date.getTime())
-    ? tr('shell.unknownTime')
-    : tr('time.updatedAt', { time: window.RemoteeI18n?.formatDate(date, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) || date.toLocaleTimeString(currentLocale()) });
-}
-
-function setDockerStatus(online, message = '') {
-  const element = $('#docker-status');
-  if (!element) return;
-  element.className = `status-chip ${online ? 'online' : 'offline'}`;
-  element.textContent = online ? '● Docker online' : `● ${message || 'Docker offline'}`;
-  markWorkspaceUpdated();
-}
-
-async function openDashboardStack(id) {
-  await navigate('containers');
-  if (isMounted('containers')) window.RemoteeReactScreens?.openStack?.(Number(id));
-}
-
-function stopHealthNotificationPolling() {
-  if (healthNotificationTimer) window.clearInterval(healthNotificationTimer);
-  healthNotificationTimer = null;
-}
-
-function startHealthNotificationPolling() {
-  stopHealthNotificationPolling();
-  healthNotificationTimer = window.setInterval(async () => {
-    if (!state.user || document.hidden || state.screen === 'dashboard') return;
-    const [dashboardResult, metricsResult] = await Promise.allSettled([api('/api/dashboard'), api('/api/system/metrics')]);
-    if (!state.user) return;
-    if (dashboardResult.status === 'fulfilled') monitorDockerNotifications(dashboardResult.value.docker);
-    markWorkspaceUpdated();
-    if (metricsResult.status === 'fulfilled' && metricsResult.value.available) {
-      state.systemMetrics = metricsResult.value;
-      monitorSystemNotifications(metricsResult.value);
-    } else {
-      const message = metricsResult.status === 'rejected' ? metricsResult.reason?.message : 'Máy chủ không cung cấp được dữ liệu tài nguyên hệ thống.';
-      monitorMetricsConnectionFailure(message);
-    }
-  }, uiSettings.healthRefreshSeconds * 1000);
 }
 
 function fileApiUrl(path, parameters = {}) {
@@ -4006,24 +3716,6 @@ document.addEventListener('click', async (event) => {
   if (dismissAcceptance) dismissFriendAcceptance(Number(dismissAcceptance.dataset.dismissFriendAcceptance), dismissAcceptance);
   if (state.friendsSidebarOpen && !isFriendsInteraction) closeFriendsSidebar();
   if (friendsQuickOpen && !isFriendsQuickInteraction) closeFriendsQuickPanel();
-  const isNotificationInteraction = Boolean(event.target.closest('#notification-center'));
-  if (event.target.closest('#notification-button')) toggleNotificationPanel();
-  const pinnedNotification = event.target.closest('[data-notification-pin]');
-  if (pinnedNotification) togglePinnedNotification(pinnedNotification.dataset.notificationPin);
-  const chatNotification = event.target.closest('[data-chat-notification]');
-  if (chatNotification) {
-    const item = state.notifications.find((notification) => notification.type === 'chat' && Number(notification.conversationId) === Number(chatNotification.dataset.chatNotification));
-    if (item) item.read = true;
-    persistNotifications();
-    renderNotifications();
-    closeNotificationPanel();
-    window.RemoteeReactScreens?.openChatPip?.(Number(chatNotification.dataset.chatNotification));
-  }
-  if (event.target.closest('#notification-show-all')) {
-    state.notificationShowAll = !state.notificationShowAll;
-    renderNotifications();
-  }
-  if (state.notificationOpen && !isNotificationInteraction) closeNotificationPanel();
   const dashboardStack = event.target.closest('[data-dashboard-stack-id]');
   if (dashboardStack) { event.preventDefault(); await openDashboardStack(Number(dashboardStack.dataset.dashboardStackId)); return; }
   const nav = event.target.closest('[data-screen]');
@@ -4335,10 +4027,6 @@ document.addEventListener('keydown', (event) => {
     closeFriendsQuickPanel();
     $('#friends-sidebar-button')?.focus();
   }
-  if (event.key === 'Escape' && state.notificationOpen) {
-    closeNotificationPanel();
-    $('#notification-button')?.focus();
-  }
 });
 
 $('#logout-button').addEventListener('click', logout);
@@ -4508,7 +4196,6 @@ document.addEventListener('remotee-language-change', () => {
   }
   applyTheme(preferredTheme(), false);
   if (state.user) syncWorkspaceContext();
-  if (workspaceUpdatedAt) markWorkspaceUpdated(workspaceUpdatedAt);
   if (isMounted('settings')) void window.RemoteeReactScreens?.refreshSettings?.();
   if (isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
   if (isMounted('containers')) void window.RemoteeReactScreens?.refreshContainers?.();
@@ -4601,35 +4288,11 @@ window.RemoteeCommandBridge = {
     if (sidebarName) sidebarName.textContent = state.user.displayName;
     syncCurrentUserAvatar();
   },
-  notifyChat: (notification = {}) => {
-    const conversationId = Number(notification.conversationId);
-    const lastMessageId = Number(notification.lastMessageId);
-    if (!conversationId || !lastMessageId) return;
-    const notificationId = `chat-${conversationId}-${lastMessageId}`;
-    if (state.notifications.some((item) => item.id === notificationId)) return;
-    addNotification({
-      id: notificationId,
-      condition: `chat-${conversationId}`,
-      type: 'chat',
-      conversationId,
-      title: notification.title || 'Tin nhắn mới',
-      message: notification.message || 'Bạn có tin nhắn mới.',
-      severity: 'message',
-      createdAt: new Date(notification.createdAt || Date.now()).getTime() || Date.now()
-    });
-  },
+  notifyChat: (notification = {}) => window.RemoteeNotifications?.notifyChat?.(notification),
   openAudit: async () => navigate('activity'),
-  reportDashboardDocker: (docker) => {
-    state.dashboard = docker;
-    monitorDockerNotifications(docker);
-    setDockerStatus(Boolean(docker?.available), docker?.message || 'Docker không khả dụng');
-  },
-  reportDashboardMetrics: (metrics) => {
-    state.systemMetrics = metrics;
-    monitorSystemNotifications(metrics);
-    markWorkspaceUpdated(new Date(Number(metrics?.sampledAt) || Date.now()));
-  },
-  reportDashboardMetricsError: (message) => monitorMetricsConnectionFailure(message),
+  reportDashboardDocker: (docker) => window.RemoteeNotifications?.reportDocker?.(docker),
+  reportDashboardMetrics: (metrics) => window.RemoteeNotifications?.reportMetrics?.(metrics),
+  reportDashboardMetricsError: (message) => window.RemoteeNotifications?.reportMetricsError?.(message),
   syncFilesState: (snapshot = {}) => {
     state.files = Array.isArray(snapshot.items) ? snapshot.items : [];
     state.fileVolumes = Array.isArray(snapshot.volumes) ? snapshot.volumes : [];

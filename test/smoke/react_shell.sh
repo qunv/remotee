@@ -153,6 +153,16 @@ if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.l
   throw new Error(`Dashboard shell invalid: ${JSON.stringify(dashboard)}`);
 }
 
+await evaluate(`(() => {
+  window.__notificationHealthRequests=[];
+  window.__notificationOriginalFetch=window.fetch;
+  window.fetch=(input,init) => {
+    const url=typeof input==='string' ? input : input?.url||'';
+    if(location.pathname!=='/dashboard' && (/\\/api\\/dashboard(?:\\?|$)/.test(url)||/\\/api\\/system\\/metrics(?:\\?|$)/.test(url))) window.__notificationHealthRequests.push(url);
+    return window.__notificationOriginalFetch(input,init);
+  };
+  return true;
+})()`);
 await evaluate(`document.querySelector('[data-screen="containers"]').click(); true`);
 const containers = await waitFor(`(() => {
   const root = document.querySelector('#screen-root');
@@ -171,6 +181,10 @@ const containers = await waitFor(`(() => {
 if (!containers.mounted || containers.tabs !== 3 || containers.legacyContainersRequested || containers.legacyDockerCssRequested) {
   throw new Error(`Containers screen invalid: ${JSON.stringify(containers)}`);
 }
+const notificationHealthPolling = await waitFor(`window.__notificationHealthRequests.some((url)=>/\\/api\\/dashboard(?:\\?|$)/.test(url))
+  && window.__notificationHealthRequests.some((url)=>/\\/api\\/system\\/metrics(?:\\?|$)/.test(url))
+  && {requests:[...window.__notificationHealthRequests]}`, 'React notification health polling');
+await evaluate(`window.fetch=window.__notificationOriginalFetch; delete window.__notificationOriginalFetch; true`);
 
 await evaluate(`document.querySelector('[data-docker-view="containers"]').click(); true`);
 const containerView = await waitFor(`document.querySelector('[data-docker-view="containers"]')?.classList.contains('is-active')
@@ -334,6 +348,61 @@ await waitFor(`document.querySelector('#feedback-modal-host')?.classList.contain
   && document.activeElement?.id==='feedback-modal-origin'`, 'React modal host close and focus restore');
 await evaluate(`document.querySelector('#feedback-modal-host').remove(); document.querySelector('#feedback-modal-origin').remove(); true`);
 
+const notifications = await waitFor(`(() => {
+  const center=document.querySelector('#notification-center[data-react-notification-center="true"]');
+  const status=document.querySelector('[data-react-health-status="true"]');
+  if(!center||!status||!window.RemoteeNotifications)return null;
+  return {
+    adapter:true,
+    legacyMarkup:Boolean(document.querySelector('[data-react-legacy-surfaces] #notification-center')),
+    status:document.querySelector('#docker-status')?.textContent||'',
+    updated:document.querySelector('#workspace-updated-at')?.textContent||''
+  };
+})()`, 'React Notification Provider');
+if (!notifications.adapter || notifications.legacyMarkup) throw new Error(`Notification ownership invalid: ${JSON.stringify(notifications)}`);
+
+await evaluate(`(() => {
+  window.RemoteeNotifications.reportDocker({available:false,readOnly:true,message:'Notification smoke offline'});
+  for(let index=1;index<=5;index+=1){
+    window.RemoteeNotifications.notifyChat({conversationId:9000+index,lastMessageId:index,title:'Notification smoke '+index,message:'Synthetic unread '+index,createdAt:new Date(Date.now()-index).toISOString()});
+  }
+  return true;
+})()`);
+const notificationUnread = await waitFor(`(() => {
+  const button=document.querySelector('#notification-button');
+  const count=Number((button?.getAttribute('aria-label')||'').match(/(\\d+)/)?.[1]||0);
+  const stored=JSON.parse(localStorage.getItem(${JSON.stringify(`remotee-notifications:${process.env.TEST_USERNAME}`)})||'{}');
+  if(count<6||!button?.classList.contains('has-unread')||!document.querySelector('#notification-dot:not(.hidden)')||stored.conditions?.['docker-engine']!=='critical')return null;
+  return {count,storedItems:stored.items?.length||0};
+})()`, 'notification unread and persistence');
+
+await evaluate(`document.querySelector('#notification-button').focus(); document.querySelector('#notification-button').click(); true`);
+const notificationOpen = await waitFor(`(() => {
+  const panel=document.querySelector('#notification-panel:not(.hidden)');
+  const items=panel?.querySelectorAll('.notification-item').length||0;
+  if(!panel||document.querySelector('#notification-button')?.getAttribute('aria-expanded')!=='true'||items!==4||document.querySelector('#notification-unread-label')?.textContent!=='0 mới')return null;
+  return {items,footerHidden:document.querySelector('#notification-show-all')?.closest('.notification-footer')?.classList.contains('hidden')};
+})()`, 'notification panel open and mark read');
+if (notificationOpen.footerHidden) throw new Error('Notification show-all footer is hidden.');
+
+await evaluate(`(() => {
+  const item=[...document.querySelectorAll('#notification-list .notification-item')].find((node)=>node.textContent.includes('Notification smoke offline'));
+  item?.querySelector('[data-notification-pin]')?.click();
+  return Boolean(item);
+})()`);
+await waitFor(`(() => {
+  const button=[...document.querySelectorAll('[data-notification-pin]')].find((node)=>node.closest('.notification-item')?.textContent.includes('Notification smoke offline'));
+  const stored=JSON.parse(localStorage.getItem(${JSON.stringify(`remotee-notifications:${process.env.TEST_USERNAME}`)})||'{}');
+  return button?.getAttribute('aria-pressed')==='true'&&stored.items?.some((item)=>item.title==='Không thể kết nối Docker Engine'&&item.pinned===true);
+})()`, 'notification pin persistence');
+await evaluate(`document.querySelector('#notification-show-all').click(); true`);
+await waitFor(`document.querySelectorAll('#notification-list .notification-item').length>=6&&document.querySelector('#notification-show-all')?.textContent==='Thu gọn'`, 'notification show all');
+await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
+await waitFor(`document.querySelector('#notification-panel')?.classList.contains('hidden')
+  && document.querySelector('#notification-button')?.getAttribute('aria-expanded')==='false'
+  && document.activeElement?.id==='notification-button'`, 'notification Escape close and focus restore');
+await evaluate(`localStorage.removeItem(${JSON.stringify(`remotee-notifications:${process.env.TEST_USERNAME}`)}); true`);
+
 const themeBefore = await evaluate(`document.documentElement.dataset.theme`);
 await evaluate(`document.querySelector('#theme-toggle').click(); true`);
 const themeAfter = await waitFor(`document.documentElement.dataset.theme !== ${JSON.stringify(themeBefore)}
@@ -346,6 +415,6 @@ const sessionStatus = await evaluate(`fetch('/api/auth/me', {credentials:'same-o
 if (sessionStatus !== 401) throw new Error(`Logout session status is ${sessionStatus}, want 401`);
 if (browserErrors.length) throw new Error(`Browser runtime errors: ${browserErrors.join(' | ')}`);
 
-process.stdout.write(`${JSON.stringify({ dashboard, containers, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, logout: true })}\n`);
+process.stdout.write(`${JSON.stringify({ dashboard, containers, notificationHealthPolling, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, logout: true })}\n`);
 socket.close();
 NODE

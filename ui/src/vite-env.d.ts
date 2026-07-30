@@ -121,6 +121,13 @@ interface RemoteeModalHostApi {
   syncBodyLock: () => void;
 }
 
+interface RemoteeNotificationsApi {
+  notifyChat: (notification: { conversationId: number; lastMessageId: number; title: string; message: string; createdAt: string }) => void;
+  reportDocker: (docker: unknown) => void;
+  reportMetrics: (metrics: unknown) => void;
+  reportMetricsError: (message: string) => void;
+}
+
 interface RemoteeCommandBridge {
   api?: <T = unknown>(path: string, options?: RequestInit) => Promise<T>;
   toast?: (message: string, type?: 'success' | 'warning' | 'error') => void;
@@ -188,6 +195,7 @@ declare global {
     systemToast?: RemoteeFeedbackApi['toast'];
     systemConfirm?: RemoteeFeedbackApi['confirm'];
     systemPrompt?: RemoteeFeedbackApi['prompt'];
+    RemoteeNotifications?: RemoteeNotificationsApi;
     RemoteeCommandBridge?: RemoteeCommandBridge;
   }
 }
