@@ -10,7 +10,7 @@ interface NavigationBridge {
   selectVolume: (volume: string) => void;
 }
 
-export function useFilesBridge({ navigation, listing, items, volumes, canModify, canShare, hasMore, view, onPreview, onInfo }: {
+export function useFilesBridge({ navigation, listing, items, volumes, canModify, canShare, hasMore, view, onPreview, onInfo, resolveItem }: {
   navigation: NavigationBridge;
   listing?: { volumeKind: string; root: string };
   items: FileItem[];
@@ -21,6 +21,7 @@ export function useFilesBridge({ navigation, listing, items, volumes, canModify,
   view: FileViewMode;
   onPreview: (item: FileItem) => void;
   onInfo: (item: FileItem) => void;
+  resolveItem?: (path: string) => Promise<FileItem>;
 }) {
   const { volume, path, open, selectVolume } = navigation;
   useEffect(() => {
@@ -56,9 +57,12 @@ export function useFilesBridge({ navigation, listing, items, volumes, canModify,
       const nextVolume = detail.volume || volume;
       const nextPath = normalizeFilePath(detail.path || '');
       if (!nextPath) return;
-      void filesApi.info(nextVolume, nextPath).then((result) => {
-        if (previewKind(result.item)) onPreview(result.item);
-        else onInfo(result.item);
+      const itemRequest = nextVolume === volume && resolveItem
+        ? resolveItem(nextPath)
+        : filesApi.info(nextVolume, nextPath).then((result) => result.item);
+      void itemRequest.then((item) => {
+        if (previewKind(item)) onPreview(item);
+        else onInfo(item);
       }).catch((error) => window.RemoteeCommandBridge?.toast?.(error instanceof Error ? error.message : 'Không thể mở tệp.', 'error'));
     };
     window.addEventListener('remotee-react-files-navigate', navigate);
@@ -67,5 +71,5 @@ export function useFilesBridge({ navigation, listing, items, volumes, canModify,
       window.removeEventListener('remotee-react-files-navigate', navigate);
       window.removeEventListener('remotee-react-files-preview', preview);
     };
-  }, [onInfo, onPreview, open, selectVolume, volume]);
+  }, [onInfo, onPreview, open, resolveItem, selectVolume, volume]);
 }

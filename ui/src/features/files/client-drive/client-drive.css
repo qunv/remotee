@@ -1,0 +1,21 @@
+.react-client-drive .files-workspace { display: grid; gap: 14px; }
+.react-client-drive-status { display: flex; min-height: 64px; padding: 10px 12px; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid color-mix(in srgb,var(--success) 28%,var(--line)); border-radius: var(--radius-lg); background: color-mix(in srgb,var(--success-soft) 68%,var(--surface)); }
+.react-client-drive-status > div { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.react-client-drive-status > div:first-child > svg { width: 24px; height: 24px; color: var(--success); }
+.react-client-drive-status strong,.react-client-drive-status small { display: block; }
+.react-client-drive-status small { margin-top: 2px; color: var(--muted); }
+.react-client-drive-connection { display: grid; min-height: 330px; padding: 32px; place-items: center; align-content: center; gap: 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-xl); color: var(--muted); background: var(--surface); text-align: center; }
+.react-client-drive-connection > svg { width: 48px; height: 48px; color: var(--primary); }
+.react-client-drive-connection.is-warning > svg { color: var(--warning); }
+.react-client-drive-connection h3,.react-client-drive-connection p { margin: 0; }
+.react-client-drive-connection h3 { color: var(--ink); }
+.react-client-drive-connection p { max-width: 620px; line-height: 1.6; }
+.react-client-drive-connection > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.react-client-drive-local-note { display: flex; margin-top: 14px; padding: 12px; align-items: flex-start; gap: 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: var(--surface-subtle); }
+.react-client-drive-local-note > svg { width: 21px; height: 21px; flex: 0 0 auto; color: var(--primary); }
+.react-client-drive-local-note strong,.react-client-drive-local-note p { display: block; margin: 0; }
+.react-client-drive-local-note strong { color: var(--ink); }
+.react-client-drive-local-note p { margin-top: 4px; line-height: 1.55; }
+.react-client-drive [data-client-drive-item] .file-grid-main { width: 100%; border: 0; background: transparent; text-align: left; }
+.react-client-drive [data-client-drive-item] .file-name-button { display: flex; align-items: center; gap: 10px; }
+@media(max-width:760px){.react-client-drive-status{align-items:stretch;flex-direction:column}.react-client-drive-status>div:last-child{justify-content:flex-end}.react-client-drive-connection{min-height:260px;padding:22px}.react-client-drive-connection>div{width:100%;flex-direction:column}.react-client-drive-connection .button{width:100%}}

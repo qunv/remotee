@@ -7,6 +7,7 @@ import type { FileViewMode } from '../files-model';
 const viewStorageKey = 'remotee-file-view';
 
 export function useFilesWorkspaceData(options: { user: RemoteeUser; volume: string; path: string }) {
+  const clientVolume = options.volume === 'client';
   const [view, setViewState] = useState<FileViewMode>(() => window.localStorage.getItem(viewStorageKey) === 'grid' ? 'grid' : 'list');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search.trim());
@@ -16,8 +17,9 @@ export function useFilesWorkspaceData(options: { user: RemoteeUser; volume: stri
     queryFn: ({ pageParam }) => filesApi.list(options.volume, options.path, pageParam, 250),
     initialPageParam: 0,
     getNextPageParam: (page) => page.hasMore ? page.offset + page.items.length : undefined,
+    enabled: !clientVolume,
   });
-  const serverSearch = deferredSearch.length >= 2 && options.volume === 'samba';
+  const serverSearch = !clientVolume && deferredSearch.length >= 2 && options.volume === 'samba';
   const searchQuery = useQuery({
     queryKey: ['files', 'search', deferredSearch],
     queryFn: () => filesApi.search(deferredSearch),
@@ -39,14 +41,14 @@ export function useFilesWorkspaceData(options: { user: RemoteeUser; volume: stri
   const canModify = Boolean(listing?.canModify && options.user.role !== 'viewer');
   const canShare = Boolean(listing?.canShare && options.user.role !== 'viewer');
   const root = serverSearch ? `Kết quả cho “${deferredSearch}”` : listing?.root || activeVolume?.label || 'File Workspace';
-  const fetching = volumesQuery.isFetching || listQuery.isFetching || searchQuery.isFetching;
+  const fetching = volumesQuery.isFetching || (!clientVolume && listQuery.isFetching) || searchQuery.isFetching;
 
   const setView = (next: FileViewMode) => {
     setViewState(next);
     window.localStorage.setItem(viewStorageKey, next);
   };
   const refresh = async () => {
-    await Promise.all([volumesQuery.refetch(), listQuery.refetch(), serverSearch ? searchQuery.refetch() : Promise.resolve()]);
+    await Promise.all([volumesQuery.refetch(), !clientVolume ? listQuery.refetch() : Promise.resolve(), serverSearch ? searchQuery.refetch() : Promise.resolve()]);
   };
 
   return {
@@ -64,8 +66,8 @@ export function useFilesWorkspaceData(options: { user: RemoteeUser; volume: stri
     root,
     fetching,
     errors: [volumesQuery.error, listQuery.error, searchQuery.error].filter(Boolean),
-    loading: listQuery.isPending || (serverSearch && searchQuery.isPending),
-    hasMore: !serverSearch && Boolean(listQuery.hasNextPage),
+    loading: !clientVolume && (listQuery.isPending || (serverSearch && searchQuery.isPending)),
+    hasMore: !clientVolume && !serverSearch && Boolean(listQuery.hasNextPage),
     loadingMore: listQuery.isFetchingNextPage,
     fetchMore: () => listQuery.fetchNextPage(),
     refresh,

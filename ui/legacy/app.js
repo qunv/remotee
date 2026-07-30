@@ -18,15 +18,6 @@ let fileVolumeRefreshInFlight = false;
 let fileClipboard = null;
 let fileMovePickerState = { source: null, path: '', requestVersion: 0, moving: false };
 let activeTextDocument = null;
-let clientDriveRootHandle = null;
-let clientDriveStoredHandle = null;
-let clientDriveLabel = '';
-let clientDriveRestoreOwner = '';
-let clientDriveDatabasePromise = null;
-const clientDriveHandles = new Map();
-let clientTextObjectUrl = '';
-let clientImageObjectUrl = '';
-let clientVideoObjectUrl = '';
 let imageViewerState = { scale: 1, x: 0, y: 0, dragging: false, pointerId: null, startX: 0, startY: 0, originX: 0, originY: 0 };
 let videoViewerPipMinimized = false;
 let videoViewerInlinePip = false;
@@ -106,8 +97,6 @@ const screenScriptPromises = new Map();
 const themeStorageKey = 'remotee-theme';
 const transferStateStorageKey = 'remotee-transfer-state';
 const fileViewStorageKey = 'remotee-file-view';
-const clientDriveDatabaseName = 'remotee-client-drives';
-const clientDriveStoreName = 'handles';
 const notificationStorageKeyPrefix = 'remotee-notifications';
 const preferenceMaxAgeSeconds = 365 * 24 * 60 * 60;
 const transferStateMaxAgeMs = 30 * 60 * 1000;
@@ -1483,11 +1472,9 @@ function startHealthNotificationPolling() {
   }, uiSettings.healthRefreshSeconds * 1000);
 }
 
-function isClientFileVolume() { return state.fileVolumeId === 'client'; }
-
 function fileApiUrl(path, parameters = {}) {
   const url = new URL(path, window.location.origin);
-  if (!isClientFileVolume()) url.searchParams.set('volume', state.fileVolumeId || 'samba');
+  url.searchParams.set('volume', state.fileVolumeId || 'samba');
   Object.entries(parameters).forEach(([name, value]) => {
     if (value !== undefined && value !== null) url.searchParams.set(name, String(value));
   });
@@ -1508,7 +1495,6 @@ function safeDragDownloadName(name) {
 }
 
 function fileDragAttributes(file) {
-  if (isClientFileVolume()) return '';
   const name = safeDragDownloadName(file.directory ? `${file.name}.zip` : file.name);
   return `draggable="true" data-file-drag-path="${escapeHtml(file.path)}" data-file-drag-name="${escapeHtml(name)}" data-file-drag-directory="${file.directory ? 'true' : 'false'}"`;
 }
@@ -1577,32 +1563,16 @@ async function openTextEditor(path) {
   $('#file-text-state').textContent = 'Đang tải…';
   $('#file-text-save').disabled = true;
   try {
-    let data;
-    let clientHandle = null;
-    if (isClientFileVolume()) {
-      clientHandle = await clientEntryHandle(path);
-      const file = await clientHandle.getFile();
-      const maxBytes = 5 * 1024 * 1024;
-      if (file.size > maxBytes) throw new Error('Tệp văn bản lớn hơn giới hạn 5 MB.');
-      data = { path, name: file.name, revision: String(file.lastModified), content: await file.text(), canModify: true, maxBytes };
-    } else {
-      data = await api(fileApiUrl('/api/files/text', { path }));
-    }
+    const data = await api(fileApiUrl('/api/files/text', { path }));
     if (!domainModalIsOpen('file-text-modal')) return;
-    activeTextDocument = { path: data.path, name: data.name, revision: data.revision, originalContent: data.content, canModify: Boolean(data.canModify), maxBytes: Number(data.maxBytes) || 5 * 1024 * 1024, clientHandle };
+    activeTextDocument = { path: data.path, name: data.name, revision: data.revision, originalContent: data.content, canModify: Boolean(data.canModify), maxBytes: Number(data.maxBytes) || 5 * 1024 * 1024 };
     $('#file-text-title').textContent = data.canModify ? `Chỉnh sửa ${data.name}` : `Xem ${data.name}`;
     $('#file-text-path').textContent = data.path;
     const textarea = $('#file-text-content');
     textarea.value = data.content;
     textarea.readOnly = !data.canModify;
     $('#file-text-save').classList.toggle('hidden', !data.canModify);
-    if (clientHandle) {
-      if (clientTextObjectUrl) URL.revokeObjectURL(clientTextObjectUrl);
-      clientTextObjectUrl = URL.createObjectURL(await clientHandle.getFile());
-      $('#file-text-download').href = clientTextObjectUrl;
-    } else {
-      $('#file-text-download').href = fileDownloadUrl(data.path);
-    }
+    $('#file-text-download').href = fileDownloadUrl(data.path);
     $('#file-text-download').setAttribute('download', data.name);
     $('#file-text-loading').classList.add('hidden');
     $('#file-text-workspace').classList.remove('hidden');
@@ -1618,8 +1588,6 @@ async function closeTextEditor(force = false) {
   if (!force && textDocumentDirty() && !await confirmAction({ title: 'Đóng khi chưa lưu?', message: 'Nội dung đang chỉnh sửa chưa được lưu.', detail: 'Mọi thay đổi kể từ lần lưu gần nhất sẽ bị mất.', confirmText: 'Đóng không lưu', tone: 'warning' })) return false;
   closeDomainModal('file-text-modal');
   if ($('#file-text-content')) $('#file-text-content').value = '';
-  if (clientTextObjectUrl) URL.revokeObjectURL(clientTextObjectUrl);
-  clientTextObjectUrl = '';
   activeTextDocument = null;
   return true;
 }
@@ -1636,16 +1604,7 @@ async function saveTextEditor() {
   button.disabled = true;
   button.textContent = 'Đang lưu…';
   try {
-    let data;
-    if (activeTextDocument.clientHandle) {
-      const writable = await activeTextDocument.clientHandle.createWritable();
-      await writable.write(content);
-      await writable.close();
-      const savedFile = await activeTextDocument.clientHandle.getFile();
-      data = { revision: String(savedFile.lastModified) };
-    } else {
-      data = await api(fileApiUrl('/api/files/text'), { method: 'PUT', body: JSON.stringify({ path: activeTextDocument.path, content, revision: activeTextDocument.revision }) });
-    }
+    const data = await api(fileApiUrl('/api/files/text'), { method: 'PUT', body: JSON.stringify({ path: activeTextDocument.path, content, revision: activeTextDocument.revision }) });
     activeTextDocument.revision = data.revision;
     activeTextDocument.originalContent = content;
     updateTextEditorStats();
@@ -1714,16 +1673,8 @@ async function openImageViewer(path) {
   const image = $('#file-image-preview');
   image.alt = file.name;
   try {
-    if (isClientFileVolume()) {
-      const handle = await clientEntryHandle(path);
-      if (clientImageObjectUrl) URL.revokeObjectURL(clientImageObjectUrl);
-      clientImageObjectUrl = URL.createObjectURL(await handle.getFile());
-      $('#file-image-download').href = clientImageObjectUrl;
-      image.src = clientImageObjectUrl;
-    } else {
-      $('#file-image-download').href = fileDownloadUrl(path);
-      image.src = `${fileMediaUrl(path)}&v=${Date.now()}`;
-    }
+    $('#file-image-download').href = fileDownloadUrl(path);
+    image.src = `${fileMediaUrl(path)}&v=${Date.now()}`;
   } catch (error) {
     closeImageViewer();
     toast(error.message);
@@ -1734,8 +1685,6 @@ function closeImageViewer() {
   closeDomainModal('file-image-viewer-modal');
   const image = $('#file-image-preview');
   if (image) { image.removeAttribute('src'); image.style.removeProperty('transform'); }
-  if (clientImageObjectUrl) URL.revokeObjectURL(clientImageObjectUrl);
-  clientImageObjectUrl = '';
   resetImageViewerState();
 }
 
@@ -1779,7 +1728,7 @@ function currentVideoProgressPayload(progress = videoProgressState) {
 async function persistVideoProgress({ force = false, keepalive = false, reset = false } = {}) {
   const progress = videoProgressState;
   const payload = currentVideoProgressPayload(progress);
-  if (!progress || !payload || !state.user || progress.client) return null;
+  if (!progress || !payload || !state.user) return null;
   if (reset) payload.reset = true;
   const now = Date.now();
   if (!force && Math.abs(payload.positionSeconds - progress.lastSavedPosition) < 2 && now - progress.lastSavedAt < 15000) return null;
@@ -2092,16 +2041,8 @@ async function openVideoViewer(path) {
   video.pause();
   let mediaUrl = '';
   try {
-    if (isClientFileVolume()) {
-      const handle = await clientEntryHandle(path);
-      if (clientVideoObjectUrl) URL.revokeObjectURL(clientVideoObjectUrl);
-      clientVideoObjectUrl = URL.createObjectURL(await handle.getFile());
-      mediaUrl = clientVideoObjectUrl;
-      $('#file-video-download').href = clientVideoObjectUrl;
-    } else {
-      mediaUrl = `${fileMediaUrl(path)}&v=${Date.now()}`;
-      $('#file-video-download').href = fileDownloadUrl(path);
-    }
+    mediaUrl = `${fileMediaUrl(path)}&v=${Date.now()}`;
+    $('#file-video-download').href = fileDownloadUrl(path);
   } catch (error) {
     await closeVideoViewer();
     toast(error.message);
@@ -2109,7 +2050,6 @@ async function openVideoViewer(path) {
   }
   const progress = {
     path,
-    client: isClientFileVolume(),
     hasProgress: false,
     positionSeconds: 0,
     durationSeconds: 0,
@@ -2135,12 +2075,6 @@ async function openVideoViewer(path) {
   applyVideoDisplayHeight($('#file-video-resolution').value);
   syncVideoPictureInPictureUi();
   video.load();
-  if (progress.client) {
-    progress.loaded = true;
-    progress.metadataReady = false;
-    maybeStartRequestedVideoPlayback();
-    return;
-  }
   try {
     const saved = await api(fileApiUrl('/api/files/video-progress', { path }));
     if (videoProgressState !== progress) return;
@@ -2183,8 +2117,6 @@ async function closeVideoViewer() {
   }
   try { await exitVideoPictureInPicture(); } catch (_) { /* Continue closing. */ }
   if (video) { video.removeAttribute('src'); video.load(); }
-  if (clientVideoObjectUrl) URL.revokeObjectURL(clientVideoObjectUrl);
-  clientVideoObjectUrl = '';
   videoProgressState = null;
   syncVideoPictureInPictureUi();
   videoViewerClosing = false;

@@ -1,5 +1,5 @@
 import { QueryNotice } from '../../../components/ui';
-import type { FileItem } from '../files-api';
+import type { FileItem, StorageVolume } from '../files-api';
 import { parentDirectory } from '../files-model';
 import type { useExternalFileDrop } from '../hooks/useExternalFileDrop';
 import type { useFileNavigation } from '../hooks/useFileNavigation';
@@ -16,13 +16,17 @@ type WorkspaceData = ReturnType<typeof useFilesWorkspaceData>;
 type Operations = ReturnType<typeof useFilesOperations>;
 type DropHandlers = ReturnType<typeof useExternalFileDrop>;
 
-export function FilesWorkspace({ navigation, data, operations, drop, onPreview, onInfo }: {
+export function FilesWorkspace({ navigation, data, operations, drop, onPreview, onInfo, clientVolume, clientDriveSupported, clientDriveConnected, onConnectClientDrive }: {
   navigation: Navigation;
   data: WorkspaceData;
   operations: Operations;
   drop: DropHandlers;
   onPreview: (item: FileItem) => void;
   onInfo: (item: FileItem) => void;
+  clientVolume?: StorageVolume | null;
+  clientDriveSupported?: boolean;
+  clientDriveConnected?: boolean;
+  onConnectClientDrive?: () => void;
 }) {
   const openItem = (item: FileItem) => {
     if (data.serverSearch) {
@@ -33,6 +37,8 @@ export function FilesWorkspace({ navigation, data, operations, drop, onPreview, 
     navigation.open(item.path);
   };
 
+  const volumes = clientVolume && !data.volumes.some((volume) => volume.id === clientVolume.id) ? [...data.volumes, clientVolume] : data.volumes;
+
   return <section className="storage-workspace react-files-page" data-react-files="true" aria-busy={data.fetching} onDragEnter={drop.onDragEnter} onDragOver={drop.onDragOver} onDragLeave={drop.onDragLeave} onDrop={drop.onDrop}>
     <FilesToolbar
       root={data.root}
@@ -40,7 +46,7 @@ export function FilesWorkspace({ navigation, data, operations, drop, onPreview, 
       hasMore={data.hasMore}
       mode={data.canModify ? 'Quản lý' : 'Chỉ xem và tải xuống'}
       volume={navigation.volume}
-      volumes={data.volumes}
+      volumes={volumes}
       view={data.view}
       search={data.search}
       canModify={data.canModify}
@@ -59,6 +65,9 @@ export function FilesWorkspace({ navigation, data, operations, drop, onPreview, 
       onFolderUpload={(files) => void operations.transfer.upload(files)}
       onPaste={operations.clipboard.paste}
       onClearClipboard={operations.clipboard.clear}
+      clientDriveSupported={clientDriveSupported}
+      clientDriveConnected={clientDriveConnected}
+      onConnectClientDrive={onConnectClientDrive}
     />
 
     <PrivateDriveCommandbar />
