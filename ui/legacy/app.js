@@ -7,13 +7,6 @@ let fileVolumePollingTimer = null;
 let fileVolumeRefreshInFlight = false;
 let fileClipboard = null;
 let fileMovePickerState = { source: null, path: '', requestVersion: 0, moving: false };
-let activeTextDocument = null;
-let imageViewerState = { scale: 1, x: 0, y: 0, dragging: false, pointerId: null, startX: 0, startY: 0, originX: 0, originY: 0 };
-let videoViewerPipMinimized = false;
-let videoViewerInlinePip = false;
-let videoViewerClosing = false;
-let videoProgressState = null;
-let videoProgressSaveTimer = null;
 let pageOverscrollOffset = 0;
 let pageOverscrollReleaseTimer = null;
 let pageOverscrollTouchY = null;
@@ -328,9 +321,6 @@ async function beforeUnmountLegacyScreen(screen) {
   stopFileVolumePolling();
   if (screen === 'files') {
     closeFileActionMenu();
-    await closeTextEditor(true);
-    closeImageViewer();
-    await closeVideoViewer();
     closeFileMovePicker();
     closeFileInfoModal();
     document.body.classList.remove('private-drive-dialog-open');
@@ -365,7 +355,6 @@ async function showApp(user) {
     return;
   }
   syncLegacyRoute(window.RemoteeNavigation?.getRoute?.());
-  mountFileViewerControls();
 }
 
 function normalizeFilePath(path = '') {
@@ -484,8 +473,6 @@ function fileDragAttributes(file) {
   return `draggable="true" data-file-drag-path="${escapeHtml(file.path)}" data-file-drag-name="${escapeHtml(name)}" data-file-drag-directory="${file.directory ? 'true' : 'false'}"`;
 }
 
-function fileMediaUrl(path) { return fileApiUrl('/api/files/media', { path }); }
-
 function fileNameExtension(name = '') {
   const normalized = String(name).toLowerCase();
   const index = normalized.lastIndexOf('.');
@@ -511,607 +498,10 @@ function filePreviewKind(file) {
   return '';
 }
 
-function filePreviewAttributes(file) {
-  const kind = filePreviewKind(file);
-  return kind ? ` data-file-preview="${kind}" data-file-preview-path="${escapeHtml(file.path)}"` : '';
-}
-
-function textDocumentDirty() {
-  return Boolean(activeTextDocument && $('#file-text-content')?.value !== activeTextDocument.originalContent);
-}
-
-function updateTextEditorStats() {
-  const textarea = $('#file-text-content');
-  if (!textarea) return;
-  const value = textarea.value;
-  const bytes = new TextEncoder().encode(value).length;
-  const lines = value.length ? value.split(/\r\n|\r|\n/).length : 1;
-  $('#file-text-stats').textContent = tr('storage.textStats', { lines: window.RemoteeI18n?.formatNumber(lines) || String(lines), size: formatBytes(bytes) });
-  const save = $('#file-text-save');
-  if (save && activeTextDocument) save.disabled = !activeTextDocument.canModify || !textDocumentDirty() || bytes > activeTextDocument.maxBytes;
-  const stateLabel = $('#file-text-state');
-  if (stateLabel && activeTextDocument) {
-    stateLabel.textContent = bytes > activeTextDocument.maxBytes ? 'Vượt quá 5 MB' : textDocumentDirty() ? 'Có thay đổi chưa lưu' : activeTextDocument.canModify ? 'Đã đồng bộ' : 'Chỉ xem';
-    stateLabel.classList.toggle('is-dirty', textDocumentDirty());
-    stateLabel.classList.toggle('is-error', bytes > activeTextDocument.maxBytes);
-  }
-}
-
-async function openTextEditor(path) {
-  const modal = $('#file-text-modal');
-  if (!modal) return;
-  openDomainModal('file-text-modal', { replace: true });
-  $('#file-text-loading').classList.remove('hidden');
-  $('#file-text-workspace').classList.add('hidden');
-  $('#file-text-title').textContent = 'Đang mở tệp…';
-  $('#file-text-path').textContent = path;
-  $('#file-text-state').textContent = 'Đang tải…';
-  $('#file-text-save').disabled = true;
-  try {
-    const data = await api(fileApiUrl('/api/files/text', { path }));
-    if (!domainModalIsOpen('file-text-modal')) return;
-    activeTextDocument = { path: data.path, name: data.name, revision: data.revision, originalContent: data.content, canModify: Boolean(data.canModify), maxBytes: Number(data.maxBytes) || 5 * 1024 * 1024 };
-    $('#file-text-title').textContent = data.canModify ? `Chỉnh sửa ${data.name}` : `Xem ${data.name}`;
-    $('#file-text-path').textContent = data.path;
-    const textarea = $('#file-text-content');
-    textarea.value = data.content;
-    textarea.readOnly = !data.canModify;
-    $('#file-text-save').classList.toggle('hidden', !data.canModify);
-    $('#file-text-download').href = fileDownloadUrl(data.path);
-    $('#file-text-download').setAttribute('download', data.name);
-    $('#file-text-loading').classList.add('hidden');
-    $('#file-text-workspace').classList.remove('hidden');
-    updateTextEditorStats();
-    window.setTimeout(() => textarea.focus(), 30);
-  } catch (error) {
-    closeTextEditor(true);
-    toast(error.message);
-  }
-}
-
-async function closeTextEditor(force = false) {
-  if (!force && textDocumentDirty() && !await confirmAction({ title: 'Đóng khi chưa lưu?', message: 'Nội dung đang chỉnh sửa chưa được lưu.', detail: 'Mọi thay đổi kể từ lần lưu gần nhất sẽ bị mất.', confirmText: 'Đóng không lưu', tone: 'warning' })) return false;
-  closeDomainModal('file-text-modal');
-  if ($('#file-text-content')) $('#file-text-content').value = '';
-  activeTextDocument = null;
-  return true;
-}
-
-async function saveTextEditor() {
-  if (!activeTextDocument?.canModify) return;
-  const button = $('#file-text-save');
-  const content = $('#file-text-content').value;
-  const bytes = new TextEncoder().encode(content).length;
-  if (bytes > activeTextDocument.maxBytes) {
-    toast('Nội dung vượt quá giới hạn 5 MB.');
-    return;
-  }
-  button.disabled = true;
-  button.textContent = 'Đang lưu…';
-  try {
-    const data = await api(fileApiUrl('/api/files/text'), { method: 'PUT', body: JSON.stringify({ path: activeTextDocument.path, content, revision: activeTextDocument.revision }) });
-    activeTextDocument.revision = data.revision;
-    activeTextDocument.originalContent = content;
-    updateTextEditorStats();
-    toast('Đã lưu nội dung tệp.', 'success');
-    if (isMounted('files')) await loadFiles();
-  } catch (error) {
-    if (error.status === 409) $('#file-text-state').textContent = 'Có xung đột phiên bản';
-    toast(error.message);
-  } finally {
-    button.textContent = 'Lưu thay đổi';
-    updateTextEditorStats();
-  }
-}
-
-function resetImageViewerState() {
-  imageViewerState = { scale: 1, x: 0, y: 0, dragging: false, pointerId: null, startX: 0, startY: 0, originX: 0, originY: 0 };
-}
-
-function applyImageViewerTransform() {
-  const image = $('#file-image-preview');
-  if (!image) return;
-  image.style.transform = `translate(${imageViewerState.x}px, ${imageViewerState.y}px) scale(${imageViewerState.scale})`;
-  $('#file-image-zoom').textContent = `${Math.round(imageViewerState.scale * 100)}%`;
-}
-
-function fitImageViewer() {
-  const image = $('#file-image-preview');
-  const stage = $('#file-image-stage');
-  if (!image?.naturalWidth || !stage) return;
-  const availableWidth = Math.max(1, stage.clientWidth - 48);
-  const availableHeight = Math.max(1, stage.clientHeight - 48);
-  imageViewerState.scale = Math.min(1, availableWidth / image.naturalWidth, availableHeight / image.naturalHeight);
-  imageViewerState.x = 0;
-  imageViewerState.y = 0;
-  applyImageViewerTransform();
-}
-
-function zoomImageViewer(factor, clientX = null, clientY = null) {
-  const stage = $('#file-image-stage');
-  if (!stage) return;
-  const previous = imageViewerState.scale;
-  const next = Math.max(0.1, Math.min(8, previous * factor));
-  if (clientX !== null && clientY !== null && previous > 0) {
-    const rect = stage.getBoundingClientRect();
-    const pointX = clientX - rect.left - rect.width / 2;
-    const pointY = clientY - rect.top - rect.height / 2;
-    const ratio = next / previous;
-    imageViewerState.x = pointX - (pointX - imageViewerState.x) * ratio;
-    imageViewerState.y = pointY - (pointY - imageViewerState.y) * ratio;
-  }
-  imageViewerState.scale = next;
-  applyImageViewerTransform();
-}
-
-async function openImageViewer(path) {
-  const file = state.files.find((item) => item.path === path) || { path, name: path.split('/').pop() };
-  const modal = $('#file-image-viewer-modal');
-  resetImageViewerState();
-  $('#file-image-title').textContent = file.name;
-  $('#file-image-path').textContent = path;
-  $('#file-image-details').textContent = 'Đang tải…';
-  $('#file-image-download').setAttribute('download', file.name);
-  const stage = $('#file-image-stage');
-  stage.classList.add('is-loading');
-  openDomainModal('file-image-viewer-modal', { replace: true });
-  const image = $('#file-image-preview');
-  image.alt = file.name;
-  try {
-    $('#file-image-download').href = fileDownloadUrl(path);
-    image.src = `${fileMediaUrl(path)}&v=${Date.now()}`;
-  } catch (error) {
-    closeImageViewer();
-    toast(error.message);
-  }
-}
-
-function closeImageViewer() {
-  closeDomainModal('file-image-viewer-modal');
-  const image = $('#file-image-preview');
-  if (image) { image.removeAttribute('src'); image.style.removeProperty('transform'); }
-  resetImageViewerState();
-}
-
-function formatMediaTime(seconds) {
-  const safe = Number.isFinite(Number(seconds)) ? Math.max(0, Math.floor(Number(seconds))) : 0;
-  const hours = Math.floor(safe / 3600);
-  const minutes = Math.floor((safe % 3600) / 60);
-  const remaining = safe % 60;
-  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}` : `${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`;
-}
-
-function hideVideoResumePrompt() {
-  $('#file-video-resume')?.classList.add('hidden');
-}
-
-function dismissVideoResumePrompt() {
-  hideVideoResumePrompt();
-  if (!videoProgressState || !videoProgressState.loaded) return;
-  videoProgressState.promptOffered = true;
-  videoProgressState.promptPosition = 0;
-}
-
-function clearVideoProgressSaveTimer() {
-  if (videoProgressSaveTimer) window.clearTimeout(videoProgressSaveTimer);
-  videoProgressSaveTimer = null;
-}
-
-function currentVideoProgressPayload(progress = videoProgressState) {
-  const video = $('#file-video-player');
-  if (!progress || !video || !progress.path || !video.currentSrc || !progress.loaded || progress.decisionPending) return null;
-  const position = Number(video.currentTime);
-  const duration = Number(video.duration);
-  if (!Number.isFinite(position) || position < 0) return null;
-  return {
-    path: progress.path,
-    positionSeconds: position,
-    durationSeconds: Number.isFinite(duration) && duration >= 0 ? duration : Math.max(0, Number(progress.durationSeconds) || 0)
-  };
-}
-
-async function persistVideoProgress({ force = false, keepalive = false, reset = false } = {}) {
-  const progress = videoProgressState;
-  const payload = currentVideoProgressPayload(progress);
-  if (!progress || !payload || !state.user) return null;
-  if (reset) payload.reset = true;
-  const now = Date.now();
-  if (!force && Math.abs(payload.positionSeconds - progress.lastSavedPosition) < 2 && now - progress.lastSavedAt < 15000) return null;
-
-  if (keepalive) {
-    progress.lastSavedPosition = payload.positionSeconds;
-    progress.lastSavedAt = now;
-    fetch(fileApiUrl('/api/files/video-progress'), {
-      method: 'PUT',
-      credentials: 'same-origin',
-      keepalive: true,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    }).catch(() => {});
-    return null;
-  }
-
-  if (progress.saving) {
-    if (!force) return progress.saving;
-    try { await progress.saving; } catch (_) { /* Retry the latest position below. */ }
-    if (videoProgressState !== progress) return null;
-  }
-
-  const request = api(fileApiUrl('/api/files/video-progress'), {
-    method: 'PUT',
-    body: JSON.stringify(payload)
-  });
-  progress.saving = request;
-  try {
-    const result = await request;
-    if (videoProgressState === progress) {
-      progress.lastSavedPosition = Number(result.positionSeconds) || 0;
-      progress.durationSeconds = Number(result.durationSeconds) || payload.durationSeconds;
-      progress.completed = Boolean(result.completed);
-      progress.lastSavedAt = Date.now();
-    }
-    return result;
-  } catch (_) {
-    return null;
-  } finally {
-    if (progress.saving === request) progress.saving = null;
-  }
-}
-
-function scheduleVideoProgressSave() {
-  if (!videoProgressState || videoProgressSaveTimer) return;
-  videoProgressSaveTimer = window.setTimeout(() => {
-    videoProgressSaveTimer = null;
-    void persistVideoProgress();
-  }, 10000);
-}
-
-function maybeStartRequestedVideoPlayback() {
-  const progress = videoProgressState;
-  const video = $('#file-video-player');
-  if (!progress || !video || !progress.loaded || !progress.metadataReady || !progress.playRequestedBeforeProgress) return;
-  progress.playRequestedBeforeProgress = false;
-  if (!progress.promptOffered || !$('#file-video-resume')?.classList.contains('hidden')) return;
-  video.play().catch(() => toast('Trình duyệt không thể phát codec của video này.'));
-}
-
-function maybeShowVideoResumePrompt() {
-  const progress = videoProgressState;
-  const video = $('#file-video-player');
-  if (!progress || !video || !progress.loaded || !progress.metadataReady || progress.promptOffered) return false;
-  const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Number(progress.durationSeconds) || 0;
-  const position = Math.min(Math.max(0, Number(progress.positionSeconds) || 0), duration || Number.MAX_SAFE_INTEGER);
-  const remaining = duration > 0 ? duration - position : Number.MAX_SAFE_INTEGER;
-  progress.promptOffered = true;
-  if (!progress.hasProgress || progress.completed || position < 5 || remaining <= Math.max(5, Math.min(30, duration * 0.02))) {
-    progress.decisionPending = false;
-    hideVideoResumePrompt();
-    maybeStartRequestedVideoPlayback();
-    return false;
-  }
-
-  progress.decisionPending = true;
-  progress.playRequestedBeforeProgress = false;
-  if (!video.paused) video.pause();
-  if (video.currentTime > 0.25) video.currentTime = 0;
-  progress.promptPosition = position;
-  $('#file-video-resume-time').textContent = formatMediaTime(position);
-  const updatedAt = progress.updatedAt ? new Date(progress.updatedAt) : null;
-  $('#file-video-resume-detail').textContent = updatedAt && !Number.isNaN(updatedAt.getTime())
-    ? tr('storage.videoProgressSaved', { position: formatMediaTime(position), time: window.RemoteeI18n?.formatDate(updatedAt, { dateStyle: 'medium', timeStyle: 'short' }) || dateTime(updatedAt) })
-    : tr('storage.videoProgressSynced', { position: formatMediaTime(position) });
-  $('#file-video-resume')?.classList.remove('hidden');
-  return true;
-}
-
-async function resumeVideoFromSavedPosition() {
-  const video = $('#file-video-player');
-  const progress = videoProgressState;
-  const position = Number(progress?.promptPosition) || 0;
-  hideVideoResumePrompt();
-  if (!video || !progress || !Number.isFinite(video.duration) || video.duration <= 0) return;
-  progress.decisionPending = false;
-  video.currentTime = Math.min(Math.max(0, position), video.duration);
-  try { await video.play(); } catch (_) { toast('Trình duyệt không thể phát codec của video này.'); }
-}
-
-async function restartVideoFromBeginning() {
-  const video = $('#file-video-player');
-  hideVideoResumePrompt();
-  if (!video) return;
-  video.currentTime = 0;
-  if (videoProgressState) {
-    videoProgressState.decisionPending = false;
-    videoProgressState.promptPosition = 0;
-    videoProgressState.positionSeconds = 0;
-    videoProgressState.completed = false;
-  }
-  void persistVideoProgress({ force: true, reset: true });
-  try { await video.play(); } catch (_) { toast('Trình duyệt không thể phát codec của video này.'); }
-}
-
-function updateVideoControls() {
-  const video = $('#file-video-player');
-  if (!video) return;
-  $('#file-video-play').textContent = video.paused ? '▶' : 'Ⅱ';
-  $('#file-video-play').setAttribute('aria-label', video.paused ? 'Phát video' : 'Tạm dừng video');
-  $('#file-video-current').textContent = formatMediaTime(video.currentTime);
-  $('#file-video-duration').textContent = formatMediaTime(video.duration);
-  const progress = Number.isFinite(video.duration) && video.duration > 0 ? Math.round((video.currentTime / video.duration) * 1000) : 0;
-  $('#file-video-timeline').value = String(progress);
-  $('#file-video-mute').textContent = video.muted || video.volume === 0 ? '🔇' : video.volume < 0.5 ? '🔉' : '🔊';
-}
-
-function toggleVideoPlayback() {
-  const video = $('#file-video-player');
-  const progress = videoProgressState;
-  if (!video) return;
-  if (progress && !progress.loaded) {
-    progress.playRequestedBeforeProgress = true;
-    return;
-  }
-  if (!$('#file-video-resume')?.classList.contains('hidden')) return;
-  dismissVideoResumePrompt();
-  if (video.paused) video.play().catch(() => toast('Trình duyệt không thể phát codec của video này.'));
-  else video.pause();
-}
-
-function seekVideo(seconds) {
-  const video = $('#file-video-player');
-  if (!video || !Number.isFinite(video.duration)) return;
-  dismissVideoResumePrompt();
-  video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + Number(seconds || 0)));
-}
-
-function pictureInPictureElement() {
-  return document.pictureInPictureElement || null;
-}
-
-function videoPlayerIsPictureInPicture() {
-  const video = $('#file-video-player');
-  return Boolean(video && pictureInPictureElement() === video);
-}
-
-function videoPlayerIsInlinePictureInPicture() {
-  return Boolean(videoViewerInlinePip && $('#file-video-viewer-modal')?.classList.contains('is-inline-pip'));
-}
-
-function syncVideoPictureInPictureUi() {
-  const button = $('#file-video-pip');
-  const video = $('#file-video-player');
-  if (!button || !video) return;
-  const active = videoPlayerIsInlinePictureInPicture() || videoPlayerIsPictureInPicture();
-  button.classList.remove('hidden');
-  button.classList.toggle('is-active', active);
-  button.disabled = !active && !(video.currentSrc || video.src);
-  button.textContent = active ? '↗' : '▣';
-  button.setAttribute('aria-label', active ? 'Mở lại trình phát lớn' : 'Thu nhỏ xuống góc màn hình');
-  button.setAttribute('title', active ? 'Mở lại trình phát lớn' : 'Thu nhỏ xuống góc màn hình');
-  button.setAttribute('aria-pressed', String(active));
-}
-
-function syncVideoViewerHostMode() {
-  const host = $('#file-viewer-modal-host');
-  if (!host) return;
-  host.classList.toggle('is-inline-pip-host', videoViewerInlinePip);
-  host.classList.toggle('is-native-pip-host', videoViewerPipMinimized);
-  if (videoViewerInlinePip || videoViewerPipMinimized) host.dataset.modalUnlocked = 'true';
-  else delete host.dataset.modalUnlocked;
-  window.RemoteeModalHost?.syncBodyLock?.();
-}
-
-function setVideoInlinePictureInPicture(active) {
-  const modal = $('#file-video-viewer-modal');
-  if (!modal) return;
-  videoViewerInlinePip = Boolean(active);
-  modal.classList.toggle('is-inline-pip', videoViewerInlinePip);
-  modal.setAttribute('aria-modal', videoViewerInlinePip ? 'false' : 'true');
-  syncVideoViewerHostMode();
-  syncVideoPictureInPictureUi();
-  applyVideoDisplayHeight($('#file-video-resolution')?.value || 'auto');
-}
-
-function minimizeVideoViewer() {
-  const video = $('#file-video-player');
-  if (!(video?.currentSrc || video?.src) || videoPlayerIsInlinePictureInPicture()) return;
-  setVideoInlinePictureInPicture(true);
-}
-
-function restoreVideoViewer() {
-  if (!videoPlayerIsInlinePictureInPicture()) return;
-  setVideoInlinePictureInPicture(false);
-}
-
-async function exitVideoPictureInPicture() {
-  if (!videoPlayerIsPictureInPicture() || typeof document.exitPictureInPicture !== 'function') return;
-  await document.exitPictureInPicture();
-}
-
-async function toggleVideoPictureInPicture() {
-  const video = $('#file-video-player');
-  if (!(video?.currentSrc || video?.src)) {
-    toast('Video chưa sẵn sàng để thu nhỏ.');
-    return;
-  }
-  if (videoPlayerIsInlinePictureInPicture()) {
-    restoreVideoViewer();
-    return;
-  }
-  if (videoPlayerIsPictureInPicture()) {
-    videoViewerPipMinimized = false;
-    try { await exitVideoPictureInPicture(); } catch (_) { /* Restore the in-page player anyway. */ }
-    restoreVideoViewer();
-    return;
-  }
-  if (videoPlayerIsFullscreen()) {
-    const exit = document.exitFullscreen || document.webkitExitFullscreen;
-    try { await exit?.call(document); } catch (_) { /* Continue with inline PiP. */ }
-  }
-  minimizeVideoViewer();
-}
-
-function fullscreenElement() {
-  return document.fullscreenElement || document.webkitFullscreenElement || null;
-}
-
-function videoPlayerIsFullscreen() {
-  const shell = $('#file-video-player-shell');
-  return Boolean(shell && fullscreenElement() === shell);
-}
-
-function syncVideoFullscreenUi() {
-  const shell = $('#file-video-player-shell');
-  const button = $('#file-video-fullscreen');
-  if (!shell || !button) return;
-  const active = videoPlayerIsFullscreen();
-  shell.classList.toggle('is-fullscreen', active);
-  button.textContent = active ? '⤡' : '⛶';
-  button.setAttribute('aria-label', active ? 'Thoát toàn màn hình' : 'Toàn màn hình');
-  button.setAttribute('title', active ? 'Thoát toàn màn hình' : 'Toàn màn hình');
-  button.setAttribute('aria-pressed', String(active));
-  applyVideoDisplayHeight($('#file-video-resolution')?.value || 'auto');
-}
-
-async function toggleVideoFullscreen() {
-  const shell = $('#file-video-player-shell');
-  if (!shell) return;
-  if (videoPlayerIsInlinePictureInPicture()) restoreVideoViewer();
-  try {
-    if (videoPlayerIsFullscreen()) {
-      const exit = document.exitFullscreen || document.webkitExitFullscreen;
-      if (exit) await exit.call(document);
-      return;
-    }
-    const request = shell.requestFullscreen || shell.webkitRequestFullscreen;
-    if (!request) {
-      toast('Trình duyệt này không hỗ trợ trình phát toàn màn hình có thanh điều khiển.');
-      return;
-    }
-    await request.call(shell);
-  } catch (_) {
-    toast('Không thể chuyển video sang chế độ toàn màn hình.');
-  }
-}
-
-function applyVideoDisplayHeight(value) {
-  const stage = $('#file-video-stage');
-  const video = $('#file-video-player');
-  if (!stage || !video) return;
-  stage.dataset.displayHeight = value;
-  video.style.maxHeight = videoPlayerIsFullscreen() || videoPlayerIsInlinePictureInPicture()
-    ? 'none'
-    : value === 'auto' ? 'calc(100vh - 310px)' : `${value}px`;
-}
-
-async function openVideoViewer(path) {
-  const file = state.files.find((item) => item.path === path) || { path, name: path.split('/').pop() };
-  const modal = $('#file-video-viewer-modal');
-  const video = $('#file-video-player');
-  clearVideoProgressSaveTimer();
-  await persistVideoProgress({ force: true });
-  videoProgressState = null;
-  hideVideoResumePrompt();
-  videoViewerClosing = true;
-  try { await exitVideoPictureInPicture(); } catch (_) { /* Ignore stale PiP sessions. */ }
-  videoViewerClosing = false;
-  videoViewerPipMinimized = false;
-  videoViewerInlinePip = false;
-  openDomainModal('file-video-viewer-modal', { replace: true });
-  modal.classList.remove('is-pip-minimized', 'is-inline-pip');
-  syncVideoViewerHostMode();
-  modal.setAttribute('aria-modal', 'true');
-  $('#file-video-title').textContent = file.name;
-  $('#file-video-path').textContent = path;
-  $('#file-video-download').setAttribute('download', file.name);
-  video.pause();
-  let mediaUrl = '';
-  try {
-    mediaUrl = `${fileMediaUrl(path)}&v=${Date.now()}`;
-    $('#file-video-download').href = fileDownloadUrl(path);
-  } catch (error) {
-    await closeVideoViewer();
-    toast(error.message);
-    return;
-  }
-  const progress = {
-    path,
-    hasProgress: false,
-    positionSeconds: 0,
-    durationSeconds: 0,
-    completed: false,
-    updatedAt: '',
-    loaded: false,
-    metadataReady: false,
-    promptOffered: false,
-    promptPosition: 0,
-    decisionPending: false,
-    playRequestedBeforeProgress: false,
-    lastSavedPosition: 0,
-    lastSavedAt: 0,
-    saving: null
-  };
-  videoProgressState = progress;
-  video.src = mediaUrl;
-  video.playbackRate = Number($('#file-video-speed').value) || 1;
-  $('#file-video-timeline').value = '0';
-  $('#file-video-current').textContent = '00:00';
-  $('#file-video-duration').textContent = '00:00';
-  $('#file-video-loading').classList.remove('hidden');
-  applyVideoDisplayHeight($('#file-video-resolution').value);
-  syncVideoPictureInPictureUi();
-  video.load();
-  try {
-    const saved = await api(fileApiUrl('/api/files/video-progress', { path }));
-    if (videoProgressState !== progress) return;
-    progress.hasProgress = Boolean(saved.hasProgress);
-    progress.positionSeconds = Number(saved.positionSeconds) || 0;
-    progress.durationSeconds = Number(saved.durationSeconds) || 0;
-    progress.completed = Boolean(saved.completed);
-    progress.updatedAt = saved.updatedAt || '';
-    progress.lastSavedPosition = progress.positionSeconds;
-    progress.lastSavedAt = Date.now();
-    progress.loaded = true;
-    maybeShowVideoResumePrompt();
-  } catch (_) {
-    if (videoProgressState === progress) {
-      progress.loaded = true;
-      progress.hasProgress = false;
-      maybeShowVideoResumePrompt();
-      maybeStartRequestedVideoPlayback();
-    }
-  }
-}
-
-async function closeVideoViewer() {
-  const modal = $('#file-video-viewer-modal');
-  const video = $('#file-video-player');
-  videoViewerClosing = true;
-  videoViewerPipMinimized = false;
-  videoViewerInlinePip = false;
-  modal?.classList.remove('is-pip-minimized', 'is-inline-pip');
-  syncVideoViewerHostMode();
-  modal?.setAttribute('aria-modal', 'true');
-  closeDomainModal('file-video-viewer-modal');
-  hideVideoResumePrompt();
-  clearVideoProgressSaveTimer();
-  if (video) video.pause();
-  await persistVideoProgress({ force: true });
-  if (videoPlayerIsFullscreen()) {
-    const exit = document.exitFullscreen || document.webkitExitFullscreen;
-    try { await exit?.call(document); } catch (_) { /* Continue closing. */ }
-  }
-  try { await exitVideoPictureInPicture(); } catch (_) { /* Continue closing. */ }
-  if (video) { video.removeAttribute('src'); video.load(); }
-  videoProgressState = null;
-  syncVideoPictureInPictureUi();
-  videoViewerClosing = false;
-}
-
-function openFilePreview(kind, path) {
+function openFilePreview(_kind, path) {
   closeFileActionMenu();
-  if (kind === 'text') openTextEditor(path);
-  else if (kind === 'image') openImageViewer(path);
-  else if (kind === 'video') void openVideoViewer(path);
+  if (!path) return;
+  window.RemoteeReactScreens?.previewFile?.(state.fileVolumeId || 'samba', path);
 }
 
 function parentDirectory(path = '') {
@@ -2974,7 +2364,6 @@ function openMemberProfile(id) {
 
 
 async function logout() {
-  await persistVideoProgress({ force: true });
   try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) { /* Local logout is still safe. */ }
   window.location.replace('/login');
 }
@@ -2985,6 +2374,8 @@ document.addEventListener('click', async (event) => {
   const dashboardStack = event.target.closest('[data-dashboard-stack-id]');
   if (dashboardStack) { event.preventDefault(); await openDashboardStack(Number(dashboardStack.dataset.dashboardStackId)); return; }
   if (isMounted('files')) {
+  const filePreview = event.target.closest('[data-file-preview]');
+  if (filePreview) openFilePreview(filePreview.dataset.filePreview, filePreview.dataset.filePreviewPath);
   const legacyFileBrowser = !document.querySelector('[data-react-files="true"]') || isClientFileVolume();
   if (legacyFileBrowser) {
   if (event.target.closest('#pause-upload-button')) pauseUpload();
@@ -3010,8 +2401,6 @@ document.addEventListener('click', async (event) => {
   const isFileMenuInteraction = Boolean(event.target.closest('#file-context-menu'));
   if (fileMenuToggle) openFileActionMenu(fileMenuToggle);
   else if (!isFileMenuInteraction) closeFileActionMenu();
-  const filePreview = event.target.closest('[data-file-preview]');
-  if (filePreview) openFilePreview(filePreview.dataset.filePreview, filePreview.dataset.filePreviewPath);
   const fileInfo = event.target.closest('[data-file-info]');
   if (fileInfo) openFileInfo(fileInfo.dataset.fileInfo);
   const fileArchive = event.target.closest('[data-file-archive]');
@@ -3053,27 +2442,8 @@ document.addEventListener('click', async (event) => {
   }
   }
   if (isMounted('files')) {
-  const legacyFileViewer = !document.querySelector('[data-react-files="true"]') || isClientFileVolume();
-  if (legacyFileViewer) {
-  if (event.target.matches('[data-close-file-modal]') || event.target === $('#file-modal')) closeFileModal();
-  if (event.target.closest('#file-text-save')) saveTextEditor();
-  if (event.target.matches('[data-close-file-text]') || event.target === $('#file-text-modal')) closeTextEditor();
-  if (event.target.matches('[data-close-file-image]') || event.target === $('#file-image-viewer-modal')) closeImageViewer();
-  if (event.target.matches('[data-close-file-video]')) void closeVideoViewer();
-  else if (event.target === $('#file-video-viewer-modal')) minimizeVideoViewer();
-  if (event.target.closest('[data-image-zoom-out]')) zoomImageViewer(0.8);
-  if (event.target.closest('[data-image-zoom-in]')) zoomImageViewer(1.25);
-  if (event.target.closest('[data-image-fit]')) fitImageViewer();
-  if (event.target.closest('#file-video-resume-continue')) { void resumeVideoFromSavedPosition(); return; }
-  if (event.target.closest('#file-video-resume-restart')) { void restartVideoFromBeginning(); return; }
-  if (event.target.closest('#file-video-play')) toggleVideoPlayback();
-  const videoSeek = event.target.closest('[data-video-seek]');
-  if (videoSeek) seekVideo(Number(videoSeek.dataset.videoSeek));
-  if (event.target.closest('#file-video-mute')) { const video = $('#file-video-player'); video.muted = !video.muted; updateVideoControls(); }
-  if (event.target.closest('#file-video-pip')) void toggleVideoPictureInPicture();
-  if (event.target.closest('#file-video-fullscreen')) toggleVideoFullscreen();
-  if (event.target.matches('[data-close-file-info-modal]') || event.target === $('#file-info-modal')) closeFileInfoModal();
-  }
+    if (event.target.matches('[data-close-file-modal]') || event.target === $('#file-modal')) closeFileModal();
+    if (event.target.matches('[data-close-file-info-modal]') || event.target === $('#file-info-modal')) closeFileInfoModal();
   }
 });
 
@@ -3139,22 +2509,6 @@ document.addEventListener('dblclick', (event) => {
   if (directoryRow) openDirectory(directoryRow.dataset.fileDirectory);
 });
 
-document.addEventListener('input', (event) => {
-  if (event.target.matches('#file-text-content')) updateTextEditorStats();
-  if (event.target.matches('#file-video-timeline')) {
-    const video = $('#file-video-player');
-    dismissVideoResumePrompt();
-    if (Number.isFinite(video.duration) && video.duration > 0) video.currentTime = (Number(event.target.value) / 1000) * video.duration;
-    updateVideoControls();
-  }
-  if (event.target.matches('#file-video-volume')) {
-    const video = $('#file-video-player');
-    video.volume = Number(event.target.value);
-    video.muted = video.volume === 0;
-    updateVideoControls();
-  }
-});
-
 document.addEventListener('submit', (event) => {
   if (event.target.matches('#file-form')) { saveFile(event); return; }
 });
@@ -3165,8 +2519,6 @@ document.addEventListener('change', async (event) => {
     return;
   }
   if (event.target.matches('#stack-compose-file')) { await importStackComposeFile(event.target.files?.[0]); event.target.value = ''; return; }
-  if (event.target.matches('#file-video-speed')) { $('#file-video-player').playbackRate = Number(event.target.value) || 1; return; }
-  if (event.target.matches('#file-video-resolution')) { applyVideoDisplayHeight(event.target.value); return; }
   const folderUpload = event.target.matches('#folder-upload-input');
   if (!folderUpload && !event.target.matches('#file-upload-input')) return;
   await uploadFiles(event.target.files, folderUpload);
@@ -3224,31 +2576,6 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.key === 'Escape' && legacyModalIsOpen('#file-move-picker-modal')) { event.preventDefault(); closeFileMovePicker(); return; }
-  const textModalOpen = legacyModalIsOpen('#file-text-modal');
-  const imageModalOpen = legacyModalIsOpen('#file-image-viewer-modal');
-  const videoModalOpen = legacyModalIsOpen('#file-video-viewer-modal');
-  if (textModalOpen && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); saveTextEditor(); return; }
-  if (textModalOpen && event.target === $('#file-text-content') && event.key === 'Tab') {
-    event.preventDefault();
-    const textarea = event.target;
-    const start = textarea.selectionStart;
-    textarea.setRangeText('  ', start, textarea.selectionEnd, 'end');
-    updateTextEditorStats();
-    return;
-  }
-  if (event.key === 'Escape' && textModalOpen) { event.preventDefault(); closeTextEditor(); return; }
-  if (event.key === 'Escape' && imageModalOpen) { event.preventDefault(); closeImageViewer(); return; }
-  if (event.key === 'Escape' && videoModalOpen && videoPlayerIsFullscreen()) { event.preventDefault(); toggleVideoFullscreen(); return; }
-  if (event.key === 'Escape' && videoModalOpen && videoPlayerIsInlinePictureInPicture()) { event.preventDefault(); void closeVideoViewer(); return; }
-  if (event.key === 'Escape' && videoModalOpen) { event.preventDefault(); minimizeVideoViewer(); return; }
-  if (videoModalOpen && !event.target.closest('input, select, textarea')) {
-    if (event.code === 'Space') { event.preventDefault(); toggleVideoPlayback(); return; }
-    if (event.key === 'ArrowLeft') { event.preventDefault(); seekVideo(-10); return; }
-    if (event.key === 'ArrowRight') { event.preventDefault(); seekVideo(10); return; }
-  }
-  if (imageModalOpen && (event.key === '+' || event.key === '=')) { event.preventDefault(); zoomImageViewer(1.25); return; }
-  if (imageModalOpen && event.key === '-') { event.preventDefault(); zoomImageViewer(0.8); return; }
-  if (imageModalOpen && event.key === '0') { event.preventDefault(); fitImageViewer(); return; }
   const fileMenu = $('#file-context-menu');
   if (event.key === 'Escape' && fileMenu && !fileMenu.classList.contains('hidden')) {
     closeFileActionMenu();
@@ -3258,115 +2585,10 @@ document.addEventListener('keydown', (event) => {
 $('#logout-button').addEventListener('click', logout);
 $('#refresh-button')?.addEventListener('click', refreshScreen);
 
-function mountFileViewerControls() {
-  const fileImagePreview = $('#file-image-preview');
-  const fileImageStage = $('#file-image-stage');
-  const fileVideoPlayer = $('#file-video-player');
-  if (!fileImagePreview || !fileImageStage || !fileVideoPlayer || fileVideoPlayer.dataset.legacyViewerMounted === 'true') return;
-  fileVideoPlayer.dataset.legacyViewerMounted = 'true';
-
-  fileImagePreview.addEventListener('load', () => {
-    fileImageStage.classList.remove('is-loading');
-    $('#file-image-details').textContent = tr('storage.imageDimensions', { width: window.RemoteeI18n?.formatNumber(fileImagePreview.naturalWidth) || String(fileImagePreview.naturalWidth), height: window.RemoteeI18n?.formatNumber(fileImagePreview.naturalHeight) || String(fileImagePreview.naturalHeight) });
-    fitImageViewer();
-  });
-  fileImagePreview.addEventListener('error', () => {
-    fileImageStage.classList.remove('is-loading');
-    $('#file-image-details').textContent = 'Không thể hiển thị ảnh';
-    toast('Trình duyệt không hỗ trợ định dạng ảnh này hoặc tệp bị lỗi.');
-  });
-  fileImageStage.addEventListener('wheel', (event) => {
-    if ($('#file-image-viewer-modal')?.classList.contains('hidden')) return;
-    event.preventDefault();
-    zoomImageViewer(event.deltaY < 0 ? 1.12 : 0.89, event.clientX, event.clientY);
-  }, { passive: false });
-  fileImageStage.addEventListener('dblclick', (event) => { event.preventDefault(); fitImageViewer(); });
-  fileImageStage.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || event.target !== fileImagePreview) return;
-    imageViewerState.dragging = true;
-    imageViewerState.pointerId = event.pointerId;
-    imageViewerState.startX = event.clientX;
-    imageViewerState.startY = event.clientY;
-    imageViewerState.originX = imageViewerState.x;
-    imageViewerState.originY = imageViewerState.y;
-    fileImageStage.setPointerCapture?.(event.pointerId);
-    fileImageStage.classList.add('is-dragging');
-  });
-  fileImageStage.addEventListener('pointermove', (event) => {
-    if (!imageViewerState.dragging || imageViewerState.pointerId !== event.pointerId) return;
-    imageViewerState.x = imageViewerState.originX + event.clientX - imageViewerState.startX;
-    imageViewerState.y = imageViewerState.originY + event.clientY - imageViewerState.startY;
-    applyImageViewerTransform();
-  });
-  const stopImageDragging = (event) => {
-    if (!imageViewerState.dragging || (event.pointerId !== undefined && imageViewerState.pointerId !== event.pointerId)) return;
-    imageViewerState.dragging = false;
-    imageViewerState.pointerId = null;
-    fileImageStage.classList.remove('is-dragging');
-  };
-  fileImageStage.addEventListener('pointerup', stopImageDragging);
-  fileImageStage.addEventListener('pointercancel', stopImageDragging);
-
-  ['timeupdate', 'play', 'pause', 'ended', 'volumechange', 'ratechange', 'durationchange'].forEach((eventName) => fileVideoPlayer.addEventListener(eventName, updateVideoControls));
-  fileVideoPlayer.addEventListener('timeupdate', scheduleVideoProgressSave);
-  fileVideoPlayer.addEventListener('pause', () => { if (!fileVideoPlayer.ended) void persistVideoProgress({ force: true }); });
-  fileVideoPlayer.addEventListener('seeked', () => void persistVideoProgress({ force: true }));
-  fileVideoPlayer.addEventListener('ended', () => void persistVideoProgress({ force: true }));
-  fileVideoPlayer.addEventListener('loadedmetadata', () => {
-    $('#file-video-loading')?.classList.add('hidden');
-    updateVideoControls();
-    syncVideoPictureInPictureUi();
-    if (videoProgressState) {
-      videoProgressState.metadataReady = true;
-      videoProgressState.durationSeconds = Number(fileVideoPlayer.duration) || videoProgressState.durationSeconds;
-      maybeShowVideoResumePrompt();
-    }
-  });
-  fileVideoPlayer.addEventListener('canplay', () => $('#file-video-loading')?.classList.add('hidden'));
-  fileVideoPlayer.addEventListener('waiting', () => $('#file-video-loading')?.classList.remove('hidden'));
-  fileVideoPlayer.addEventListener('playing', () => $('#file-video-loading')?.classList.add('hidden'));
-  fileVideoPlayer.addEventListener('error', () => {
-    $('#file-video-loading')?.classList.add('hidden');
-    syncVideoPictureInPictureUi();
-    toast('Không thể phát video. Codec của tệp có thể không được trình duyệt hỗ trợ.');
-  });
-  fileVideoPlayer.addEventListener('enterpictureinpicture', () => {
-    videoViewerPipMinimized = true;
-    const modal = $('#file-video-viewer-modal');
-    modal?.classList.add('is-pip-minimized');
-    modal?.setAttribute('aria-modal', 'false');
-    modal?.setAttribute('aria-hidden', 'true');
-    syncVideoViewerHostMode();
-    $('#screen-root')?.focus?.({ preventScroll: true });
-    syncVideoPictureInPictureUi();
-    toast('Video đang tiếp tục phát ở cửa sổ Picture-in-Picture.', 'success');
-  });
-  fileVideoPlayer.addEventListener('leavepictureinpicture', () => {
-    const shouldClose = videoViewerPipMinimized && !videoViewerClosing && Boolean(fileVideoPlayer.currentSrc);
-    videoViewerPipMinimized = false;
-    const modal = $('#file-video-viewer-modal');
-    modal?.classList.remove('is-pip-minimized');
-    modal?.setAttribute('aria-modal', 'true');
-    modal?.setAttribute('aria-hidden', 'false');
-    syncVideoViewerHostMode();
-    if (shouldClose) {
-      void closeVideoViewer();
-      return;
-    }
-    syncVideoPictureInPictureUi();
-  });
-  fileVideoPlayer.addEventListener('click', toggleVideoPlayback);
-  syncVideoPictureInPictureUi();
-}
-
 // Operational screens keep native scrolling; elastic page overscroll is intentionally disabled.
-window.addEventListener('resize', () => { closeFileActionMenu(); if (!$('#file-image-viewer-modal')?.classList.contains('hidden')) fitImageViewer(); });
-document.addEventListener('fullscreenchange', syncVideoFullscreenUi);
-document.addEventListener('webkitfullscreenchange', syncVideoFullscreenUi);
+window.addEventListener('resize', closeFileActionMenu);
 document.addEventListener('scroll', closeFileActionMenu, true);
 window.addEventListener('beforeunload', (event) => {
-  void persistVideoProgress({ force: true, keepalive: true });
-  if (textDocumentDirty()) { event.preventDefault(); event.returnValue = ''; return; }
   const session = activeUploadSession;
   if (!session || session.completed || session.cancelled) return;
   session.unloading = true;
@@ -3378,10 +2600,6 @@ window.addEventListener('beforeunload', (event) => {
     session.unloading = false;
     persistUploadState(session);
   }, 0);
-});
-window.addEventListener('pagehide', () => void persistVideoProgress({ force: true, keepalive: true }));
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) void persistVideoProgress({ force: true });
 });
 
 document.addEventListener('remotee-language-change', () => {

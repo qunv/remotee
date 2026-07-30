@@ -1614,9 +1614,80 @@ func TestFilesServerMutationsAreOwnedByReact(t *testing.T) {
 			t.Errorf("React Files text editor missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"legacyFileBrowser", "legacyFileViewer", "document.querySelector('[data-react-files=\"true\"]')"} {
+	for _, marker := range []string{"legacyFileBrowser", "document.querySelector('[data-react-files=\"true\"]')"} {
 		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Files fallback guard missing %q", marker)
+			t.Errorf("legacy Files browser fallback guard missing %q", marker)
+		}
+	}
+	if strings.Contains(legacy, "legacyFileViewer") {
+		t.Error("legacy Files runtime must not retain a viewer fallback")
+	}
+}
+
+func TestFileViewerLifecycleIsOwnedByReact(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "files")
+	preview := readUIFile(t, filepath.Join(featureRoot, "components"), "FilePreviewModal.tsx")
+	editor := readUIFile(t, filepath.Join(featureRoot, "components"), "TextEditorModal.tsx")
+	bridge := readUIFile(t, featureRoot, "files-bridge.tsx")
+	bridgeHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFilesBridge.ts")
+	clientRoot := filepath.Join(featureRoot, "client-drive", "components")
+	clientPreview := readUIFile(t, clientRoot, "ClientDrivePreviewModal.tsx")
+	clientEditor := readUIFile(t, clientRoot, "ClientDriveTextEditorModal.tsx")
+	clientOverlays := readUIFile(t, clientRoot, "ClientDriveOverlays.tsx")
+	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+
+	for _, marker := range []string{
+		"function TextPreview", "function ImagePreview", "function VideoPreview", "function AudioPreview",
+		"function DocumentPreview", "filesApi.videoProgress", "filesApi.saveVideoProgress", "onTimeUpdate={persist}", "onPause={persist}",
+	} {
+		if !strings.Contains(preview, marker) {
+			t.Errorf("React server file preview missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"revision", "ApiError", "status === 409", "setConflict(true)", "setQueryData", "react-text-editor-modal"} {
+		if !strings.Contains(editor, marker) {
+			t.Errorf("React server text editor missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"previewFile", "remotee-react-files-preview"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("React Files bridge missing preview delegation %q", marker)
+		}
+	}
+	for _, marker := range []string{"remotee-react-files-preview", "resolveItem", "onPreview", "onInfo"} {
+		if !strings.Contains(bridgeHook, marker) {
+			t.Errorf("React Files bridge hook missing preview ownership %q", marker)
+		}
+	}
+	for _, marker := range []string{"readClientFile", "ClientPreviewContent", "URL.createObjectURL", "URL.revokeObjectURL", "client-drive-preview-modal"} {
+		if !strings.Contains(clientPreview, marker) {
+			t.Errorf("React Client Drive preview missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"readClientText", "writeClientText", "ClientDriveConflict", "client-drive-text-editor-modal"} {
+		if !strings.Contains(clientEditor, marker) {
+			t.Errorf("React Client Drive text editor missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"ClientDrivePreviewModal", "ClientDriveTextEditorModal"} {
+		if !strings.Contains(clientOverlays, marker) {
+			t.Errorf("React Client Drive overlays missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"function openFilePreview", "RemoteeReactScreens?.previewFile?.(state.fileVolumeId || 'samba', path)"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Files compatibility preview adapter missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{
+		"activeTextDocument", "imageViewerState", "videoViewerPipMinimized", "videoViewerInlinePip", "videoProgressState",
+		"videoProgressSaveTimer", "openTextEditor", "saveTextEditor", "closeTextEditor", "openImageViewer", "closeImageViewer",
+		"openVideoViewer", "closeVideoViewer", "persistVideoProgress", "mountFileViewerControls", "file-video-player",
+		"file-image-viewer-modal", "file-text-modal", "legacyFileViewer", "/api/files/video-progress", "fileMediaUrl",
+	} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Files runtime still owns retired viewer lifecycle %q", forbidden)
 		}
 	}
 }

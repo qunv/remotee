@@ -62,11 +62,12 @@ const root = await waitFor(`(() => {
     commandbar: Boolean(document.querySelector('#private-drive-commandbar')),
     sharing: Boolean(document.querySelector('[data-react-share-history]')),
     workflows: Boolean(document.querySelector('[data-react-legacy-file-workflows]')),
+    legacyViewerHosts: Boolean(document.querySelector('#file-text-modal, #file-image-viewer-modal, #file-video-viewer-modal, #file-video-player')),
     legacyTemplateRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/screens/files.html')),
     privateDriveScriptRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/private-drive.js'))
   };
 })()`, 'React Files root');
-if (!root.commandbar || !root.sharing || root.workflows || root.legacyTemplateRequested || root.privateDriveScriptRequested) {
+if (!root.commandbar || !root.sharing || root.workflows || root.legacyViewerHosts || root.legacyTemplateRequested || root.privateDriveScriptRequested) {
   throw new Error(`invalid Files root ${JSON.stringify(root)}`);
 }
 
@@ -83,6 +84,25 @@ const preview = await waitFor(`(() => {
 })()`, 'text preview');
 await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
 await waitFor(`!document.querySelector('#react-file-preview-modal')`, 'preview close');
+
+await evaluate(`(() => {
+  const probe=document.createElement('button');
+  probe.id='legacy-file-preview-adapter-probe';
+  probe.type='button';
+  probe.dataset.filePreview='text';
+  probe.dataset.filePreviewPath='react-files-smoke/readme.txt';
+  document.body.append(probe);
+  probe.click();
+  return true;
+})()`);
+const previewAdapter = await waitFor(`(() => {
+  const modal=document.querySelector('#react-file-preview-modal');
+  const text=document.querySelector('.react-text-preview')?.textContent||'';
+  return modal&&text.includes('Remotee React Files smoke fixture')?{reactModal:true,legacyHosts:Boolean(document.querySelector('#file-text-modal, #file-image-viewer-modal, #file-video-viewer-modal'))}:null;
+})()`, 'legacy preview adapter delegates to React');
+if (previewAdapter.legacyHosts) throw new Error(`Legacy viewer host returned: ${JSON.stringify(previewAdapter)}`);
+await evaluate(`document.querySelector('#legacy-file-preview-adapter-probe')?.remove(); document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
+await waitFor(`!document.querySelector('#react-file-preview-modal')`, 'adapter preview close');
 
 await evaluate(`(() => {
   const card = document.querySelector('[data-file-item-path="react-files-smoke/readme.txt"]');
@@ -143,5 +163,5 @@ await waitFor(`!document.querySelector('.react-private-drive-view-dialog')`, 'Re
 await evaluate(`history.back(); true`);
 await waitFor(`!location.search.includes('path=react-files-smoke') && Boolean(document.querySelector('[data-file-item-path="react-files-smoke"]'))`, 'browser Back root');
 if (runtimeErrors.length) throw new Error(`Browser runtime errors: ${runtimeErrors.join(' | ')}`);
-process.stdout.write(`${JSON.stringify({ root, preview, info, commandShare, back: true, runtimeErrors: runtimeErrors.length })}\n`);
+process.stdout.write(`${JSON.stringify({ root, preview, previewAdapter, info, commandShare, back: true, runtimeErrors: runtimeErrors.length })}\n`);
 socket.close();
