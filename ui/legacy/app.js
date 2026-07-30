@@ -1,4 +1,4 @@
-const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, users: [], sites: [], profile: null, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, auditEvents: [], systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
+const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, users: [], sites: [], profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, auditEvents: [], systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
 let redirectingToLogin = false;
 let healthNotificationTimer = null;
 let friendsRequest = null;
@@ -45,7 +45,6 @@ let pageOverscrollOffset = 0;
 let pageOverscrollReleaseTimer = null;
 let pageOverscrollTouchY = null;
 let pageOverscrollTouchScrollable = false;
-let profileMediaBusy = false;
 let userSettingsSaveTimer = null;
 let userSettingsSaveGeneration = 0;
 let settingsStatusMessage = { key: 'settings.synced', params: {} };
@@ -113,7 +112,7 @@ const screenDefinitions = {
     styles: ['/assets/activity-storage.css?v=20260727-01'],
     scripts: ['/assets/audit-workspace.js?v=20260727-02']
   },
-  profile: { kickerKey: 'screen.profile.kicker', titleKey: 'screen.profile.title', template: '/assets/screens/profile.html', path: '/profile' },
+  profile: { kickerKey: 'screen.profile.kicker', titleKey: 'screen.profile.title', path: '/profile', reactScreen: 'profile' },
   settings: { kickerKey: 'screen.settings.kicker', titleKey: 'screen.settings.title', template: '/assets/screens/settings.html', path: '/settings' },
   security: {
     kickerKey: 'screen.security.kicker', titleKey: 'screen.security.title', template: '/assets/screens/security.html', path: '/security',
@@ -909,7 +908,7 @@ async function dismissFriendAcceptance(notificationId, button = null) {
 
 async function refreshFriendshipViews() {
   await loadFriends(true, true);
-  if (isMounted('profile')) await loadProfile();
+  if (isMounted('profile')) await window.RemoteeReactScreens?.refreshProfile?.();
   if (isMounted('members')) await window.RemoteeReactScreens?.refreshMembers?.();
 }
 
@@ -1121,11 +1120,10 @@ async function loadAccountSettingsFromDatabase() {
   if (data.hasUserPreferences) {
     uiSettings = normalizeUiSettings(data.preferences);
   } else {
-    const migrated = await api('/api/settings/preferences', {
-      method: 'PUT',
-      body: JSON.stringify(userPreferencesPayload(localCache))
-    });
-    uiSettings = normalizeUiSettings(migrated.preferences || localCache);
+    // A first-time account must be able to enter the application without a
+    // dangerous settings mutation. Keep the local/default preferences until
+    // the user explicitly changes Settings, when the normal re-auth flow runs.
+    uiSettings = normalizeUiSettings(localCache);
   }
 
   persistUiSettings();
@@ -1237,13 +1235,6 @@ function hydrateScreen(screen) {
     window.RemoteePrivateDrive?.mount?.();
   }
   if (screen === 'settings') initSettingsSectionNavigation();
-  if (screen === 'profile' && Number(state.profileId) === Number(state.user.id)) {
-    setAvatarElement($('#profile-avatar'), state.user.displayName, state.user.avatarUrl);
-    $('#profile-name').textContent = state.user.displayName;
-    $('#profile-username').textContent = `@${state.user.username}`;
-    $('#profile-role').className = `role-pill role-${state.user.role}`;
-    $('#profile-role').textContent = roleLabel(state.user.role);
-  }
 }
 
 function loadScreenStyle(href) {
@@ -1296,6 +1287,7 @@ async function unmountScreen(screen) {
   if (screen === 'containers') window.RemoteeReactScreens?.unmountContainers?.();
   if (screen === 'chat') window.RemoteeReactScreens?.unmountChat?.();
   if (screen === 'members') window.RemoteeReactScreens?.unmountMembers?.();
+  if (screen === 'profile') window.RemoteeReactScreens?.unmountProfile?.();
   if (screen === 'files') {
     window.RemoteeReactScreens?.unmountFiles?.();
     closeFileActionMenu();
@@ -1345,7 +1337,6 @@ async function navigate(screen, options = {}) {
     state.filePath = requestedFilePath;
     state.fileVolumeId = requestedFileVolumeId;
   }
-  state.profile = null;
   state.mountedScreen = null;
   const version = ++state.screenVersion;
   $('#page-kicker').textContent = tr(screenDefinitions[screen].kickerKey);
@@ -1373,7 +1364,9 @@ async function navigate(screen, options = {}) {
               ? window.RemoteeReactScreens?.mountChat
               : screenDefinitions[screen].reactScreen === 'members'
                 ? window.RemoteeReactScreens?.mountMembers
-                : null;
+                : screenDefinitions[screen].reactScreen === 'profile'
+                  ? (container, user) => window.RemoteeReactScreens?.mountProfile?.(container, user, Number(state.profileId) || Number(user.id))
+                  : null;
       if (!mountReactScreen) throw new Error('React screen bridge chưa sẵn sàng.');
       screenRoot.innerHTML = '';
       state.mountedScreen = screen;
@@ -1424,7 +1417,10 @@ async function refreshScreen() {
       await window.RemoteeReactScreens?.refreshMembers?.();
       return;
     }
-    if (screen === 'profile') await loadProfile();
+    if (screen === 'profile') {
+      await window.RemoteeReactScreens?.refreshProfile?.();
+      return;
+    }
     if (screen === 'activity') await loadAudit();
     if (screen === 'settings') await loadSettingsWorkspace();
     if (screen === 'security') await loadSecurityCenter();
@@ -4548,213 +4544,6 @@ function siteAccessPills(siteKeys = [], role = '') {
   return siteKeys.map((siteKey) => `<span class="state-pill active-pill">${escapeHtml(siteKey)}</span>`).join(' ');
 }
 
-function renderProfile(profile) {
-  if (!isMounted('profile')) return;
-  const ownProfile = Number(profile.id) === Number(state.user.id);
-  state.profile = profile;
-  $('#page-title').textContent = ownProfile ? tr('profile.myProfile') : tr('profile.pageFor', { name: profile.displayName });
-  $('#profile-page-title').textContent = ownProfile ? tr('profile.myProfile') : tr('profile.memberTitle', { name: profile.displayName });
-  $('#profile-page-subtitle').textContent = tr(ownProfile ? 'profile.ownHelp' : 'profile.memberShared');
-  setAvatarElement($('#profile-avatar'), profile.displayName, profile.avatarUrl);
-  const cover = $('#profile-cover');
-  const coverImage = $('#profile-cover-image');
-  cover.classList.toggle('has-image', Boolean(profile.coverUrl));
-  if (profile.coverUrl) { coverImage.src = profile.coverUrl; coverImage.classList.remove('hidden'); }
-  else { coverImage.removeAttribute('src'); coverImage.classList.add('hidden'); }
-  $('#profile-name').textContent = profile.displayName;
-  $('#profile-username').textContent = `@${profile.username}`;
-  $('#profile-role').className = `role-pill role-${profile.role}`;
-  $('#profile-role').textContent = roleLabel(profile.role);
-  $('#profile-description').textContent = profile.description || tr('profile.noDescription');
-  $('#profile-date-of-birth').textContent = dateOnly(profile.dateOfBirth);
-  $('#profile-hometown').textContent = profile.hometown || tr('profile.noHometown');
-  $('#profile-education').textContent = profile.education || tr('profile.noEducation');
-  $('#profile-created-at').textContent = dateTime(profile.createdAt);
-  const messageButton = $('#profile-message-button');
-  const friendButton = $('#profile-friend-button');
-  messageButton.classList.toggle('hidden', ownProfile);
-  if (!ownProfile) messageButton.dataset.messageUser = profile.id;
-  else delete messageButton.dataset.messageUser;
-  friendButton.className = 'button button-secondary profile-action-button';
-  friendButton.disabled = false;
-  delete friendButton.dataset.sendFriendRequest;
-  delete friendButton.dataset.acceptFriendRequest;
-  delete friendButton.dataset.cancelFriendRequest;
-  friendButton.classList.toggle('hidden', ownProfile);
-  if (!ownProfile) {
-    const status = profile.friendshipStatus || 'none';
-    if (status === 'friend') {
-      friendButton.innerHTML = `${profileFriendIcon('friend')}<span>${escapeHtml(tr('profile.alreadyFriends'))}</span>`;
-      friendButton.disabled = true;
-    } else if (status === 'pending_sent') {
-      friendButton.innerHTML = `${profileFriendIcon('cancel')}<span>${escapeHtml(tr('profile.cancelRequest'))}</span>`;
-      friendButton.classList.add('button-danger');
-      friendButton.dataset.cancelFriendRequest = profile.friendshipRequestId;
-    } else if (status === 'pending_received') {
-      friendButton.innerHTML = `${profileFriendIcon('accept')}<span>${escapeHtml(tr('profile.acceptInvitation'))}</span>`;
-      friendButton.dataset.acceptFriendRequest = profile.friendshipRequestId;
-    } else {
-      friendButton.innerHTML = `${profileFriendIcon('add')}<span>${escapeHtml(tr('profile.addFriend'))}</span>`;
-      friendButton.dataset.sendFriendRequest = profile.id;
-    }
-  }
-  $('#profile-workspace')?.classList.toggle('is-own-profile', ownProfile);
-  $('#profile-cover-actions')?.classList.toggle('hidden', !ownProfile);
-  $('#profile-avatar-actions')?.classList.toggle('hidden', !ownProfile);
-  $('#profile-cover-remove')?.classList.toggle('hidden', !ownProfile || !profile.coverUrl);
-  $('#profile-avatar-remove')?.classList.toggle('hidden', !ownProfile || !profile.avatarUrl);
-  $('#profile-settings-stack')?.classList.toggle('hidden', !ownProfile);
-  $('#profile-form').classList.toggle('hidden', !ownProfile);
-  $('#profile-password-form').classList.toggle('hidden', !ownProfile);
-  if (ownProfile) {
-    state.user.avatarUrl = profile.avatarUrl || '';
-    state.user.coverUrl = profile.coverUrl || '';
-    syncCurrentUserAvatar();
-    const today = new Date().toISOString().slice(0, 10);
-    $('#profile-display-name-input').value = profile.displayName || '';
-    $('#profile-date-of-birth-input').value = profile.dateOfBirth || '';
-    $('#profile-date-of-birth-input').max = today;
-    $('#profile-hometown-input').value = profile.hometown || '';
-    $('#profile-education-input').value = profile.education || '';
-    $('#profile-description-input').value = profile.description || '';
-  }
-}
-
-async function loadProfile() {
-  const profileId = Number(state.profileId) || Number(state.user.id);
-  const data = await api(`/api/profiles/${profileId}`);
-  if (!isMounted('profile') || profileId !== Number(state.profileId)) return;
-  renderProfile(data.profile);
-}
-
-async function saveProfile(event) {
-  event.preventDefault();
-  const button = $('#save-profile-button');
-  const payload = {
-    displayName: $('#profile-display-name-input').value.trim(),
-    dateOfBirth: $('#profile-date-of-birth-input').value,
-    hometown: $('#profile-hometown-input').value.trim(),
-    education: $('#profile-education-input').value.trim(),
-    description: $('#profile-description-input').value.trim()
-  };
-  button.disabled = true;
-  try {
-    const data = await api('/api/profile', { method: 'PUT', body: JSON.stringify(payload) });
-    state.user.displayName = data.profile.displayName;
-    $('#sidebar-name').textContent = state.user.displayName;
-    state.user.avatarUrl = data.profile.avatarUrl || state.user.avatarUrl || '';
-    state.user.coverUrl = data.profile.coverUrl || state.user.coverUrl || '';
-    syncCurrentUserAvatar();
-    renderProfile(data.profile);
-    toast('Đã cập nhật hồ sơ cá nhân.', 'success');
-  } catch (error) { toast(error.message); } finally { button.disabled = false; }
-}
-
-function setProfileMediaBusy(busy) {
-  profileMediaBusy = busy;
-  $$('[data-profile-media-select], [data-profile-media-remove]').forEach((button) => { button.disabled = busy; });
-  $('#profile-cover')?.classList.toggle('is-uploading', busy);
-  $('#profile-avatar')?.classList.toggle('is-uploading', busy);
-}
-
-function profileMediaInput(kind) {
-  return kind === 'avatar' ? $('#profile-avatar-input') : kind === 'cover' ? $('#profile-cover-input') : null;
-}
-
-function selectProfileMedia(kind) {
-  if (profileMediaBusy || Number(state.profile?.id) !== Number(state.user?.id)) return;
-  const input = profileMediaInput(kind);
-  if (!input) return;
-  input.value = '';
-  input.click();
-}
-
-async function uploadProfileMedia(kind, file) {
-  if (!file || profileMediaBusy || !['avatar', 'cover'].includes(kind)) return;
-  const limit = kind === 'avatar' ? 4 * 1024 * 1024 : 8 * 1024 * 1024;
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    toast('Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP.');
-    return;
-  }
-  if (!file.size || file.size > limit) {
-    toast(kind === 'avatar' ? 'Ảnh đại diện phải nhỏ hơn hoặc bằng 4 MB.' : 'Ảnh bìa phải nhỏ hơn hoặc bằng 8 MB.');
-    return;
-  }
-  const body = new FormData();
-  body.append('kind', kind);
-  body.append('file', file, file.name);
-  setProfileMediaBusy(true);
-  try {
-    const data = await api('/api/profile/media', { method: 'POST', body });
-    if (!state.profile || Number(state.profile.id) !== Number(state.user.id)) return;
-    state.profile[`${kind}Url`] = data.url || '';
-    state.user[`${kind}Url`] = data.url || '';
-    renderProfile(state.profile);
-    toast(kind === 'avatar' ? 'Đã cập nhật ảnh đại diện.' : 'Đã cập nhật ảnh bìa.', 'success');
-  } catch (error) {
-    toast(error.message);
-  } finally {
-    setProfileMediaBusy(false);
-  }
-}
-
-async function removeProfileMedia(kind) {
-  if (profileMediaBusy || !['avatar', 'cover'].includes(kind) ||
-      Number(state.profile?.id) !== Number(state.user?.id)) return;
-  setProfileMediaBusy(true);
-  try {
-    await api(`/api/profile/media/${kind}`, { method: 'DELETE' });
-    state.profile[`${kind}Url`] = '';
-    state.user[`${kind}Url`] = '';
-    renderProfile(state.profile);
-    toast(kind === 'avatar' ? 'Đã xóa ảnh đại diện.' : 'Đã xóa ảnh bìa.', 'success');
-  } catch (error) {
-    toast(error.message);
-  } finally {
-    setProfileMediaBusy(false);
-  }
-}
-
-async function changeOwnPassword(event) {
-  event.preventDefault();
-  const form = event.target;
-  const button = $('#change-password-button');
-  const currentPassword = $('#profile-current-password').value;
-  const newPassword = $('#profile-new-password').value;
-  const confirmPassword = $('#profile-confirm-password').value;
-
-  if (newPassword.length < 8) {
-    toast('Mật khẩu mới phải có ít nhất 8 ký tự.');
-    $('#profile-new-password').focus();
-    return;
-  }
-  if (newPassword !== confirmPassword) {
-    toast('Xác nhận mật khẩu mới không khớp.');
-    $('#profile-confirm-password').focus();
-    return;
-  }
-  if (currentPassword === newPassword) {
-    toast('Mật khẩu mới phải khác mật khẩu hiện tại.');
-    $('#profile-new-password').focus();
-    return;
-  }
-
-  button.disabled = true;
-  try {
-    await api('/api/profile/password', {
-      method: 'PUT',
-      body: JSON.stringify({ currentPassword, newPassword })
-    });
-    form.reset();
-    toast('Đã đổi mật khẩu thành công.', 'success');
-  } catch (error) {
-    toast(error.message);
-    if (error.message.includes('hiện tại không đúng')) $('#profile-current-password').focus();
-  } finally {
-    button.disabled = false;
-  }
-}
-
 function openMemberProfile(id) {
   const profileId = Number(id);
   if (!Number.isSafeInteger(profileId) || profileId <= 0) return;
@@ -4945,10 +4734,6 @@ document.addEventListener('click', async (event) => {
     event.preventDefault();
     navigate(nav.dataset.screen);
   }
-  const profileMediaSelect = event.target.closest('[data-profile-media-select]');
-  if (profileMediaSelect) selectProfileMedia(profileMediaSelect.dataset.profileMediaSelect);
-  const profileMediaRemove = event.target.closest('[data-profile-media-remove]');
-  if (profileMediaRemove) void removeProfileMedia(profileMediaRemove.dataset.profileMediaRemove);
   const settingsSectionLink = event.target.closest('[data-settings-section-link]');
   if (settingsSectionLink) {
     event.preventDefault();
@@ -5209,8 +4994,6 @@ document.addEventListener('submit', (event) => {
   if (event.target.matches('#security-token-form')) { submitSecurityToken(event); return; }
   if (event.target.matches('#security-allowlist-form')) { submitSecurityAllowlist(event); return; }
   if (event.target.matches('#security-vault-form')) { submitSecurityVault(event); return; }
-  if (event.target.matches('#profile-form')) saveProfile(event);
-  if (event.target.matches('#profile-password-form')) changeOwnPassword(event);
 });
 
 document.addEventListener('change', async (event) => {
@@ -5235,8 +5018,6 @@ document.addEventListener('change', async (event) => {
     return;
   }
   if (event.target.matches('#stack-compose-file')) { await importStackComposeFile(event.target.files?.[0]); event.target.value = ''; return; }
-  if (event.target.matches('#profile-avatar-input')) { await uploadProfileMedia('avatar', event.target.files?.[0]); event.target.value = ''; return; }
-  if (event.target.matches('#profile-cover-input')) { await uploadProfileMedia('cover', event.target.files?.[0]); event.target.value = ''; return; }
   if (event.target.matches('#file-video-speed')) { $('#file-video-player').playbackRate = Number(event.target.value) || 1; return; }
   if (event.target.matches('#file-video-resolution')) { applyVideoDisplayHeight(event.target.value); return; }
   if (event.target.matches('[data-language-select]')) {
@@ -5584,7 +5365,7 @@ document.addEventListener('remotee-language-change', () => {
   if (isMounted('activity')) renderAudit();
   if (isMounted('files')) void window.RemoteeReactScreens?.refreshFiles?.();
   if (isMounted('members')) void window.RemoteeReactScreens?.refreshMembers?.();
-  if (isMounted('profile') && state.profile) renderProfile(state.profile);
+  if (isMounted('profile')) void window.RemoteeReactScreens?.refreshProfile?.();
   if (isMounted('users')) void loadAccessControl().catch((error) => toast(error.message));
 });
 window.RemoteeCommandBridge = {
@@ -5641,9 +5422,8 @@ window.RemoteeCommandBridge = {
     openShareModal(path);
     return true;
   },
-  openProfile: async (id) => navigate('profile', { profileId: Number(id) }),
   openProfile: async (id) => {
-    openMemberProfile(Number(id));
+    await navigate('profile', { profileId: Number(id) || Number(state.user?.id) });
     return true;
   },
   openConversation: async (id) => {
@@ -5652,6 +5432,15 @@ window.RemoteeCommandBridge = {
     return true;
   },
   refreshFriends: async () => loadFriends(true, true),
+  syncCurrentUser: (patch = {}) => {
+    if (!state.user) return;
+    if (typeof patch.displayName === 'string' && patch.displayName.trim()) state.user.displayName = patch.displayName.trim();
+    if (typeof patch.avatarUrl === 'string') state.user.avatarUrl = patch.avatarUrl;
+    if (typeof patch.coverUrl === 'string') state.user.coverUrl = patch.coverUrl;
+    const sidebarName = $('#sidebar-name');
+    if (sidebarName) sidebarName.textContent = state.user.displayName;
+    syncCurrentUserAvatar();
+  },
   notifyChat: (notification = {}) => {
     const conversationId = Number(notification.conversationId);
     const lastMessageId = Number(notification.lastMessageId);

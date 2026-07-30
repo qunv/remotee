@@ -12,8 +12,14 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Name() != "001_init.sql" {
-		t.Fatalf("migration files = %#v, want only 001_init.sql", entries)
+	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql"}
+	if len(entries) != len(wantMigrations) {
+		t.Fatalf("migration files = %#v, want %v", entries, wantMigrations)
+	}
+	for index, name := range wantMigrations {
+		if entries[index].Name() != name {
+			t.Fatalf("migration %d = %q, want %q", index, entries[index].Name(), name)
+		}
 	}
 
 	data, err := Migrations.ReadFile("migrations/001_init.sql")
@@ -26,6 +32,18 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	}
 	if regexp.MustCompile(`references\s+firmware_`).MatchString(source) {
 		t.Fatal("initial migration retains a firmware-table foreign key")
+	}
+
+	auditRetention, err := Migrations.ReadFile("migrations/002_preserve_audit_actor_ids.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	auditRetentionSource := strings.ToLower(string(auditRetention))
+	if !strings.Contains(auditRetentionSource, "drop constraint if exists audit_logs_actor_id_fkey") {
+		t.Fatal("audit actor retention migration must remove the conflicting foreign key")
+	}
+	if regexp.MustCompile(`\b(update|delete\s+from)\s+audit_logs\b`).MatchString(auditRetentionSource) {
+		t.Fatal("audit actor retention migration must not rewrite immutable audit rows")
 	}
 
 	for _, table := range []string{

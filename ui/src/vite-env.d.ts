@@ -38,6 +38,9 @@ interface RemoteeReactScreens {
   mountMembers: (container: HTMLElement, user: RemoteeScreenUser) => void;
   unmountMembers: () => void;
   refreshMembers: () => Promise<void>;
+  mountProfile: (container: HTMLElement, user: RemoteeScreenUser, profileId: number) => void;
+  unmountProfile: () => void;
+  refreshProfile: () => Promise<void>;
 }
 
 interface RemoteeCommandBridge {
@@ -46,6 +49,7 @@ interface RemoteeCommandBridge {
   openProfile?: (id: number) => Promise<unknown>;
   notifyChat?: (notification: { conversationId: number; lastMessageId: number; title: string; message: string; createdAt: string }) => void;
   refreshFriends?: () => Promise<void>;
+  syncCurrentUser?: (patch: { displayName?: string; avatarUrl?: string; coverUrl?: string }) => void;
   requestSecurityReauthentication?: () => Promise<void>;
   confirmAction?: (options: {
     title: string;

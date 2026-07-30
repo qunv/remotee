@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { RemoteeUser } from '../../lib/api';
 import { ChatShellProvider } from '../chat/ChatShellContext';
 import { FriendsSidebar } from './FriendsSidebar';
@@ -15,12 +16,14 @@ export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
       <Sidebar user={user} activeScreen={activeScreen} />
       <main className="main-content">
         <Topbar activeScreen={activeScreen} />
-        <section id="screen-root" className="screen-root" tabIndex={-1} aria-live="polite" aria-busy="true">
-          <div className="screen-loading" data-i18n="screen.loading">Đang tải màn hình…</div>
-        </section>
+        <ScreenHost />
       </main>
       <FriendsSidebar />
     </div>
     </ChatShellProvider>
   );
 }
+
+const ScreenHost = memo(function ScreenHost() {
+  return <section id="screen-root" className="screen-root" tabIndex={-1} aria-live="polite" aria-busy="true" />;
+});

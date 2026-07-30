@@ -40,7 +40,7 @@ export function Sidebar({ user, activeScreen }: { user: RemoteeUser; activeScree
           </button>
         </div>
         <div className="signed-in">
-          <span id="sidebar-avatar" className="avatar">{userInitial(user.displayName)}</span>
+          <span id="sidebar-avatar" className={`avatar${user.avatarUrl ? ' has-image' : ''}`}>{user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : userInitial(user.displayName)}</span>
           <div><strong id="sidebar-name">{user.displayName}</strong><small id="sidebar-role">{user.role}</small></div>
         </div>
       </div>

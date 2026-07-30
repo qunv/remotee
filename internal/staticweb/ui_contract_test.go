@@ -37,7 +37,7 @@ func readUIFile(t *testing.T, root, name string) string {
 
 func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"security.html", "users.html", "activity.html", "files.html", "settings.html", "profile.html"} {
+	for _, name := range []string{"security.html", "users.html", "activity.html", "files.html", "settings.html"} {
 		source := readUIFile(t, filepath.Join(root, "screens"), name)
 		seen := map[string]bool{}
 		for _, match := range htmlIDPattern.FindAllStringSubmatch(source, -1) {
@@ -374,6 +374,116 @@ func TestMembersDirectoryIsOwnedByReactQuery(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(legacyRoot, "screens", "members.html")); !os.IsNotExist(err) {
 		t.Fatal("legacy Members screen must be retired from screens/")
+	}
+}
+
+func TestProfileDomainIsOwnedByReactQuery(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "profile")
+	page := readUIFile(t, featureRoot, "ProfilePage.tsx")
+	api := readUIFile(t, featureRoot, "profile-api.ts")
+	bridge := readUIFile(t, featureRoot, "profile-bridge.tsx")
+	model := readUIFile(t, featureRoot, "profile-model.ts")
+	hero := readUIFile(t, filepath.Join(featureRoot, "components"), "ProfileHero.tsx")
+	edit := readUIFile(t, filepath.Join(featureRoot, "components"), "ProfileEditForm.tsx")
+	password := readUIFile(t, filepath.Join(featureRoot, "components"), "ProfilePasswordForm.tsx")
+	profileHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useProfile.ts")
+	mediaHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useProfileMedia.ts")
+	friendHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useProfileFriendship.ts")
+	legacyRoot := uiRootForTest(t)
+	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css") + readUIFile(t, legacyRoot, "shell.css")
+
+	for _, marker := range []string{"data-react-profile=\"true\"", "WorkspaceHeader", "ProfileHero", "ProfileDetails", "ProfileEditForm", "ProfilePasswordForm", "startDirectChat"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("React Profile page missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/profiles/", "/api/profile", "/api/profile/media", "/api/profile/password", "/api/friends/requests", "/accept"} {
+		if !strings.Contains(api, endpoint) {
+			t.Errorf("typed Profile API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"createRoot", "QueryClientProvider", "ProfilePage", "profileQueryKey", "activeProfileId", "invalidateQueries"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("Profile bridge missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"validateProfileMedia", "4 * 1024 * 1024", "8 * 1024 * 1024", "profileFriendAction", "profileInitials"} {
+		if !strings.Contains(model, marker) {
+			t.Errorf("Profile model missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"profile-avatar-input", "profile-cover-input", "data-profile-media-select", "data-profile-media-remove", "ProfileActions"} {
+		if !strings.Contains(hero, marker) {
+			t.Errorf("Profile hero missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"profile-form", "ProfileUpdateInput", "maxLength={2000}", "onSave"} {
+		if !strings.Contains(edit, marker) {
+			t.Errorf("Profile edit form missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"profile-password-form", "minLength={8}", "currentPassword", "newPassword", "onChangePassword"} {
+		if !strings.Contains(password, marker) {
+			t.Errorf("Profile password form missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"syncCurrentUser", "membersQueryKey", "profileQueryKey"} {
+		if !strings.Contains(profileHook, marker) {
+			t.Errorf("Profile current-user cache sync missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"validateProfileMedia", "uploadMedia", "removeMedia", "syncOwnProfileCaches"} {
+		if !strings.Contains(mediaHook, marker) {
+			t.Errorf("Profile media hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useMutation", "sendFriendRequest", "acceptFriendRequest", "deleteFriendRequest", "refreshFriends"} {
+		if !strings.Contains(friendHook, marker) {
+			t.Errorf("Profile friendship hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"reactScreen: 'profile'", "RemoteeReactScreens?.unmountProfile", "RemoteeReactScreens?.refreshProfile", "mountProfile?.(container, user, Number(state.profileId)", "syncCurrentUser:", "sidebarName.textContent = state.user.displayName", "syncCurrentUserAvatar()"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Profile bridge missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"/assets/screens/profile.html", "function renderProfile(", "function loadProfile(", "function saveProfile(", "function changeOwnPassword(", "profileMediaBusy", "state.profile =", "state.profile?."} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Profile runtime still contains %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{".profile-card", ".profile-avatar", ".profile-cover", ".profile-workspace", ".profile-edit-panel", "#profile-", "[data-profile"} {
+		if strings.Contains(legacyCSS, forbidden) {
+			t.Errorf("legacy styles still contain Profile route selector %q", forbidden)
+		}
+	}
+	if !strings.Contains(legacyCSS, ".profile-fields") {
+		t.Fatal("Access Control profile fieldset styles must remain available")
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "screens", "profile.html")); !os.IsNotExist(err) {
+		t.Fatal("legacy Profile screen must be retired from screens/")
+	}
+}
+
+func TestFirstLoginSettingsDefaultsDoNotRequireDangerousMutation(t *testing.T) {
+	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+	start := strings.Index(legacy, "async function loadAccountSettingsFromDatabase()")
+	if start < 0 {
+		t.Fatal("legacy bootstrap settings loader is missing")
+	}
+	remainder := legacy[start:]
+	end := strings.Index(remainder, "\nasync function ")
+	if end < 0 {
+		t.Fatal("cannot isolate bootstrap settings loader")
+	}
+	loader := remainder[:end]
+	if strings.Contains(loader, "/api/settings/preferences") {
+		t.Fatal("first-login settings bootstrap must not issue a dangerous preferences mutation")
+	}
+	if !strings.Contains(loader, "normalizeUiSettings(localCache)") {
+		t.Fatal("first-login settings bootstrap must apply local/default preferences")
 	}
 }
 

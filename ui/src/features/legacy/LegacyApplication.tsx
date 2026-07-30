@@ -6,6 +6,7 @@ import { mountDashboard, refreshDashboard, unmountDashboard } from '../dashboard
 import { mountFiles, navigateFiles, previewFile, refreshFiles, unmountFiles } from '../files/files-bridge';
 import { mountChat, openChatConversation, openChatPip, refreshChat, startDirectChat, unmountChat } from '../chat/chat-bridge';
 import { mountMembers, refreshMembers, unmountMembers } from '../members/members-bridge';
+import { mountProfile, refreshProfile, unmountProfile } from '../profile/profile-bridge';
 import {
   focusContainer,
   mountContainers,
@@ -106,6 +107,9 @@ export function LegacyApplication() {
       mountMembers,
       unmountMembers,
       refreshMembers,
+      mountProfile,
+      unmountProfile,
+      refreshProfile,
     };
     return () => {
       unmountDashboard();
@@ -113,6 +117,7 @@ export function LegacyApplication() {
       unmountFiles();
       unmountChat();
       unmountMembers();
+      unmountProfile();
       delete window.RemoteeReactScreens;
     };
   }, []);
@@ -124,7 +129,7 @@ export function LegacyApplication() {
       if (active) setRuntimeError(error instanceof Error ? error : new Error(String(error)));
     });
     return () => { active = false; };
-  }, [sessionQuery.data]);
+  }, [sessionQuery.data?.user.id]);
 
   if (sessionQuery.isPending) {
     return <LoadingState />;
