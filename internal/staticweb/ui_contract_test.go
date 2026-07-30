@@ -37,7 +37,7 @@ func readUIFile(t *testing.T, root, name string) string {
 
 func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"security.html", "activity.html", "files.html", "settings.html"} {
+	for _, name := range []string{"security.html", "files.html", "settings.html"} {
 		source := readUIFile(t, filepath.Join(root, "screens"), name)
 		seen := map[string]bool{}
 		for _, match := range htmlIDPattern.FindAllStringSubmatch(source, -1) {
@@ -562,6 +562,110 @@ func TestAccessControlDomainIsOwnedByReactQuery(t *testing.T) {
 	}
 }
 
+func TestActivityDomainIsOwnedByReactQuery(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "activity")
+	page := readUIFile(t, featureRoot, "ActivityPage.tsx")
+	api := readUIFile(t, featureRoot, "activity-api.ts")
+	model := readUIFile(t, featureRoot, "activity-model.ts")
+	bridge := readUIFile(t, featureRoot, "activity-bridge.tsx")
+	hooks := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useActivity.ts")
+	filters := readUIFile(t, filepath.Join(featureRoot, "components"), "ActivityFilters.tsx")
+	table := readUIFile(t, filepath.Join(featureRoot, "components"), "ActivityTable.tsx")
+	drawer := readUIFile(t, filepath.Join(featureRoot, "components"), "AuditDetailDrawer.tsx")
+	integrity := readUIFile(t, filepath.Join(featureRoot, "components"), "IntegrityBanner.tsx")
+	css := readUIFile(t, featureRoot, "activity.css")
+	dashboard := readUIFile(t, filepath.Join(root, "src", "features", "dashboard"), "DashboardPage.tsx")
+	legacyRoot := uiRootForTest(t)
+	legacy := readUIFile(t, legacyRoot, "app.js")
+	storageCSS := readUIFile(t, legacyRoot, "storage-workspace.css")
+	vite := readUIFile(t, reactUIRoot(t), "vite.config.ts")
+
+	for _, marker := range []string{"data-react-activity=\"true\"", "useActivity", "IntegrityBanner", "ActivitySummary", "ActivityFilters", "ActivityTable", "AuditDetailDrawer"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("React Activity page missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"/api/audit", "/api/security/audit-integrity", "AuditEvent", "AuditIntegrity"} {
+		if !strings.Contains(api, marker) {
+			t.Errorf("typed Activity API missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"auditCategory", "filterAuditEvents", "auditActors", "auditSummary", "auditDetailsJson"} {
+		if !strings.Contains(model, marker) {
+			t.Errorf("Activity model missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"createRoot", "QueryClientProvider", "ActivityPage", "activityEventsKey", "activityIntegrityKey", "invalidateQueries"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("Activity bridge missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useQuery", "activityApi.events", "activityApi.integrity", "refetchIntervalInBackground: false"} {
+		if !strings.Contains(hooks, marker) {
+			t.Errorf("Activity hooks missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"audit-search", "audit-category-filter", "audit-actor-filter", "audit-refresh-button"} {
+		if !strings.Contains(filters, marker) {
+			t.Errorf("Activity filters missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"audit-table-body", "data-audit-event-id", "data-inspect-audit", "20 event gần nhất"} {
+		if !strings.Contains(table, marker) {
+			t.Errorf("Activity table missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"role=\"dialog\"", "aria-modal=\"true\"", "keyboardEvent.key !== 'Escape'", "navigator.clipboard.writeText", "audit-detail-json"} {
+		if !strings.Contains(drawer, marker) {
+			t.Errorf("Activity detail drawer missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"entryCount", "headHash", "Chuỗi audit hợp lệ", "is-invalid"} {
+		if !strings.Contains(integrity, marker) {
+			t.Errorf("Activity integrity banner missing %q", marker)
+		}
+	}
+	if !strings.Contains(dashboard, `data-screen="activity"`) {
+		t.Fatal("Dashboard must retain the admin Activity route action")
+	}
+	for _, marker := range []string{"reactScreen: 'activity'", "RemoteeReactScreens?.unmountActivity", "RemoteeReactScreens?.refreshActivity", "window.RemoteeReactScreens?.mountActivity", "openAudit: async () => navigate('activity')"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Activity bridge missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"/assets/screens/activity.html", "/assets/audit-workspace.js", "/assets/activity-storage.css", "loadAudit", "renderAudit", "openAuditDetail", "closeAuditDetail", "state.auditEvents", "audit-detail-drawer", "audit-category-filter"} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Activity runtime still contains %q", forbidden)
+		}
+	}
+	if strings.Contains(storageCSS, ".audit-") {
+		t.Fatal("storage compatibility stylesheet must not retain Activity selectors")
+	}
+	for _, forbidden := range []string{"'activity-storage.css'", "'audit-workspace.js'"} {
+		if strings.Contains(vite, forbidden) {
+			t.Errorf("Vite compatibility assets still include %q", forbidden)
+		}
+	}
+	if !strings.Contains(vite, "'storage-workspace.css'") {
+		t.Fatal("Vite compatibility assets must copy the renamed storage-only stylesheet")
+	}
+	if !strings.Contains(css, "@media") || !strings.Contains(css, ".react-audit-detail-drawer") {
+		t.Fatal("React Activity CSS must define responsive drawer and workspace behavior")
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "screens", "activity.html")); !os.IsNotExist(err) {
+		t.Fatal("legacy Activity screen must be retired from screens/")
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "audit-workspace.js")); !os.IsNotExist(err) {
+		t.Fatal("legacy Activity runtime must be retired from the asset root")
+	}
+	for _, retired := range []string{"activity.html", "audit-workspace.js"} {
+		if _, err := os.Stat(filepath.Join(legacyRoot, "retired", retired)); err != nil {
+			t.Fatalf("retired Activity asset %s must remain available for migration history", retired)
+		}
+	}
+}
+
 func TestFirstLoginSettingsDefaultsDoNotRequireDangerousMutation(t *testing.T) {
 	legacy := readUIFile(t, uiRootForTest(t), "app.js")
 	start := strings.Index(legacy, "async function loadAccountSettingsFromDatabase()")
@@ -1007,9 +1111,8 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 	app := readUIFile(t, root, "app.js")
 	index := readUIFile(t, root, "index.html")
 	security := readUIFile(t, root, "security-center.js")
-	audit := readUIFile(t, root, "audit-workspace.js")
 	privateDrive := readUIFile(t, root, "private-drive.js")
-	if strings.Contains(app, "function loadSecurityCenter()") || strings.Contains(app, "function loadAudit()") || strings.Contains(app, "function enhanceFilesScreen()") {
+	if strings.Contains(app, "function loadSecurityCenter()") || strings.Contains(app, "function enhanceFilesScreen()") {
 		t.Fatal("domain implementations must not move back into app.js")
 	}
 	for name, contract := range map[string]struct {
@@ -1017,7 +1120,6 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 		marker string
 	}{
 		"security-center.js": {security, "function loadSecurityCenter()"},
-		"audit-workspace.js": {audit, "function loadAudit()"},
 		"private-drive.js":   {privateDrive, "function enhanceFilesScreen()"},
 	} {
 		if !strings.Contains(contract.source, contract.marker) {
@@ -1025,8 +1127,8 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 		}
 	}
 	for _, asset := range []string{
-		"/assets/security-center.js", "/assets/audit-workspace.js", "/assets/private-drive.js",
-		"/assets/security-access.css", "/assets/activity-storage.css", "/assets/private-drive.css",
+		"/assets/security-center.js", "/assets/private-drive.js",
+		"/assets/security-access.css", "/assets/storage-workspace.css", "/assets/private-drive.css",
 	} {
 		if !strings.Contains(app, asset) {
 			t.Errorf("app.js screen manifest missing lazy asset %q", asset)
@@ -1044,13 +1146,13 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 
 func TestOperationalStylesDeclareResponsiveLayouts(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"shell.css", "security-access.css", "activity-storage.css", "quality.css"} {
+	for _, name := range []string{"shell.css", "security-access.css", "storage-workspace.css", "quality.css"} {
 		source := readUIFile(t, root, name)
 		if !strings.Contains(source, "@media") {
 			t.Fatalf("%s must define responsive behavior", name)
 		}
 	}
-	for domain, file := range map[string]string{"Dashboard": "dashboard/dashboard.css", "Containers": "containers/containers.css", "Access": "access/access.css"} {
+	for domain, file := range map[string]string{"Dashboard": "dashboard/dashboard.css", "Containers": "containers/containers.css", "Access": "access/access.css", "Activity": "activity/activity.css"} {
 		source := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features"), file)
 		if !strings.Contains(source, "@media") {
 			t.Fatalf("React %s CSS must define responsive behavior", domain)
@@ -1075,7 +1177,7 @@ func TestOperationalLandmarksExposeAccessibleState(t *testing.T) {
 	root := uiRootForTest(t)
 	index := readUIFile(t, root, "index.html")
 	security := readUIFile(t, filepath.Join(root, "screens"), "security.html")
-	audit := readUIFile(t, filepath.Join(root, "screens"), "activity.html")
+	auditDrawer := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "activity", "components"), "AuditDetailDrawer.tsx")
 	for _, contract := range []struct {
 		name     string
 		source   string
@@ -1083,7 +1185,7 @@ func TestOperationalLandmarksExposeAccessibleState(t *testing.T) {
 	}{
 		{"index.html", index, []string{`class="skip-link"`, `href="#screen-root"`, `id="screen-root" class="screen-root" tabindex="-1"`, `aria-label="Điều hướng chính"`, `aria-live="polite"`}},
 		{"security.html", security, []string{`id="security-posture-banner"`, `aria-live="polite"`}},
-		{"activity.html", audit, []string{`role="dialog"`, `aria-modal="true"`, `aria-labelledby="audit-detail-title"`, `aria-hidden="true"`}},
+		{"AuditDetailDrawer.tsx", auditDrawer, []string{`role="dialog"`, `aria-modal="true"`, `aria-labelledby="audit-detail-title"`, `aria-label="Đóng chi tiết audit"`}},
 	} {
 		for _, marker := range contract.required {
 			if !strings.Contains(contract.source, marker) {
@@ -1106,7 +1208,7 @@ func TestQualityLayerSupportsAssistiveDisplayModes(t *testing.T) {
 func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 	root := uiRootForTest(t)
 	app := readUIFile(t, root, "app.js")
-	audit := readUIFile(t, root, "audit-workspace.js")
+	audit := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "activity", "components"), "AuditDetailDrawer.tsx")
 	security := readUIFile(t, root, "security-center.js")
 	feedback := readUIFile(t, root, "ui-feedback.js")
 	chatComposer := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "chat", "components"), "MessageComposer.tsx")
@@ -1116,13 +1218,13 @@ func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 		source  string
 		markers []string
 	}{
-		"app.js":              {app, []string{"function trapKeyboardFocus", "openDomainModal", "modal && !modal.classList.contains('hidden')", "typeof closeSecurityModal === 'function'"}},
-		"MessageComposer.tsx": {chatComposer, []string{"onKeyDown", "event.key === 'Enter'", "!event.shiftKey", "event.currentTarget.form?.requestSubmit()"}},
-		"Chat dialogs":        {chatDialogs, []string{"event.key === 'Escape'", "document.addEventListener('keydown'", "document.removeEventListener('keydown'"}},
-		"ContainersPage.tsx":  {containers, []string{"closeOnEscape", "stopImmediatePropagation", "react-domain-modal-open"}},
-		"audit-workspace.js":  {audit, []string{"auditDetailPreviousFocus", "aria-busy", "is-error"}},
-		"security-center.js":  {security, []string{"securityReauthPreviousFocus", "openDomainModal", "securityLoadFailures"}},
-		"ui-feedback.js":      {feedback, []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHost"}},
+		"app.js":                {app, []string{"function trapKeyboardFocus", "openDomainModal", "modal && !modal.classList.contains('hidden')", "typeof closeSecurityModal === 'function'"}},
+		"MessageComposer.tsx":   {chatComposer, []string{"onKeyDown", "event.key === 'Enter'", "!event.shiftKey", "event.currentTarget.form?.requestSubmit()"}},
+		"Chat dialogs":          {chatDialogs, []string{"event.key === 'Escape'", "document.addEventListener('keydown'", "document.removeEventListener('keydown'"}},
+		"ContainersPage.tsx":    {containers, []string{"closeOnEscape", "stopImmediatePropagation", "react-domain-modal-open"}},
+		"AuditDetailDrawer.tsx": {audit, []string{"previousFocus", "keyboardEvent.key !== 'Escape'", "stopImmediatePropagation", "react-domain-modal-open"}},
+		"security-center.js":    {security, []string{"securityReauthPreviousFocus", "openDomainModal", "securityLoadFailures"}},
+		"ui-feedback.js":        {feedback, []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHost"}},
 	} {
 		for _, marker := range contract.markers {
 			if !strings.Contains(contract.source, marker) {

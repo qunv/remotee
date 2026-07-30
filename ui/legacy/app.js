@@ -1,4 +1,4 @@
-const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, auditEvents: [], systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
+const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
 let redirectingToLogin = false;
 let healthNotificationTimer = null;
 let friendsRequest = null;
@@ -98,17 +98,13 @@ const screenDefinitions = {
   },
   files: {
     kickerKey: 'screen.files.kicker', titleKey: 'screen.files.title', path: '/files', reactScreen: 'files',
-    styles: ['/assets/activity-storage.css?v=20260727-01', '/assets/private-drive.css?v=20260727-02'],
+    styles: ['/assets/storage-workspace.css?v=20260730-01', '/assets/private-drive.css?v=20260727-02'],
     scripts: ['/assets/private-drive.js?v=20260727-03']
   },
   chat: { kickerKey: 'screen.chat.kicker', titleKey: 'screen.chat.title', path: '/chat', reactScreen: 'chat' },
   members: { kickerKey: 'screen.members.kicker', titleKey: 'screen.members.title', path: '/members', reactScreen: 'members' },
   users: { kickerKey: 'screen.users.kicker', titleKey: 'screen.users.title', path: '/users', reactScreen: 'access' },
-  activity: {
-    kickerKey: 'screen.activity.kicker', titleKey: 'screen.activity.title', template: '/assets/screens/activity.html', path: '/activity',
-    styles: ['/assets/activity-storage.css?v=20260727-01'],
-    scripts: ['/assets/audit-workspace.js?v=20260727-02']
-  },
+  activity: { kickerKey: 'screen.activity.kicker', titleKey: 'screen.activity.title', path: '/activity', reactScreen: 'activity' },
   profile: { kickerKey: 'screen.profile.kicker', titleKey: 'screen.profile.title', path: '/profile', reactScreen: 'profile' },
   settings: { kickerKey: 'screen.settings.kicker', titleKey: 'screen.settings.title', template: '/assets/screens/settings.html', path: '/settings' },
   security: {
@@ -1286,6 +1282,7 @@ async function unmountScreen(screen) {
   if (screen === 'members') window.RemoteeReactScreens?.unmountMembers?.();
   if (screen === 'profile') window.RemoteeReactScreens?.unmountProfile?.();
   if (screen === 'users') window.RemoteeReactScreens?.unmountAccess?.();
+  if (screen === 'activity') window.RemoteeReactScreens?.unmountActivity?.();
   if (screen === 'files') {
     window.RemoteeReactScreens?.unmountFiles?.();
     closeFileActionMenu();
@@ -1366,7 +1363,9 @@ async function navigate(screen, options = {}) {
                   ? (container, user) => window.RemoteeReactScreens?.mountProfile?.(container, user, Number(state.profileId) || Number(user.id))
                   : screenDefinitions[screen].reactScreen === 'access'
                     ? window.RemoteeReactScreens?.mountAccess
-                    : null;
+                    : screenDefinitions[screen].reactScreen === 'activity'
+                      ? window.RemoteeReactScreens?.mountActivity
+                      : null;
       if (!mountReactScreen) throw new Error('React screen bridge chưa sẵn sàng.');
       screenRoot.innerHTML = '';
       state.mountedScreen = screen;
@@ -1424,7 +1423,10 @@ async function refreshScreen() {
       await window.RemoteeReactScreens?.refreshProfile?.();
       return;
     }
-    if (screen === 'activity') await loadAudit();
+    if (screen === 'activity') {
+      await window.RemoteeReactScreens?.refreshActivity?.();
+      return;
+    }
     if (screen === 'settings') await loadSettingsWorkspace();
     if (screen === 'security') await loadSecurityCenter();
   } catch (error) { toast(error.message); }
@@ -4548,7 +4550,6 @@ function openMemberProfile(id) {
   navigate('profile', { profileId });
 }
 
-// Audit workspace functions are loaded from audit-workspace.js.
 
 
 async function logout() {
@@ -4560,11 +4561,6 @@ async function logout() {
 document.addEventListener('click', async (event) => {
   const openStorageActions = $('.storage-more-actions[open]');
   if (openStorageActions && !event.target.closest('.storage-more-actions')) openStorageActions.open = false;
-  const auditEventButton = event.target.closest('[data-audit-event-id]');
-  if (auditEventButton) openAuditDetail(Number(auditEventButton.dataset.auditEventId));
-  if (event.target.closest('#audit-detail-close') || event.target.closest('#audit-detail-backdrop')) closeAuditDetail();
-  if (event.target.closest('#audit-refresh-button')) loadAudit().catch((error) => toast(error.message));
-  if (event.target.closest('#audit-copy-details')) writeClipboardText($('#audit-detail-json')?.textContent || '{}').then(() => toast('Đã sao chép audit details.', 'success')).catch(() => toast('Không thể sao chép audit details.'));
   const opensFriendsSidebar = Boolean(event.target.closest('[data-open-friends-sidebar]'));
   const isFriendsInteraction = Boolean(event.target.closest('#friends-sidebar')) || opensFriendsSidebar;
   const isFriendsQuickInteraction = Boolean(event.target.closest('#friends-quick-center'));
@@ -4829,7 +4825,6 @@ document.addEventListener('dblclick', (event) => {
 });
 
 document.addEventListener('input', (event) => {
-  if (event.target.matches('#audit-search')) renderAudit();
   if (event.target.matches('#friends-search')) renderFriends();
   if (event.target.matches('#file-share-history-search')) renderFileShareHistory();
   if (event.target.matches('#file-text-content')) updateTextEditorStats();
@@ -4859,7 +4854,6 @@ document.addEventListener('submit', (event) => {
 });
 
 document.addEventListener('change', async (event) => {
-  if (event.target.matches('#audit-category-filter, #audit-actor-filter')) { renderAudit(); return; }
   if (event.target.matches('#file-share-history-status')) {
     renderFileShareHistory();
     return;
@@ -4959,13 +4953,6 @@ document.addEventListener('keydown', (event) => {
       if (typeof closeSecurityModal === 'function') closeSecurityModal(id);
       return;
     }
-  }
-  const auditDrawer = $('#audit-detail-drawer');
-  if (auditDrawer?.classList.contains('is-open') && trapKeyboardFocus(auditDrawer, event)) return;
-  if (event.key === 'Escape' && $('#audit-detail-drawer')?.classList.contains('is-open')) {
-    event.preventDefault();
-    if (typeof closeAuditDetail === 'function') closeAuditDetail();
-    return;
   }
   if (event.key === 'Escape') {
     const lockingHostSelector = '[data-modal-host]:not(.hidden):not([data-modal-unlocked="true"])';
@@ -5222,7 +5209,7 @@ document.addEventListener('remotee-language-change', () => {
     }
     renderSecurityPosture();
   }
-  if (isMounted('activity')) renderAudit();
+  if (isMounted('activity')) void window.RemoteeReactScreens?.refreshActivity?.();
   if (isMounted('files')) void window.RemoteeReactScreens?.refreshFiles?.();
   if (isMounted('members')) void window.RemoteeReactScreens?.refreshMembers?.();
   if (isMounted('profile')) void window.RemoteeReactScreens?.refreshProfile?.();

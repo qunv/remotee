@@ -1,0 +1,50 @@
+.react-activity-page { display: grid; gap: 1rem; }
+.react-activity-integrity { display: flex; align-items: center; gap: .9rem; border: 1px solid color-mix(in srgb, var(--success) 32%, var(--line)); border-radius: 16px; padding: .9rem 1rem; background: color-mix(in srgb, var(--success-soft) 72%, var(--surface)); }
+.react-activity-integrity.is-invalid { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); background: color-mix(in srgb, var(--danger-soft) 72%, var(--surface)); }
+.react-activity-integrity > span { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 13px; color: var(--success); background: var(--surface); }
+.react-activity-integrity.is-invalid > span { color: var(--danger); }
+.react-activity-integrity svg { width: 21px; }
+.react-activity-integrity strong, .react-activity-integrity small { display: block; }
+.react-activity-integrity strong { color: var(--ink); }
+.react-activity-integrity small { margin-top: .2rem; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+.react-activity-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-sm); }
+.react-activity-summary article { display: flex; align-items: center; gap: .8rem; min-height: 82px; padding: 1rem; border-right: 1px solid var(--line); }
+.react-activity-summary article:last-child { border-right: 0; }
+.react-activity-summary article > span { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 12px; color: var(--accent); background: var(--accent-soft); }
+.react-activity-summary article svg { width: 19px; }
+.react-activity-summary strong, .react-activity-summary small { display: block; }
+.react-activity-summary strong { color: var(--ink); font-size: 1.35rem; }
+.react-activity-summary small { margin-top: .1rem; color: var(--muted); }
+.react-activity-filters { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(170px, .35fr) minmax(170px, .35fr) auto; align-items: end; gap: .8rem; padding: .9rem 1rem; }
+.react-activity-filters > label { display: grid; gap: .35rem; color: var(--muted); font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; }
+.react-activity-table-panel { overflow: hidden; padding: 0; }
+.react-activity-table { width: 100%; border-collapse: collapse; }
+.react-activity-table th { padding: .75rem .85rem; color: var(--muted); background: var(--surface-subtle); font-size: 10px; text-align: left; text-transform: uppercase; letter-spacing: .05em; }
+.react-activity-table td { padding: .82rem .85rem; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: 12px; }
+.react-activity-table tbody tr:hover { background: var(--surface-subtle); }
+.react-audit-category { display: inline-flex; align-items: center; min-height: 24px; border-radius: 999px; padding: .25rem .55rem; color: var(--muted); background: var(--surface-subtle); font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.react-audit-category.is-infrastructure { color: var(--accent); background: var(--accent-soft); }
+.react-audit-category.is-access { color: var(--warning); background: var(--warning-soft); }
+.react-audit-category.is-storage { color: var(--success); background: var(--success-soft); }
+.react-audit-action { color: var(--ink); }
+.react-audit-target { display: block; max-width: 300px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.react-audit-inspect { display: inline-flex; align-items: center; gap: .3rem; border: 0; padding: 0; color: var(--accent); background: transparent; font-size: 11px; font-weight: 750; cursor: pointer; }
+.react-audit-inspect svg { width: 14px; }
+.react-activity-table-panel > footer { padding: .7rem .85rem; border-top: 1px solid var(--line); color: var(--muted); background: var(--surface-subtle); font-size: 11px; }
+.react-audit-detail-backdrop { position: fixed; z-index: 1300; inset: 0; border: 0; padding: 0; background: rgb(15 23 42 / .55); backdrop-filter: blur(4px); }
+.react-audit-detail-drawer { position: fixed; z-index: 1301; top: 0; right: 0; bottom: 0; width: min(520px, calc(100vw - 24px)); overflow-y: auto; border-left: 1px solid var(--line); background: var(--surface); box-shadow: -24px 0 70px rgb(15 23 42 / .24); animation: react-audit-drawer-in 180ms ease-out; }
+.react-audit-detail-drawer > header { position: sticky; z-index: 2; top: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.2rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+.react-audit-detail-drawer h3 { margin: 0; color: var(--ink); }
+.react-audit-detail-drawer > header button { display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 10px; color: var(--muted); background: var(--surface-subtle); cursor: pointer; }
+.react-audit-detail-drawer > header svg { width: 18px; }
+.react-audit-detail-drawer dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin: 0; padding: 1rem 1.2rem; }
+.react-audit-detail-drawer dl div { border: 1px solid var(--line); border-radius: 12px; padding: .75rem; background: var(--surface-subtle); }
+.react-audit-detail-drawer dt { color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.react-audit-detail-drawer dd { margin: .3rem 0 0; overflow-wrap: anywhere; color: var(--ink-soft); font-size: 12px; }
+.react-audit-detail-drawer > section { padding: 0 1.2rem 1.2rem; }
+.react-audit-detail-drawer > section > div { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .55rem; }
+.react-audit-detail-drawer pre { min-height: 280px; margin: 0; overflow: auto; border: 1px solid #263348; border-radius: 12px; padding: 1rem; color: #dce5f2; background: #111a27; font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+@keyframes react-audit-drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@media (max-width: 900px) { .react-activity-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .react-activity-summary article:nth-child(2) { border-right: 0; } .react-activity-summary article:nth-child(-n+2) { border-bottom: 1px solid var(--line); } .react-activity-filters { grid-template-columns: 1fr 1fr; } .react-activity-filters .ui-search-field { grid-column: 1 / -1; } .react-activity-filters .button { width: 100%; } }
+@media (max-width: 680px) { .react-activity-integrity { align-items: flex-start; } .react-activity-summary, .react-activity-filters { grid-template-columns: 1fr; } .react-activity-summary article { border-right: 0; border-bottom: 1px solid var(--line); } .react-activity-summary article:last-child { border-bottom: 0; } .react-activity-filters .ui-search-field { grid-column: auto; } .react-activity-table th:nth-child(3), .react-activity-table td:nth-child(3), .react-activity-table th:nth-child(5), .react-activity-table td:nth-child(5) { display: none; } .react-audit-detail-drawer { width: 100%; max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .react-audit-detail-drawer { animation: none; } }
