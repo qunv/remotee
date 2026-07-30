@@ -5,6 +5,7 @@ import { FriendsSidebar } from './FriendsSidebar';
 import { screenFromLocation } from './navigation';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { SecurityReauthDialog } from '../security/components/SecurityReauthDialog';
 
 export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
   const activeScreen = screenFromLocation();
@@ -19,6 +20,7 @@ export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
         <ScreenHost />
       </main>
       <FriendsSidebar />
+      <SecurityReauthDialog />
     </div>
     </ChatShellProvider>
   );

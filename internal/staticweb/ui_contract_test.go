@@ -37,7 +37,7 @@ func readUIFile(t *testing.T, root, name string) string {
 
 func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"security.html", "files.html"} {
+	for _, name := range []string{"files.html"} {
 		source := readUIFile(t, filepath.Join(root, "screens"), name)
 		seen := map[string]bool{}
 		for _, match := range htmlIDPattern.FindAllStringSubmatch(source, -1) {
@@ -54,8 +54,7 @@ func TestDomainOverlaysAreMountedWithOwningScreen(t *testing.T) {
 	root := uiRootForTest(t)
 	index := readUIFile(t, root, "index.html")
 	ownership := map[string][]string{
-		"files.html":    {"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "file-context-menu", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "share-modal"},
-		"security.html": {"security-token-modal", "security-allowlist-modal", "security-vault-modal"},
+		"files.html": {"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "file-context-menu", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "share-modal"},
 	}
 	for file, ids := range ownership {
 		screen := readUIFile(t, filepath.Join(root, "screens"), file)
@@ -69,7 +68,7 @@ func TestDomainOverlaysAreMountedWithOwningScreen(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range []string{"command-palette-backdrop", "security-reauth-modal"} {
+	for _, id := range []string{"command-palette-backdrop"} {
 		if !strings.Contains(index, `id="`+id+`"`) {
 			t.Errorf("index.html missing global overlay %q", id)
 		}
@@ -82,8 +81,7 @@ func TestDomainOverlaysUseSharedModalHosts(t *testing.T) {
 		hosts  []string
 		panels []string
 	}{
-		"files.html":    {[]string{"file-workflow-modal-host", "file-viewer-modal-host"}, []string{"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "share-modal", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal"}},
-		"security.html": {[]string{"security-action-modal-host"}, []string{"security-token-modal", "security-allowlist-modal", "security-vault-modal"}},
+		"files.html": {[]string{"file-workflow-modal-host", "file-viewer-modal-host"}, []string{"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "share-modal", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal"}},
 	}
 	for file, contract := range contracts {
 		source := readUIFile(t, filepath.Join(root, "screens"), file)
@@ -479,7 +477,7 @@ func TestAccessControlDomainIsOwnedByReactQuery(t *testing.T) {
 	css := readUIFile(t, featureRoot, "access.css")
 	legacyRoot := uiRootForTest(t)
 	legacy := readUIFile(t, legacyRoot, "app.js")
-	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css") + readUIFile(t, legacyRoot, "security-access.css")
+	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css")
 
 	for _, marker := range []string{"data-react-access=\"true\"", "useAccessControl", "AccessSummary", "PermissionMatrix", "SegmentedTabs", "UsersWorkspace", "SitesWorkspace", "UserEditorDialog", "SiteEditorDialog"} {
 		if !strings.Contains(page, marker) {
@@ -744,6 +742,123 @@ func TestSettingsDomainIsOwnedByReactQuery(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(legacyRoot, "retired", "settings.html")); err != nil {
 		t.Fatal("retired Settings template must remain available for migration history")
+	}
+}
+
+func TestSecurityDomainIsOwnedByReactQuery(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "security")
+	page := readUIFile(t, featureRoot, "SecurityPage.tsx")
+	api := readUIFile(t, featureRoot, "security-api.ts")
+	model := readUIFile(t, featureRoot, "security-model.ts")
+	bridge := readUIFile(t, featureRoot, "security-bridge.tsx")
+	reauthManager := readUIFile(t, featureRoot, "security-reauth.ts")
+	queries := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useSecurityCenter.ts")
+	mutations := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useSecurityMutations.ts")
+	reauthDialog := readUIFile(t, filepath.Join(featureRoot, "components"), "SecurityReauthDialog.tsx")
+	tokenDialog := readUIFile(t, filepath.Join(featureRoot, "components"), "TokenDialog.tsx")
+	sessionPanel := readUIFile(t, filepath.Join(featureRoot, "components"), "SessionsPanel.tsx")
+	allowlistPanel := readUIFile(t, filepath.Join(featureRoot, "components"), "AllowlistPanel.tsx")
+	vaultPanel := readUIFile(t, filepath.Join(featureRoot, "components"), "VaultPanel.tsx")
+	auditPanel := readUIFile(t, filepath.Join(featureRoot, "components"), "AuditIntegrityPanel.tsx")
+	css := readUIFile(t, featureRoot, "security.css")
+	legacyRoot := uiRootForTest(t)
+	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "quality.css") + readUIFile(t, legacyRoot, "motion.css")
+	vite := readUIFile(t, root, "vite.config.ts")
+
+	for _, marker := range []string{"data-react-security=\"true\"", "useSecurityCenter", "useSecurityMutations", "SecurityPosture", "SecuritySummary", "SessionsPanel", "NotificationsPanel", "TokensPanel", "AllowlistPanel", "VaultPanel", "AuditIntegrityPanel", "TokenDialog", "AllowlistDialog", "VaultDialog"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("React Security page missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/security/reauth", "/api/security/sessions", "/api/security/sessions/revoke-others", "/api/security/notifications", "/api/security/tokens", "/api/security/allowlist", "/api/security/vault", "/api/security/audit-integrity"} {
+		if !strings.Contains(api, endpoint) {
+			t.Errorf("typed Security API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"buildSecurityChecks", "postureLevel", "allowedTokenScopes", "users:manage", "security:manage", "audit:read"} {
+		if !strings.Contains(model, marker) {
+			t.Errorf("Security model missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"securityKeys.sessions", "securityKeys.notifications", "securityKeys.tokens", "enabled: admin", "refetchInterval: 30_000"} {
+		if !strings.Contains(queries, marker) {
+			t.Errorf("Security queries missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"revokeSession", "revokeOtherSessions", "markNotificationsRead", "createToken", "revokeToken", "createAllowlist", "deleteAllowlist", "upsertVault", "deleteVault", "invalidateQueries"} {
+		if !strings.Contains(mutations, marker) {
+			t.Errorf("Security mutations missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"createRoot", "QueryClientProvider", "SecurityPage", "securityKeys", "invalidateQueries"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("Security bridge missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"requestSecurityReauthentication", "waiting", "resolveSecurityReauthentication", "rejectSecurityReauthentication", "subscribeSecurityReauthentication"} {
+		if !strings.Contains(reauthManager, marker) {
+			t.Errorf("global re-auth manager missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"data-react-security-reauth", "security-reauth-modal", "security-reauth-form", "securityApi.reauthenticate", "previousFocus", "event.key !== 'Escape'"} {
+		if !strings.Contains(reauthDialog, marker) {
+			t.Errorf("React re-auth dialog missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"rawToken", "useState('')", "navigator.clipboard.writeText", "security-token-result", "security-token-raw"} {
+		if !strings.Contains(tokenDialog, marker) {
+			t.Errorf("copy-once token dialog missing %q", marker)
+		}
+	}
+	if strings.Contains(queries, "rawToken") || strings.Contains(mutations, "rawToken") {
+		t.Fatal("raw API tokens must not enter React Query state")
+	}
+	for file, markers := range map[string][]string{
+		"SessionsPanel":       {"security-session-list", "data-security-revoke-session", "security-revoke-other-sessions"},
+		"AllowlistPanel":      {"security-allowlist-list", "data-security-delete-allowlist", "security-current-ip"},
+		"VaultPanel":          {"security-vault-list", "data-security-delete-secret"},
+		"AuditIntegrityPanel": {"security-audit-integrity", "security-verify-audit"},
+	} {
+		source := map[string]string{"SessionsPanel": sessionPanel, "AllowlistPanel": allowlistPanel, "VaultPanel": vaultPanel, "AuditIntegrityPanel": auditPanel}[file]
+		for _, marker := range markers {
+			if !strings.Contains(source, marker) {
+				t.Errorf("%s missing %q", file, marker)
+			}
+		}
+	}
+	for _, marker := range []string{"reactScreen: 'security'", "RemoteeReactScreens?.unmountSecurity", "RemoteeReactScreens?.refreshSecurity", "window.RemoteeReactScreens?.mountSecurity", "RemoteeReactSecurity?.requestReauthentication"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Security compatibility bridge missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"template: '/assets/screens/security.html'", "/assets/security-center.js", "/assets/security-access.css", "loadSecurityCenter", "renderSecuritySessions", "submitSecurityReauth", "closeSecurityReauth", "securitySessions", "securityAuditIntegrity"} {
+		if strings.Contains(legacy, forbidden) || strings.Contains(vite, forbidden) {
+			t.Errorf("legacy Security ownership still contains %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{".security-", "#security-", "[data-security"} {
+		if strings.Contains(legacyCSS, forbidden) {
+			t.Errorf("legacy shared CSS still contains Security selector %q", forbidden)
+		}
+	}
+	if strings.Contains(legacyIndex, `id="security-reauth-modal"`) {
+		t.Fatal("legacy index must not mount the global re-auth dialog")
+	}
+	if !strings.Contains(css, "@media") || !strings.Contains(css, ".react-security-posture") || !strings.Contains(css, ".react-security-modal-backdrop") {
+		t.Fatal("React Security CSS must define responsive workspace and dialog behavior")
+	}
+	for _, active := range []string{filepath.Join(legacyRoot, "screens", "security.html"), filepath.Join(legacyRoot, "security-center.js"), filepath.Join(legacyRoot, "security-access.css")} {
+		if _, err := os.Stat(active); !os.IsNotExist(err) {
+			t.Fatalf("legacy Security asset must be retired: %s", active)
+		}
+	}
+	for _, retired := range []string{"security.html", "security-center.js", "security-access.css"} {
+		if _, err := os.Stat(filepath.Join(legacyRoot, "retired", retired)); err != nil {
+			t.Fatalf("retired Security asset %s must remain available for migration history", retired)
+		}
 	}
 }
 
@@ -1190,7 +1305,6 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 	root := uiRootForTest(t)
 	app := readUIFile(t, root, "app.js")
 	index := readUIFile(t, root, "index.html")
-	security := readUIFile(t, root, "security-center.js")
 	privateDrive := readUIFile(t, root, "private-drive.js")
 	if strings.Contains(app, "function loadSecurityCenter()") || strings.Contains(app, "function enhanceFilesScreen()") {
 		t.Fatal("domain implementations must not move back into app.js")
@@ -1199,22 +1313,25 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 		source string
 		marker string
 	}{
-		"security-center.js": {security, "function loadSecurityCenter()"},
-		"private-drive.js":   {privateDrive, "function enhanceFilesScreen()"},
+		"private-drive.js": {privateDrive, "function enhanceFilesScreen()"},
 	} {
 		if !strings.Contains(contract.source, contract.marker) {
 			t.Fatalf("%s missing domain entry point %q", name, contract.marker)
 		}
 	}
 	for _, asset := range []string{
-		"/assets/security-center.js", "/assets/private-drive.js",
-		"/assets/security-access.css", "/assets/storage-workspace.css", "/assets/private-drive.css",
+		"/assets/private-drive.js", "/assets/storage-workspace.css", "/assets/private-drive.css",
 	} {
 		if !strings.Contains(app, asset) {
 			t.Errorf("app.js screen manifest missing lazy asset %q", asset)
 		}
 		if strings.Contains(index, asset) {
 			t.Errorf("index.html must not eagerly load domain asset %q", asset)
+		}
+	}
+	for _, forbidden := range []string{"/assets/security-center.js", "/assets/security-access.css", "/assets/screens/security.html"} {
+		if strings.Contains(app, forbidden) || strings.Contains(index, forbidden) {
+			t.Errorf("retired Security asset must not be referenced: %q", forbidden)
 		}
 	}
 	for _, marker := range []string{"function loadScreenStyle", "function loadScreenScript", "ensureScreenStyles(screen)", "ensureScreenScripts(screen)"} {
@@ -1226,13 +1343,13 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 
 func TestOperationalStylesDeclareResponsiveLayouts(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"shell.css", "security-access.css", "storage-workspace.css", "quality.css"} {
+	for _, name := range []string{"shell.css", "storage-workspace.css", "quality.css"} {
 		source := readUIFile(t, root, name)
 		if !strings.Contains(source, "@media") {
 			t.Fatalf("%s must define responsive behavior", name)
 		}
 	}
-	for domain, file := range map[string]string{"Dashboard": "dashboard/dashboard.css", "Containers": "containers/containers.css", "Access": "access/access.css", "Activity": "activity/activity.css"} {
+	for domain, file := range map[string]string{"Dashboard": "dashboard/dashboard.css", "Containers": "containers/containers.css", "Access": "access/access.css", "Activity": "activity/activity.css", "Settings": "settings/settings.css", "Security": "security/security.css"} {
 		source := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features"), file)
 		if !strings.Contains(source, "@media") {
 			t.Fatalf("React %s CSS must define responsive behavior", domain)
@@ -1256,7 +1373,8 @@ func TestSidebarNavigationLabelsDoNotInheritLegacyIconSizing(t *testing.T) {
 func TestOperationalLandmarksExposeAccessibleState(t *testing.T) {
 	root := uiRootForTest(t)
 	index := readUIFile(t, root, "index.html")
-	security := readUIFile(t, filepath.Join(root, "screens"), "security.html")
+	securityPage := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "security"), "SecurityPage.tsx")
+	securityPosture := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "security", "components"), "SecurityPosture.tsx")
 	auditDrawer := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "activity", "components"), "AuditDetailDrawer.tsx")
 	for _, contract := range []struct {
 		name     string
@@ -1264,7 +1382,8 @@ func TestOperationalLandmarksExposeAccessibleState(t *testing.T) {
 		required []string
 	}{
 		{"index.html", index, []string{`class="skip-link"`, `href="#screen-root"`, `id="screen-root" class="screen-root" tabindex="-1"`, `aria-label="Điều hướng chính"`, `aria-live="polite"`}},
-		{"security.html", security, []string{`id="security-posture-banner"`, `aria-live="polite"`}},
+		{"SecurityPage.tsx", securityPage, []string{`data-react-security="true"`, `aria-busy={refreshing || mutations.busy}`}},
+		{"SecurityPosture.tsx", securityPosture, []string{`aria-live="polite"`, `aria-busy={refreshing}`}},
 		{"AuditDetailDrawer.tsx", auditDrawer, []string{`role="dialog"`, `aria-modal="true"`, `aria-labelledby="audit-detail-title"`, `aria-label="Đóng chi tiết audit"`}},
 	} {
 		for _, marker := range contract.required {
@@ -1285,11 +1404,27 @@ func TestQualityLayerSupportsAssistiveDisplayModes(t *testing.T) {
 	}
 }
 
+func TestReactDomainEscapeGuardsUseMountedReauthPresence(t *testing.T) {
+	root := filepath.Join(reactUIRoot(t), "src", "features")
+	for name, source := range map[string]string{
+		"ContainersPage.tsx":        readUIFile(t, filepath.Join(root, "containers"), "ContainersPage.tsx"),
+		"useFilesModalLifecycle.ts": readUIFile(t, filepath.Join(root, "files", "hooks"), "useFilesModalLifecycle.ts"),
+	} {
+		if !strings.Contains(source, `document.querySelector('#security-reauth-modal')`) {
+			t.Errorf("%s must block Escape while the React re-auth host is mounted", name)
+		}
+		if strings.Contains(source, `!document.querySelector('#security-reauth-modal')?.classList.contains('hidden')`) {
+			t.Errorf("%s must not treat an absent React re-auth host as open", name)
+		}
+	}
+}
+
 func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 	root := uiRootForTest(t)
 	app := readUIFile(t, root, "app.js")
 	audit := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "activity", "components"), "AuditDetailDrawer.tsx")
-	security := readUIFile(t, root, "security-center.js")
+	securityReauth := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "security", "components"), "SecurityReauthDialog.tsx")
+	securityDialogs := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "security", "components"), "SecurityDialogFrame.tsx")
 	feedback := readUIFile(t, root, "ui-feedback.js")
 	chatComposer := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "chat", "components"), "MessageComposer.tsx")
 	chatDialogs := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "chat", "components"), "NewConversationDialog.tsx") + readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "chat", "components"), "EditMessageDialog.tsx")
@@ -1298,13 +1433,14 @@ func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 		source  string
 		markers []string
 	}{
-		"app.js":                {app, []string{"function trapKeyboardFocus", "openDomainModal", "modal && !modal.classList.contains('hidden')", "typeof closeSecurityModal === 'function'"}},
-		"MessageComposer.tsx":   {chatComposer, []string{"onKeyDown", "event.key === 'Enter'", "!event.shiftKey", "event.currentTarget.form?.requestSubmit()"}},
-		"Chat dialogs":          {chatDialogs, []string{"event.key === 'Escape'", "document.addEventListener('keydown'", "document.removeEventListener('keydown'"}},
-		"ContainersPage.tsx":    {containers, []string{"closeOnEscape", "stopImmediatePropagation", "react-domain-modal-open"}},
-		"AuditDetailDrawer.tsx": {audit, []string{"previousFocus", "keyboardEvent.key !== 'Escape'", "stopImmediatePropagation", "react-domain-modal-open"}},
-		"security-center.js":    {security, []string{"securityReauthPreviousFocus", "openDomainModal", "securityLoadFailures"}},
-		"ui-feedback.js":        {feedback, []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHost"}},
+		"app.js":                   {app, []string{"function trapKeyboardFocus", "openDomainModal"}},
+		"MessageComposer.tsx":      {chatComposer, []string{"onKeyDown", "event.key === 'Enter'", "!event.shiftKey", "event.currentTarget.form?.requestSubmit()"}},
+		"Chat dialogs":             {chatDialogs, []string{"event.key === 'Escape'", "document.addEventListener('keydown'", "document.removeEventListener('keydown'"}},
+		"ContainersPage.tsx":       {containers, []string{"closeOnEscape", "stopImmediatePropagation", "react-domain-modal-open"}},
+		"AuditDetailDrawer.tsx":    {audit, []string{"previousFocus", "keyboardEvent.key !== 'Escape'", "stopImmediatePropagation", "react-domain-modal-open"}},
+		"SecurityReauthDialog.tsx": {securityReauth, []string{"previousFocus", "event.key !== 'Escape'", "subscribeSecurityReauthentication", "data-react-security-reauth"}},
+		"SecurityDialogFrame.tsx":  {securityDialogs, []string{"previousFocus", "event.key === 'Escape'", "role=\"dialog\"", "aria-modal=\"true\""}},
+		"ui-feedback.js":           {feedback, []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHost"}},
 	} {
 		for _, marker := range contract.markers {
 			if !strings.Contains(contract.source, marker) {

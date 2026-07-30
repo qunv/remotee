@@ -86,7 +86,7 @@ export function ContainersPage({ user }: { user: RemoteeUser }) {
     document.body.classList.toggle('react-domain-modal-open', modalOpen);
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (!document.querySelector('#security-reauth-modal')?.classList.contains('hidden')) return;
+      if (document.querySelector('#security-reauth-modal')) return;
       if (imageModal) setImageModal(null);
       else if (containerModalOpen) setContainerModalOpen(false);
       else if (stackEditor) setStackEditor(null);

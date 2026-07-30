@@ -11,14 +11,6 @@ let shareUsers = [];
 let shareRecipientSelection = new Set();
 let fileShareHistory = [];
 let fileShareHistoryRequestVersion = 0;
-let securityReauthResolve = null;
-let securityReauthReject = null;
-let securitySessions = [];
-let securityTokens = [];
-let securityNotifications = [];
-let securityAllowlist = [];
-let securityVault = [];
-let securityAuditIntegrity = null;
 let fileInfoRequestVersion = 0;
 let fileDirectoryRequestVersion = 0;
 let fileVolumePollingTimer = null;
@@ -106,11 +98,7 @@ const screenDefinitions = {
   activity: { kickerKey: 'screen.activity.kicker', titleKey: 'screen.activity.title', path: '/activity', reactScreen: 'activity' },
   profile: { kickerKey: 'screen.profile.kicker', titleKey: 'screen.profile.title', path: '/profile', reactScreen: 'profile' },
   settings: { kickerKey: 'screen.settings.kicker', titleKey: 'screen.settings.title', path: '/settings', reactScreen: 'settings' },
-  security: {
-    kickerKey: 'screen.security.kicker', titleKey: 'screen.security.title', template: '/assets/screens/security.html', path: '/security',
-    styles: ['/assets/security-access.css?v=20260727-01'],
-    scripts: ['/assets/security-center.js?v=20260727-03']
-  }
+  security: { kickerKey: 'screen.security.kicker', titleKey: 'screen.security.title', path: '/security', reactScreen: 'security' }
 };
 const screenTemplates = new Map();
 const screenStylePromises = new Map();
@@ -313,8 +301,7 @@ function promptAction(options = {}) {
 }
 
 async function requestSecurityReauthenticationBridge() {
-  await ensureScreenScripts('security');
-  const requestReauthentication = window.requestSecurityReauthentication;
+  const requestReauthentication = window.RemoteeReactSecurity?.requestReauthentication;
   if (typeof requestReauthentication !== 'function') throw new Error('Không thể mở xác thực lại.');
   await requestReauthentication();
 }
@@ -1247,6 +1234,7 @@ async function unmountScreen(screen) {
   if (screen === 'users') window.RemoteeReactScreens?.unmountAccess?.();
   if (screen === 'activity') window.RemoteeReactScreens?.unmountActivity?.();
   if (screen === 'settings') window.RemoteeReactScreens?.unmountSettings?.();
+  if (screen === 'security') window.RemoteeReactScreens?.unmountSecurity?.();
   if (screen === 'files') {
     window.RemoteeReactScreens?.unmountFiles?.();
     closeFileActionMenu();
@@ -1330,7 +1318,9 @@ async function navigate(screen, options = {}) {
                       ? window.RemoteeReactScreens?.mountActivity
                       : screenDefinitions[screen].reactScreen === 'settings'
                         ? window.RemoteeReactScreens?.mountSettings
-                        : null;
+                        : screenDefinitions[screen].reactScreen === 'security'
+                          ? window.RemoteeReactScreens?.mountSecurity
+                          : null;
       if (!mountReactScreen) throw new Error('React screen bridge chưa sẵn sàng.');
       screenRoot.innerHTML = '';
       state.mountedScreen = screen;
@@ -1396,7 +1386,10 @@ async function refreshScreen() {
       await window.RemoteeReactScreens?.refreshSettings?.();
       return;
     }
-    if (screen === 'security') await loadSecurityCenter();
+    if (screen === 'security') {
+      await window.RemoteeReactScreens?.refreshSecurity?.();
+      return;
+    }
   } catch (error) { toast(error.message); }
 }
 
@@ -1430,8 +1423,6 @@ async function writeClipboardText(text) {
   textarea.remove();
   if (!copied) throw new Error('Trình duyệt không cho phép sao chép vào clipboard.');
 }
-
-// Security Center functions are loaded from security-center.js.
 
 function syncWorkspaceContext() {
   const hostname = window.location.hostname || 'remotee-server';
@@ -4438,24 +4429,6 @@ document.addEventListener('click', async (event) => {
     event.preventDefault();
     navigate(nav.dataset.screen);
   }
-  if (isMounted('security')) {
-    if (event.target.closest('#security-refresh-center')) loadSecurityCenter().catch(e=>toast(e.message));
-    if (event.target.closest('#security-open-token-form')) openSecurityTokenForm();
-    if (event.target.closest('#security-open-allowlist-form')) openSecurityAllowlistForm();
-    if (event.target.closest('#security-open-vault-form')) openSecurityVaultForm();
-    if (event.target.closest('#security-read-notifications')) { api('/api/security/notifications/read',{method:'POST'}).then(loadSecurityCenter).catch(e=>toast(e.message)); }
-    if (event.target.closest('#security-revoke-other-sessions') && await confirmAction({ title: 'Đăng xuất thiết bị khác', message: 'Đăng xuất tất cả phiên đăng nhập trên các thiết bị khác?', confirmText: 'Đăng xuất thiết bị khác', tone: 'warning' })) { api('/api/security/sessions/revoke-others',{method:'POST'}).then(loadSecurityCenter).catch(e=>toast(e.message)); }
-    if (event.target.closest('#security-verify-audit')) api('/api/security/audit-integrity').then((data)=>{ renderSecurityAudit(data); renderSecurityPosture(); }).catch(e=>toast(e.message));
-    const revokeSecuritySession=event.target.closest('[data-security-revoke-session]'); if(revokeSecuritySession&&await confirmAction({ title: 'Thu hồi phiên đăng nhập', message: 'Phiên đăng nhập này sẽ bị vô hiệu hoá ngay lập tức.', confirmText: 'Thu hồi phiên', tone: 'danger' })) api(`/api/security/sessions?sessionId=${encodeURIComponent(revokeSecuritySession.dataset.securityRevokeSession)}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
-    const revokeSecurityToken=event.target.closest('[data-security-revoke-token]'); if(revokeSecurityToken&&await confirmAction({ title: 'Thu hồi API token', message: 'Các ứng dụng đang dùng token này sẽ không thể tiếp tục xác thực.', confirmText: 'Thu hồi token', tone: 'danger' })) api(`/api/security/tokens/${revokeSecurityToken.dataset.securityRevokeToken}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
-    const deleteAllowlist=event.target.closest('[data-security-delete-allowlist]'); if(deleteAllowlist&&await confirmAction({ title: 'Xoá CIDR khỏi allowlist', message: 'Địa chỉ mạng này sẽ không còn được phép truy cập theo chính sách allowlist.', confirmText: 'Xoá CIDR', tone: 'danger' })) api(`/api/security/allowlist/${deleteAllowlist.dataset.securityDeleteAllowlist}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
-    const deleteSecret=event.target.closest('[data-security-delete-secret]'); if(deleteSecret&&await confirmAction({ title: 'Xoá secret khỏi Vault', message: 'Secret này sẽ bị xoá vĩnh viễn khỏi kho bảo mật.', detail: 'Các dịch vụ đang tham chiếu secret có thể ngừng hoạt động.', confirmText: 'Xoá secret', tone: 'danger' })) api(`/api/security/vault/${deleteSecret.dataset.securityDeleteSecret}`,{method:'DELETE'}).then(loadSecurityCenter).catch(e=>toast(e.message));
-    if(event.target.closest('#security-copy-token')) writeClipboardText($('#security-token-raw').value).then(()=>toast('Đã sao chép token.','success')).catch(()=>toast('Không thể sao chép token.'));
-    if(event.target.matches('[data-close-security-token]')||event.target===$('#security-token-modal')) closeSecurityModal('security-token-modal');
-    if(event.target.matches('[data-close-security-allowlist]')||event.target===$('#security-allowlist-modal')) closeSecurityModal('security-allowlist-modal');
-    if(event.target.matches('[data-close-security-vault]')||event.target===$('#security-vault-modal')) closeSecurityModal('security-vault-modal');
-  }
-  if(event.target.matches('[data-close-security-reauth]')||event.target===$('#security-reauth-modal')) closeSecurityReauth(true);
   if (isMounted('files')) {
   const legacyFileBrowser = !document.querySelector('[data-react-files="true"]') || isClientFileVolume();
   if (legacyFileBrowser) {
@@ -4651,17 +4624,11 @@ document.addEventListener('input', (event) => {
     video.muted = video.volume === 0;
     updateVideoControls();
   }
-  if (event.target.matches('#settings-warning-threshold')) $('#settings-warning-value').textContent = `${event.target.value}%`;
-  if (event.target.matches('#settings-critical-threshold')) $('#settings-critical-value').textContent = `${event.target.value}%`;
 });
 
 document.addEventListener('submit', (event) => {
   if (event.target.matches('#file-form')) { saveFile(event); return; }
   if (event.target.matches('#share-form')) { saveShare(event); return; }
-  if (event.target.matches('#security-reauth-form')) { submitSecurityReauth(event); return; }
-  if (event.target.matches('#security-token-form')) { submitSecurityToken(event); return; }
-  if (event.target.matches('#security-allowlist-form')) { submitSecurityAllowlist(event); return; }
-  if (event.target.matches('#security-vault-form')) { submitSecurityVault(event); return; }
 });
 
 document.addEventListener('change', async (event) => {
@@ -4731,22 +4698,12 @@ function trapKeyboardFocus(container, event) {
   return false;
 }
 
+function legacyModalIsOpen(selector) {
+  const modal = $(selector);
+  return Boolean(modal && !modal.classList.contains('hidden'));
+}
+
 document.addEventListener('keydown', (event) => {
-  const securityReauthModal = $('#security-reauth-modal');
-  if (securityReauthModal && !securityReauthModal.classList.contains('hidden') && trapKeyboardFocus(securityReauthModal, event)) return;
-  if (event.key === 'Escape' && !$('#security-reauth-modal')?.classList.contains('hidden')) {
-    event.preventDefault();
-    closeSecurityReauth(true);
-    return;
-  }
-  for (const id of ['security-token-modal', 'security-allowlist-modal', 'security-vault-modal']) {
-    const modal = $(`#${id}`);
-    if (event.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
-      event.preventDefault();
-      if (typeof closeSecurityModal === 'function') closeSecurityModal(id);
-      return;
-    }
-  }
   if (event.key === 'Escape') {
     const lockingHostSelector = '[data-modal-host]:not(.hidden):not([data-modal-unlocked="true"])';
     const focusedHost = document.activeElement?.closest?.(lockingHostSelector);
@@ -4773,10 +4730,10 @@ document.addEventListener('keydown', (event) => {
     storageActions.querySelector('summary')?.focus();
     return;
   }
-  if (event.key === 'Escape' && !$('#file-move-picker-modal')?.classList.contains('hidden')) { event.preventDefault(); closeFileMovePicker(); return; }
-  const textModalOpen = !$('#file-text-modal')?.classList.contains('hidden');
-  const imageModalOpen = !$('#file-image-viewer-modal')?.classList.contains('hidden');
-  const videoModalOpen = !$('#file-video-viewer-modal')?.classList.contains('hidden');
+  if (event.key === 'Escape' && legacyModalIsOpen('#file-move-picker-modal')) { event.preventDefault(); closeFileMovePicker(); return; }
+  const textModalOpen = legacyModalIsOpen('#file-text-modal');
+  const imageModalOpen = legacyModalIsOpen('#file-image-viewer-modal');
+  const videoModalOpen = legacyModalIsOpen('#file-video-viewer-modal');
   if (textModalOpen && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); saveTextEditor(); return; }
   if (textModalOpen && event.target === $('#file-text-content') && event.key === 'Tab') {
     event.preventDefault();
@@ -4988,17 +4945,7 @@ document.addEventListener('remotee-language-change', () => {
   if (isMounted('settings')) void window.RemoteeReactScreens?.refreshSettings?.();
   if (isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
   if (isMounted('containers')) void window.RemoteeReactScreens?.refreshContainers?.();
-  if (isMounted('security')) {
-    renderSecuritySessions();
-    renderSecurityNotifications();
-    renderSecurityTokens();
-    if (state.user?.role === 'admin') {
-      renderSecurityAllowlist($('#security-current-ip')?.dataset.currentIp || '');
-      renderSecurityVault();
-      if (securityAuditIntegrity) renderSecurityAudit(securityAuditIntegrity);
-    }
-    renderSecurityPosture();
-  }
+  if (isMounted('security')) void window.RemoteeReactScreens?.refreshSecurity?.();
   if (isMounted('activity')) void window.RemoteeReactScreens?.refreshActivity?.();
   if (isMounted('files')) void window.RemoteeReactScreens?.refreshFiles?.();
   if (isMounted('members')) void window.RemoteeReactScreens?.refreshMembers?.();

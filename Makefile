@@ -1,4 +1,4 @@
-.PHONY: up down logs build release-build ps local-up local-down ui-install ui-dev ui-typecheck ui-build ui-check ui-shell-smoke ui-files-smoke ui-file-mutations-smoke ui-chat-smoke ui-members-smoke ui-profile-smoke ui-access-smoke ui-activity-smoke ui-settings-smoke go-test go-race compose-check smoke sharing-smoke file-request-smoke archive-smoke office-preview-smoke stacks-smoke observability-smoke docker-proxy-smoke migration-smoke restart-smoke rate-limit-smoke http-limit-smoke backup-restore-smoke production-soak-smoke rollback-drill-smoke release-freeze production-preflight production-deploy production-verify production-observe deployment-rehearsal standalone-check full-gate
+.PHONY: up down logs build release-build ps local-up local-down ui-install ui-dev ui-typecheck ui-build ui-check ui-shell-smoke ui-files-smoke ui-file-mutations-smoke ui-chat-smoke ui-members-smoke ui-profile-smoke ui-access-smoke ui-activity-smoke ui-settings-smoke ui-security-smoke go-test go-race compose-check smoke sharing-smoke file-request-smoke archive-smoke office-preview-smoke stacks-smoke observability-smoke docker-proxy-smoke migration-smoke restart-smoke rate-limit-smoke http-limit-smoke backup-restore-smoke production-soak-smoke rollback-drill-smoke release-freeze production-preflight production-deploy production-verify production-observe deployment-rehearsal standalone-check full-gate
 
 up:
 	docker compose up -d --build --remove-orphans
@@ -83,6 +83,9 @@ ui-activity-smoke:
 
 ui-settings-smoke:
 	APP_BASE_URL=$${APP_BASE_URL:-http://127.0.0.1:8080} test/smoke/react_settings.sh
+
+ui-security-smoke:
+	APP_BASE_URL=$${APP_BASE_URL:-http://127.0.0.1:8080} test/smoke/react_security.sh
 
 go-test:
 	gofmt -w .

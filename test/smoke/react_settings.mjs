@@ -53,7 +53,7 @@ async function submitReauth() {
   await waitFor(`Boolean(document.querySelector('#security-reauth-modal:not(.hidden) #security-reauth-password'))`, 'security re-auth modal');
   await setValue('#security-reauth-password', authInput);
   await evaluate(`document.querySelector('#security-reauth-form').requestSubmit(); true`);
-  await waitFor(`document.querySelector('#security-reauth-modal')?.classList.contains('hidden')`, 'security re-auth completion');
+  await waitFor(`!document.querySelector('#security-reauth-modal')||document.querySelector('#security-reauth-modal')?.classList.contains('hidden')`, 'security re-auth completion');
 }
 
 await command('Runtime.enable');
@@ -96,8 +96,9 @@ await waitFor(`document.querySelector('.react-settings-save-state')?.classList.c
 const stored = await evaluate(`fetch('/api/settings',{credentials:'same-origin'}).then((response)=>response.json())`);
 if (!stored.hasUserPreferences || stored.preferences.themeMode !== 'dark' || stored.preferences.accent !== 'emerald' || stored.preferences.density !== 'compact' || stored.preferences.fontSize !== 'large' || stored.preferences.dashboardRefreshSeconds !== 10 || stored.preferences.healthRefreshSeconds !== 30 || stored.preferences.language !== 'en' || stored.preferences.warningThreshold !== 80) throw new Error(`Stored Settings mismatch: ${JSON.stringify(stored)}`);
 
-await command('Page.reload');
-await waitFor(`location.pathname==='/settings'&&Boolean(document.querySelector('[data-react-settings="true"]'))&&document.querySelector('#settings-density')?.value==='compact'&&document.querySelector('#settings-dashboard-refresh')?.value==='10'&&document.querySelector('#settings-language')?.value==='en'&&document.documentElement.dataset.accent==='emerald'`, 'Settings persistence after reload');
+const reloadMarker = `smokeReload=${Date.now()}`;
+await command('Page.navigate', { url: `${baseUrl}/settings?${reloadMarker}` });
+await waitFor(`location.pathname==='/settings'&&location.search.includes(${JSON.stringify(reloadMarker)})&&Boolean(document.querySelector('[data-react-settings="true"]'))&&Boolean(document.querySelector('#settings-open-profile'))&&document.querySelector('#settings-density')?.value==='compact'&&document.querySelector('#settings-dashboard-refresh')?.value==='10'&&document.querySelector('#settings-language')?.value==='en'&&document.documentElement.dataset.accent==='emerald'`, 'Settings persistence after reload');
 
 await evaluate(`document.querySelector('#settings-open-profile').click(); true`);
 await waitFor(`location.pathname==='/profile'&&Boolean(document.querySelector('[data-react-profile="true"]'))`, 'Settings to Profile navigation');

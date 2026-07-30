@@ -10,6 +10,7 @@ import { mountProfile, refreshProfile, unmountProfile } from '../profile/profile
 import { mountAccess, refreshAccess, unmountAccess } from '../access/access-bridge';
 import { mountActivity, refreshActivity, unmountActivity } from '../activity/activity-bridge';
 import { mountSettings, refreshSettings, unmountSettings } from '../settings/settings-bridge';
+import { mountSecurity, refreshSecurity, unmountSecurity } from '../security/security-bridge';
 import {
   focusContainer,
   mountContainers,
@@ -20,6 +21,7 @@ import {
 } from '../containers/containers-bridge';
 import { AuthenticatedShell } from '../shell/AuthenticatedShell';
 import { ApiError, authApi, type RemoteeUser } from '../../lib/api';
+import { requestSecurityReauthentication } from '../security/security-reauth';
 
 const legacyScripts = [
   '/assets/i18n-catalog.js',
@@ -86,6 +88,7 @@ export function LegacyApplication() {
   }, [sessionQuery.error]);
 
   useEffect(() => {
+    window.RemoteeReactSecurity = { requestReauthentication: requestSecurityReauthentication };
     window.RemoteeReactScreens = {
       mountDashboard,
       unmountDashboard,
@@ -122,6 +125,9 @@ export function LegacyApplication() {
       mountSettings,
       unmountSettings,
       refreshSettings,
+      mountSecurity,
+      unmountSecurity,
+      refreshSecurity,
     };
     return () => {
       unmountDashboard();
@@ -133,7 +139,9 @@ export function LegacyApplication() {
       unmountAccess();
       unmountActivity();
       unmountSettings();
+      unmountSecurity();
       delete window.RemoteeReactScreens;
+      delete window.RemoteeReactSecurity;
     };
   }, []);
 

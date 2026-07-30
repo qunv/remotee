@@ -57,7 +57,7 @@ function legacyCompatibilityPlugin(): Plugin {
         'storage-workspace.css', 'app.js', 'command-palette.js',
         'i18n-catalog.js', 'i18n.js', 'login.css',
         'login.js', 'motion.css', 'private-drive.css', 'private-drive.js', 'quality.css',
-        'security-access.css', 'security-center.js', 'shell.css', 'styles.css', 'tokens.css',
+        'shell.css', 'styles.css', 'tokens.css',
         'ui-feedback.js',
       ];
       await Promise.all(rootAssets.map((name) => cp(resolve(legacyRoot, name), resolve(assetsRoot, name))));

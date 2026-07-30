@@ -41,7 +41,6 @@ button[aria-busy="true"] {
   pointer-events: none;
 }
 
-.security-empty.is-error,
 .empty-state.is-error {
   color: var(--danger);
   background: var(--danger-soft);
@@ -57,27 +56,26 @@ button[aria-busy="true"] {
     --line-strong: #8c9bb0;
   }
   .state-pill,
-  .status-chip,
-  .stack-runtime-pill,
-  .audit-category {
+.status-chip,
+.stack-runtime-pill,
+.audit-category {
     border: 1px solid currentColor;
   }
 }
 
 @media (forced-colors: active) {
   .environment-indicator,
-  .operations-domain-heading i,
-  .attention-marker,
-  .presence-dot {
+.operations-domain-heading i,
+.attention-marker,
+.presence-dot {
     forced-color-adjust: none;
     border: 1px solid CanvasText;
     background: Highlight;
   }
   .button,
-  .nav-item,
-  .panel,
-  .security-posture-banner,
-  .operations-health {
+.nav-item,
+.panel,
+.operations-health {
     border: 1px solid CanvasText;
     box-shadow: none;
   }
@@ -85,19 +83,19 @@ button[aria-busy="true"] {
 
 @media print {
   .sidebar,
-  .topbar-actions,
-  .command-palette-trigger,
-  .friends-sidebar,
-  .friends-sidebar-backdrop,
-  .chat-pip,
-  .chat-bubbles,
-  .button,
-  button,
-  .skip-link {
+.topbar-actions,
+.command-palette-trigger,
+.friends-sidebar,
+.friends-sidebar-backdrop,
+.chat-pip,
+.chat-bubbles,
+.button,
+button,
+.skip-link {
     display: none !important;
   }
   .app-shell,
-  .main-content {
+.main-content {
     display: block;
     width: 100%;
     max-width: none;
@@ -111,7 +109,7 @@ button[aria-busy="true"] {
     background: transparent;
   }
   body,
-  .panel {
+.panel {
     color: #000;
     background: #fff;
     box-shadow: none;

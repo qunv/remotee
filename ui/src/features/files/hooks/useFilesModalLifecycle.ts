@@ -18,7 +18,7 @@ export function useFilesModalLifecycle({ previewItem, infoItem, mutationOpen, mo
     document.body.classList.toggle('react-domain-modal-open', modalOpen);
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !modalOpen) return;
-      if (!document.querySelector('#security-reauth-modal')?.classList.contains('hidden')) return;
+      if (document.querySelector('#security-reauth-modal')) return;
       if (document.querySelector('#file-workflow-modal-host:not(.hidden)')) return;
       if (editorOpen) closeEditor();
       else if (moveOpen) closeMove();

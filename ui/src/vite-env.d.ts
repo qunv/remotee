@@ -50,6 +50,9 @@ interface RemoteeReactScreens {
   mountSettings: (container: HTMLElement, user: RemoteeScreenUser) => void;
   unmountSettings: () => void;
   refreshSettings: () => Promise<void>;
+  mountSecurity: (container: HTMLElement, user: RemoteeScreenUser) => void;
+  unmountSecurity: () => void;
+  refreshSecurity: () => Promise<void>;
 }
 
 interface RemoteeUiPreferences {
@@ -65,6 +68,10 @@ interface RemoteeUiPreferences {
   healthRefreshSeconds: 5 | 10 | 30 | 60;
   warningThreshold: number;
   criticalThreshold: number;
+}
+
+interface RemoteeReactSecurity {
+  requestReauthentication: () => Promise<void>;
 }
 
 interface RemoteeCommandBridge {
@@ -112,6 +119,7 @@ declare global {
     RemoteeLegacyBootstrapped?: boolean;
     RemoteeLegacyBootstrap?: (user?: RemoteeScreenUser) => Promise<void>;
     RemoteeReactScreens?: RemoteeReactScreens;
+    RemoteeReactSecurity?: RemoteeReactSecurity;
     RemoteeCommandBridge?: RemoteeCommandBridge;
   }
 }
