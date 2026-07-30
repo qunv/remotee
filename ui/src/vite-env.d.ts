@@ -47,6 +47,24 @@ interface RemoteeReactScreens {
   mountActivity: (container: HTMLElement, user: RemoteeScreenUser) => void;
   unmountActivity: () => void;
   refreshActivity: () => Promise<void>;
+  mountSettings: (container: HTMLElement, user: RemoteeScreenUser) => void;
+  unmountSettings: () => void;
+  refreshSettings: () => Promise<void>;
+}
+
+interface RemoteeUiPreferences {
+  version: number;
+  language: 'vi' | 'en';
+  themeMode: 'light' | 'dark' | 'system';
+  accent: 'blue' | 'indigo' | 'violet' | 'emerald' | 'amber' | 'rose';
+  density: 'comfortable' | 'compact';
+  fontSize: 'standard' | 'large' | 'extra-large';
+  reduceMotion: boolean;
+  showContacts: boolean;
+  dashboardRefreshSeconds: 3 | 5 | 10 | 30;
+  healthRefreshSeconds: 5 | 10 | 30 | 60;
+  warningThreshold: number;
+  criticalThreshold: number;
 }
 
 interface RemoteeCommandBridge {
@@ -55,6 +73,8 @@ interface RemoteeCommandBridge {
   openProfile?: (id: number) => Promise<unknown>;
   notifyChat?: (notification: { conversationId: number; lastMessageId: number; title: string; message: string; createdAt: string }) => void;
   refreshFriends?: () => Promise<void>;
+  getUiSettings?: () => RemoteeUiPreferences;
+  previewUiSettings?: (preferences: RemoteeUiPreferences, restartPolling?: boolean) => RemoteeUiPreferences;
   syncCurrentUser?: (patch: { displayName?: string; avatarUrl?: string; coverUrl?: string }) => void;
   requestSecurityReauthentication?: () => Promise<void>;
   confirmAction?: (options: {

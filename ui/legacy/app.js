@@ -47,7 +47,6 @@ let pageOverscrollTouchY = null;
 let pageOverscrollTouchScrollable = false;
 let userSettingsSaveTimer = null;
 let userSettingsSaveGeneration = 0;
-let settingsStatusMessage = { key: 'settings.synced', params: {} };
 let workspaceUpdatedAt = null;
 const friendActionsInFlight = new Set();
 
@@ -106,7 +105,7 @@ const screenDefinitions = {
   users: { kickerKey: 'screen.users.kicker', titleKey: 'screen.users.title', path: '/users', reactScreen: 'access' },
   activity: { kickerKey: 'screen.activity.kicker', titleKey: 'screen.activity.title', path: '/activity', reactScreen: 'activity' },
   profile: { kickerKey: 'screen.profile.kicker', titleKey: 'screen.profile.title', path: '/profile', reactScreen: 'profile' },
-  settings: { kickerKey: 'screen.settings.kicker', titleKey: 'screen.settings.title', template: '/assets/screens/settings.html', path: '/settings' },
+  settings: { kickerKey: 'screen.settings.kicker', titleKey: 'screen.settings.title', path: '/settings', reactScreen: 'settings' },
   security: {
     kickerKey: 'screen.security.kicker', titleKey: 'screen.security.title', template: '/assets/screens/security.html', path: '/security',
     styles: ['/assets/security-access.css?v=20260727-01'],
@@ -201,38 +200,16 @@ function userPreferencesPayload(value = uiSettings) {
   return { version: 1, ...normalized };
 }
 
-async function persistUserPreferencesNow(messageKey = 'settings.saved', value = uiSettings) {
-  if (!state.user) return null;
-  const generation = ++userSettingsSaveGeneration;
-  if (userSettingsSaveTimer) window.clearTimeout(userSettingsSaveTimer);
-  userSettingsSaveTimer = null;
-  settingsSaveState('settings.saving');
-  try {
-    const data = await api('/api/settings/preferences', {
-      method: 'PUT',
-      body: JSON.stringify(userPreferencesPayload(value))
-    });
-    if (generation !== userSettingsSaveGeneration) return data;
-    uiSettings = normalizeUiSettings(data.preferences || value);
-    persistUiSettings();
-    applyUiSettings();
-    syncSettingsControls();
-    settingsSaveState(messageKey);
-    return data;
-  } catch (error) {
-    if (generation === userSettingsSaveGeneration) {
-      settingsSaveState('settings.saveFailed');
-      toast(error.message);
-    }
-    throw error;
-  }
+function broadcastUiSettingsChange(source = 'legacy') {
+  window.dispatchEvent(new CustomEvent('remotee-ui-settings-change', {
+    detail: { source, preferences: userPreferencesPayload() }
+  }));
 }
 
-function scheduleUserPreferencesSave(messageKey = 'settings.saved') {
+function scheduleUserPreferencesSave() {
   if (!state.user) return;
   const generation = ++userSettingsSaveGeneration;
   if (userSettingsSaveTimer) window.clearTimeout(userSettingsSaveTimer);
-  settingsSaveState('settings.saving');
   userSettingsSaveTimer = window.setTimeout(async () => {
     userSettingsSaveTimer = null;
     try {
@@ -243,12 +220,9 @@ function scheduleUserPreferencesSave(messageKey = 'settings.saved') {
       if (generation !== userSettingsSaveGeneration) return;
       uiSettings = normalizeUiSettings(data.preferences || uiSettings);
       persistUiSettings();
-      applyUiSettings();
-      syncSettingsControls();
-      settingsSaveState(messageKey);
+      applyUiSettings(false, 'legacy-save');
     } catch (error) {
       if (generation !== userSettingsSaveGeneration) return;
-      settingsSaveState('settings.saveFailed');
       toast(error.message);
     }
   }, 350);
@@ -266,10 +240,6 @@ function writeCookie(name, value) {
   document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; Path=/; Max-Age=${preferenceMaxAgeSeconds}; SameSite=Lax`;
 }
 
-function deleteCookie(name) {
-  document.cookie = `${encodeURIComponent(name)}=; Path=/; Max-Age=0; SameSite=Lax`;
-}
-
 function preferredTheme() {
   if (uiSettings.themeMode === 'light' || uiSettings.themeMode === 'dark') return uiSettings.themeMode;
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -283,7 +253,7 @@ function applyAccentPalette(theme = preferredTheme()) {
   document.documentElement.dataset.accent = uiSettings.accent;
 }
 
-function applyTheme(theme, persist = true) {
+function applyTheme(theme, persist = true, source = 'legacy-theme') {
   const isDark = theme === 'dark';
   document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
   document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
@@ -299,9 +269,10 @@ function applyTheme(theme, persist = true) {
   try { window.localStorage.setItem(themeStorageKey, isDark ? 'dark' : 'light'); } catch (_) { /* Theme cache is optional. */ }
   writeCookie(themeStorageKey, isDark ? 'dark' : 'light');
   scheduleUserPreferencesSave('settings.themeSaved');
+  broadcastUiSettingsChange(source);
 }
 
-function applyUiSettings(restartPolling = false) {
+function applyUiSettings(restartPolling = false, source = 'legacy') {
   uiSettings = normalizeUiSettings(uiSettings);
   document.documentElement.dataset.density = uiSettings.density;
   document.documentElement.dataset.fontSize = uiSettings.fontSize;
@@ -314,14 +285,7 @@ function applyUiSettings(restartPolling = false) {
     startHealthNotificationPolling();
     if (isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
   }
-}
-
-function updateUiSetting(name, value, restartPolling = false, savedMessageKey = 'settings.saved') {
-  uiSettings = normalizeUiSettings({ ...uiSettings, [name]: value });
-  persistUiSettings();
-  applyUiSettings(restartPolling);
-  if (isMounted('settings')) syncSettingsControls();
-  scheduleUserPreferencesSave(savedMessageKey);
+  broadcastUiSettingsChange(source);
 }
 
 function escapeHtml(value = '') {
@@ -1227,7 +1191,6 @@ function hydrateScreen(screen) {
     mountFileViewerControls();
     window.RemoteePrivateDrive?.mount?.();
   }
-  if (screen === 'settings') initSettingsSectionNavigation();
 }
 
 function loadScreenStyle(href) {
@@ -1283,6 +1246,7 @@ async function unmountScreen(screen) {
   if (screen === 'profile') window.RemoteeReactScreens?.unmountProfile?.();
   if (screen === 'users') window.RemoteeReactScreens?.unmountAccess?.();
   if (screen === 'activity') window.RemoteeReactScreens?.unmountActivity?.();
+  if (screen === 'settings') window.RemoteeReactScreens?.unmountSettings?.();
   if (screen === 'files') {
     window.RemoteeReactScreens?.unmountFiles?.();
     closeFileActionMenu();
@@ -1313,7 +1277,6 @@ async function getScreenTemplate(screen) {
 async function navigate(screen, options = {}) {
   if (!canOpenScreen(screen)) return;
   await unmountScreen(state.mountedScreen);
-  stopSettingsSectionNavigation();
   stopFileVolumePolling();
   const historyMode = options.history || 'push';
   const requestedProfileId = screen === 'profile' ? Number(options.profileId) || Number(state.user.id) : null;
@@ -1365,7 +1328,9 @@ async function navigate(screen, options = {}) {
                     ? window.RemoteeReactScreens?.mountAccess
                     : screenDefinitions[screen].reactScreen === 'activity'
                       ? window.RemoteeReactScreens?.mountActivity
-                      : null;
+                      : screenDefinitions[screen].reactScreen === 'settings'
+                        ? window.RemoteeReactScreens?.mountSettings
+                        : null;
       if (!mountReactScreen) throw new Error('React screen bridge chưa sẵn sàng.');
       screenRoot.innerHTML = '';
       state.mountedScreen = screen;
@@ -1427,7 +1392,10 @@ async function refreshScreen() {
       await window.RemoteeReactScreens?.refreshActivity?.();
       return;
     }
-    if (screen === 'settings') await loadSettingsWorkspace();
+    if (screen === 'settings') {
+      await window.RemoteeReactScreens?.refreshSettings?.();
+      return;
+    }
     if (screen === 'security') await loadSecurityCenter();
   } catch (error) { toast(error.message); }
 }
@@ -1463,144 +1431,7 @@ async function writeClipboardText(text) {
   if (!copied) throw new Error('Trình duyệt không cho phép sao chép vào clipboard.');
 }
 
-function settingsSaveState(messageKey = 'settings.synced', params = {}) {
-  settingsStatusMessage = { key: messageKey, params: { ...params } };
-  const element = $('#settings-save-state span');
-  if (!element) return;
-  element.textContent = window.RemoteeI18n?.has(messageKey) ? tr(messageKey, params) : localizeText(messageKey);
-}
-
-function syncSettingsControls() {
-  if (!isMounted('settings')) return;
-  $$('[data-setting-theme]').forEach((input) => { input.checked = input.value === uiSettings.themeMode; });
-  $$('[data-setting-accent]').forEach((button) => {
-    const selected = button.dataset.settingAccent === uiSettings.accent;
-    button.classList.toggle('active', selected);
-    button.setAttribute('aria-checked', String(selected));
-  });
-  $$('[data-language-select]').forEach((select) => { select.value = uiSettings.language; });
-  if ($('#settings-density')) $('#settings-density').value = uiSettings.density;
-  if ($('#settings-font-size')) $('#settings-font-size').value = uiSettings.fontSize;
-  if ($('#settings-reduce-motion')) $('#settings-reduce-motion').checked = uiSettings.reduceMotion;
-  if ($('#settings-show-contacts')) $('#settings-show-contacts').checked = uiSettings.showContacts;
-  if ($('#settings-dashboard-refresh')) $('#settings-dashboard-refresh').value = String(uiSettings.dashboardRefreshSeconds);
-  if ($('#settings-health-refresh')) $('#settings-health-refresh').value = String(uiSettings.healthRefreshSeconds);
-  if ($('#settings-warning-threshold')) $('#settings-warning-threshold').value = String(uiSettings.warningThreshold);
-  if ($('#settings-critical-threshold')) $('#settings-critical-threshold').value = String(uiSettings.criticalThreshold);
-  if ($('#settings-warning-value')) $('#settings-warning-value').textContent = `${uiSettings.warningThreshold}%`;
-  if ($('#settings-critical-value')) $('#settings-critical-value').textContent = `${uiSettings.criticalThreshold}%`;
-  if ($('#settings-account-name')) $('#settings-account-name').textContent = state.user?.displayName || 'Tài khoản';
-  if ($('#settings-account-role')) $('#settings-account-role').textContent = `${roleLabel(state.user?.role)} · @${state.user?.username || ''}`;
-}
-
 // Security Center functions are loaded from security-center.js.
-
-
-let settingsSectionScrollHandler = null;
-let settingsSectionResizeObserver = null;
-let settingsSectionNavigationFrame = 0;
-
-function setActiveSettingsSection(sectionId) {
-  if (!sectionId) return;
-  $$('.settings-nav-item[data-settings-section-link]').forEach((link) => {
-    const active = link.dataset.settingsSectionLink === sectionId;
-    link.classList.toggle('is-active', active);
-    if (active) link.setAttribute('aria-current', 'true');
-    else link.removeAttribute('aria-current');
-  });
-}
-
-function updateActiveSettingsSectionFromViewport() {
-  settingsSectionNavigationFrame = 0;
-  if (!isMounted('settings')) return;
-  const sections = $$('.settings-nav-item[data-settings-section-link]')
-    .map((link) => document.getElementById(link.dataset.settingsSectionLink))
-    .filter(Boolean);
-  if (!sections.length) return;
-
-  const pageBottom = window.scrollY + window.innerHeight;
-  const documentBottom = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
-  let active = sections[0];
-  if (pageBottom >= documentBottom - 24) {
-    active = sections[sections.length - 1];
-  } else {
-    const anchor = Math.min(230, Math.max(112, window.innerHeight * 0.27));
-    for (const section of sections) {
-      if (section.getBoundingClientRect().top <= anchor) active = section;
-      else break;
-    }
-  }
-  setActiveSettingsSection(active.id);
-}
-
-function scheduleSettingsSectionSync() {
-  if (settingsSectionNavigationFrame) return;
-  settingsSectionNavigationFrame = window.requestAnimationFrame(updateActiveSettingsSectionFromViewport);
-}
-
-function stopSettingsSectionNavigation() {
-  if (settingsSectionScrollHandler) {
-    window.removeEventListener('scroll', settingsSectionScrollHandler);
-    window.removeEventListener('resize', settingsSectionScrollHandler);
-  }
-  settingsSectionScrollHandler = null;
-  settingsSectionResizeObserver?.disconnect();
-  settingsSectionResizeObserver = null;
-  if (settingsSectionNavigationFrame) window.cancelAnimationFrame(settingsSectionNavigationFrame);
-  settingsSectionNavigationFrame = 0;
-}
-
-function initSettingsSectionNavigation() {
-  stopSettingsSectionNavigation();
-  if (!isMounted('settings')) return;
-  const links = $$('.settings-nav-item[data-settings-section-link]');
-  if (!links.length) return;
-
-  settingsSectionScrollHandler = scheduleSettingsSectionSync;
-  window.addEventListener('scroll', settingsSectionScrollHandler, { passive: true });
-  window.addEventListener('resize', settingsSectionScrollHandler, { passive: true });
-  if (typeof ResizeObserver !== 'undefined') {
-    settingsSectionResizeObserver = new ResizeObserver(scheduleSettingsSectionSync);
-    const content = $('.settings-content');
-    if (content) settingsSectionResizeObserver.observe(content);
-  }
-
-  const requestedSection = window.location.hash.replace(/^#/, '');
-  const initialSection = links.some((link) => link.dataset.settingsSectionLink === requestedSection)
-    ? requestedSection : links[0].dataset.settingsSectionLink;
-  setActiveSettingsSection(initialSection);
-  window.setTimeout(scheduleSettingsSectionSync, 0);
-}
-
-async function loadSettingsWorkspace() {
-  syncSettingsControls();
-  settingsSaveState('settings.loading');
-  const data = await api('/api/settings');
-  if (!isMounted('settings')) return;
-
-  uiSettings = normalizeUiSettings(data.preferences || uiSettings);
-  persistUiSettings();
-  applyUiSettings(true);
-  syncSettingsControls();
-  settingsSaveState('settings.loaded');
-
-  scheduleSettingsSectionSync();
-}
-
-async function resetLocalSettings() {
-  if (!await confirmAction({ title: tr('settings.resetTitle'), message: tr('settings.resetMessage'), detail: tr('settings.resetDetail'), confirmText: tr('settings.restoreDefaults'), tone: 'warning' })) return;
-  const defaults = normalizeUiSettings();
-  try {
-    await persistUserPreferencesNow('settings.defaultsSaved', defaults);
-    uiSettings = defaults;
-    try { window.localStorage.removeItem(themeStorageKey); } catch (_) { /* Legacy cache is optional. */ }
-    deleteCookie(themeStorageKey);
-    persistUiSettings();
-    applyUiSettings(true);
-    syncSettingsControls();
-    toast(tr('settings.defaultsRestored'), 'success');
-  } catch (_) { /* Error is already shown by persistUserPreferencesNow. */ }
-}
 
 function syncWorkspaceContext() {
   const hostname = window.location.hostname || 'remotee-server';
@@ -4607,26 +4438,6 @@ document.addEventListener('click', async (event) => {
     event.preventDefault();
     navigate(nav.dataset.screen);
   }
-  const settingsSectionLink = event.target.closest('[data-settings-section-link]');
-  if (settingsSectionLink) {
-    event.preventDefault();
-    const sectionId = settingsSectionLink.dataset.settingsSectionLink;
-    const target = document.getElementById(sectionId);
-    if (target) {
-      setActiveSettingsSection(sectionId);
-      target.scrollIntoView({ behavior: uiSettings.reduceMotion ? 'auto' : 'smooth', block: 'start' });
-      const url = new URL(window.location.href);
-      url.hash = sectionId;
-      window.history.replaceState(window.history.state, '', url);
-      if (window.innerWidth <= 1120) settingsSectionLink.scrollIntoView({ behavior: uiSettings.reduceMotion ? 'auto' : 'smooth', block: 'nearest', inline: 'center' });
-    }
-  }
-  const accentButton = event.target.closest('[data-setting-accent]');
-  if (accentButton) {
-    updateUiSetting('accent', accentButton.dataset.settingAccent, false,
-      `Đã lưu màu ${accentButton.getAttribute('aria-label') || ''} vào database`.trim());
-  }
-  if (event.target.closest('#settings-reset-local')) resetLocalSettings();
   if (isMounted('security')) {
     if (event.target.closest('#security-refresh-center')) loadSecurityCenter().catch(e=>toast(e.message));
     if (event.target.closest('#security-open-token-form')) openSecurityTokenForm();
@@ -4877,36 +4688,18 @@ document.addEventListener('change', async (event) => {
   if (event.target.matches('#file-video-speed')) { $('#file-video-player').playbackRate = Number(event.target.value) || 1; return; }
   if (event.target.matches('#file-video-resolution')) { applyVideoDisplayHeight(event.target.value); return; }
   if (event.target.matches('[data-language-select]')) {
-    updateUiSetting('language', event.target.value, false, 'settings.languageSaved');
+    uiSettings = normalizeUiSettings({ ...uiSettings, language: event.target.value });
+    persistUiSettings();
+    applyUiSettings(false, 'legacy-language');
+    scheduleUserPreferencesSave();
     return;
   }
   if (event.target.matches('[data-setting-theme]')) {
     uiSettings.themeMode = event.target.value;
     persistUiSettings();
-    applyUiSettings();
-    syncSettingsControls();
-    scheduleUserPreferencesSave('settings.themeChoiceSaved');
+    applyUiSettings(false, 'legacy-theme-choice');
+    scheduleUserPreferencesSave();
     return;
-  }
-  if (event.target.matches('#settings-density')) { updateUiSetting('density', event.target.value, false, 'settings.densitySaved'); return; }
-  if (event.target.matches('#settings-font-size')) { updateUiSetting('fontSize', event.target.value, false, 'settings.fontSizeSaved'); return; }
-  if (event.target.matches('#settings-reduce-motion')) { updateUiSetting('reduceMotion', event.target.checked, false, 'settings.motionSaved'); return; }
-  if (event.target.matches('#settings-show-contacts')) { updateUiSetting('showContacts', event.target.checked, false, 'settings.contactsSaved'); return; }
-  if (event.target.matches('#settings-dashboard-refresh')) { updateUiSetting('dashboardRefreshSeconds', Number(event.target.value), true, 'settings.dashboardRefreshSaved'); return; }
-  if (event.target.matches('#settings-health-refresh')) { updateUiSetting('healthRefreshSeconds', Number(event.target.value), true, 'settings.healthRefreshSaved'); return; }
-  if (event.target.matches('#settings-warning-threshold')) {
-    const warning = Number(event.target.value);
-    const critical = Math.max(uiSettings.criticalThreshold, warning + 1);
-    uiSettings = normalizeUiSettings({ ...uiSettings, warningThreshold: warning, criticalThreshold: critical });
-    persistUiSettings(); applyUiSettings(); syncSettingsControls();
-    scheduleUserPreferencesSave('settings.warningSaved'); return;
-  }
-  if (event.target.matches('#settings-critical-threshold')) {
-    const critical = Number(event.target.value);
-    const warning = Math.min(uiSettings.warningThreshold, critical - 1);
-    uiSettings = normalizeUiSettings({ ...uiSettings, warningThreshold: warning, criticalThreshold: critical });
-    persistUiSettings(); applyUiSettings(); syncSettingsControls();
-    scheduleUserPreferencesSave('settings.criticalSaved'); return;
   }
   if (event.target.matches('#activity-visibility-toggle')) {
     await updateActivityVisibility(event.target.checked);
@@ -5192,10 +4985,7 @@ document.addEventListener('remotee-language-change', () => {
   applyTheme(preferredTheme(), false);
   if (state.user) syncWorkspaceContext();
   if (workspaceUpdatedAt) markWorkspaceUpdated(workspaceUpdatedAt);
-  if (isMounted('settings')) {
-    syncSettingsControls();
-    settingsSaveState(settingsStatusMessage.key, settingsStatusMessage.params);
-  }
+  if (isMounted('settings')) void window.RemoteeReactScreens?.refreshSettings?.();
   if (isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
   if (isMounted('containers')) void window.RemoteeReactScreens?.refreshContainers?.();
   if (isMounted('security')) {
@@ -5279,6 +5069,13 @@ window.RemoteeCommandBridge = {
     return true;
   },
   refreshFriends: async () => loadFriends(true, true),
+  getUiSettings: () => userPreferencesPayload(),
+  previewUiSettings: (preferences = {}, restartPolling = false) => {
+    uiSettings = normalizeUiSettings(preferences);
+    persistUiSettings();
+    applyUiSettings(Boolean(restartPolling), 'react-preview');
+    return userPreferencesPayload();
+  },
   syncCurrentUser: (patch = {}) => {
     if (!state.user) return;
     if (typeof patch.displayName === 'string' && patch.displayName.trim()) state.user.displayName = patch.displayName.trim();

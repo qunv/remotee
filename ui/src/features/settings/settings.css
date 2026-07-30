@@ -1,0 +1,102 @@
+.react-settings-page { display: grid; width: 100%; max-width: 1380px; margin: 0 auto; gap: 1rem; }
+.react-settings-hero { position: relative; display: flex; min-height: 138px; overflow: hidden; align-items: center; justify-content: space-between; gap: 1.25rem; padding: 1.55rem 1.7rem; background: radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 31%), linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--accent-soft) 48%, var(--surface))); }
+.react-settings-hero::after { position: absolute; top: -82px; right: -54px; width: 220px; height: 220px; border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); border-radius: 50%; content: ''; pointer-events: none; }
+.react-settings-hero-copy { position: relative; z-index: 1; display: flex; min-width: 0; align-items: center; gap: 1.05rem; }
+.react-settings-hero-copy > span { display: grid; width: 58px; height: 58px; flex: 0 0 auto; place-items: center; border-radius: 17px; color: white; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 72%, #7c3aed)); box-shadow: 0 14px 32px color-mix(in srgb, var(--accent) 27%, transparent); }
+.react-settings-hero-copy svg { width: 28px; }
+.react-settings-hero h3 { margin: .15rem 0 .35rem; color: var(--ink); font-size: clamp(1.5rem, 2.4vw, 2rem); letter-spacing: -.035em; }
+.react-settings-hero .muted { max-width: 760px; margin: 0; line-height: 1.65; }
+.react-settings-hero-actions { position: relative; z-index: 1; display: grid; flex: 0 0 auto; justify-items: end; gap: .65rem; }
+.react-settings-save-state { display: inline-flex; min-height: 34px; max-width: 390px; align-items: center; gap: .5rem; border-radius: 999px; padding: .45rem .75rem; color: var(--success); background: var(--success-soft); font-size: 11px; font-weight: 750; line-height: 1.35; }
+.react-settings-save-state svg { width: 16px; flex: 0 0 auto; }
+.react-settings-save-state.is-local { color: var(--warning); background: var(--warning-soft); }
+.react-settings-save-state.is-error { color: var(--danger); background: var(--danger-soft); }
+.react-settings-save-state.is-loading, .react-settings-save-state.is-saving { color: var(--accent); background: var(--accent-soft); }
+.react-settings-layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); align-items: start; gap: 1.25rem; }
+.react-settings-navigation { position: sticky; top: 18px; display: grid; overflow: hidden; padding: .55rem; gap: .3rem; }
+.react-settings-navigation button { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); min-height: 68px; align-items: center; gap: .7rem; border: 1px solid transparent; border-radius: 13px; padding: .65rem .75rem; color: inherit; background: transparent; text-align: left; cursor: pointer; transition: border-color 150ms ease, background 150ms ease, transform 150ms ease; }
+.react-settings-navigation button::before { position: absolute; top: 13px; bottom: 13px; left: 0; width: 3px; border-radius: 999px; background: var(--accent); content: ''; opacity: 0; transform: scaleY(.4); transition: opacity 150ms ease, transform 150ms ease; }
+.react-settings-navigation button:hover { border-color: var(--line); background: var(--surface-subtle); transform: translateX(2px); }
+.react-settings-navigation button.is-active { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); color: var(--accent); background: var(--accent-soft); }
+.react-settings-navigation button.is-active::before { opacity: 1; transform: scaleY(1); }
+.react-settings-navigation button > span { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 12px; color: var(--accent); background: var(--accent-soft); }
+.react-settings-navigation button.is-active > span { color: white; background: var(--accent); }
+.react-settings-navigation svg { width: 19px; }
+.react-settings-navigation strong, .react-settings-navigation small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.react-settings-navigation strong { color: var(--ink); font-size: 12px; }
+.react-settings-navigation small { margin-top: .18rem; color: var(--muted); font-size: 10px; }
+.react-settings-content { display: grid; min-width: 0; gap: 1.25rem; }
+.react-settings-section { position: relative; overflow: hidden; padding: 0; scroll-margin-top: 20px; }
+.react-settings-section::before { position: absolute; top: 0; right: 0; left: 0; height: 3px; background: linear-gradient(90deg, var(--accent), transparent 70%); content: ''; opacity: .75; }
+.react-settings-section > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.35rem 1.45rem 1.15rem; border-bottom: 1px solid var(--line); }
+.react-settings-section > header h3 { margin: .15rem 0 .25rem; color: var(--ink); font-size: 1.25rem; letter-spacing: -.025em; }
+.react-settings-section > header .muted { max-width: 680px; margin: 0; line-height: 1.6; }
+.react-settings-section > header > span { display: inline-flex; min-height: 28px; align-items: center; border-radius: 999px; padding: 0 .65rem; color: var(--accent); background: var(--accent-soft); font-size: 10px; font-weight: 800; white-space: nowrap; }
+.react-settings-section-body { display: grid; gap: 1rem; padding: 1.25rem 1.45rem 1.45rem; }
+.react-settings-option-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.react-settings-option { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; min-height: 86px; align-items: center; gap: .75rem; border: 1px solid var(--line); border-radius: 14px; padding: .8rem .9rem; background: var(--surface-subtle); transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.react-settings-option:hover { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+.react-settings-option-icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 12px; color: var(--accent); background: var(--accent-soft); }
+.react-settings-option-icon svg { width: 19px; }
+.react-settings-option strong, .react-settings-option small { display: block; }
+.react-settings-option strong { color: var(--ink); font-size: 12px; }
+.react-settings-option small { margin-top: .25rem; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.react-settings-option select { width: 138px; min-height: 38px; font-size: 11px; }
+.react-settings-group { display: grid; grid-template-columns: minmax(170px, .55fr) minmax(0, 1.45fr); align-items: start; gap: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.react-settings-group > div:first-child strong, .react-settings-group > div:first-child small { display: block; }
+.react-settings-group > div:first-child strong { color: var(--ink); font-size: 13px; }
+.react-settings-group > div:first-child small { max-width: 280px; margin-top: .35rem; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.react-settings-theme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; }
+.react-settings-theme-grid label { display: grid; gap: .45rem; cursor: pointer; }
+.react-settings-theme-grid input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.react-settings-theme-grid label > strong { color: var(--muted); font-size: 11px; text-align: center; }
+.react-settings-theme-grid label.is-selected > strong { color: var(--accent); }
+.react-theme-preview { position: relative; display: block; height: 86px; overflow: hidden; border: 2px solid var(--line); border-radius: 12px; background: #f5f7fb; transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.react-theme-preview i { position: absolute; inset: 0 auto 0 0; width: 28%; background: #15223a; }
+.react-theme-preview b { position: absolute; top: 14px; right: 11px; width: 58%; height: 17px; border-radius: 5px; background: #fff; box-shadow: 0 0 0 1px #e1e6ee; }
+.react-theme-preview em { position: absolute; right: 11px; bottom: 12px; width: 58%; height: 34px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px #e1e6ee; }
+.react-theme-preview.is-dark { background: #101827; }
+.react-theme-preview.is-dark i { background: #0b1220; }
+.react-theme-preview.is-dark b, .react-theme-preview.is-dark em { background: #1b283d; box-shadow: 0 0 0 1px #33445f; }
+.react-theme-preview.is-system { background: linear-gradient(135deg, #f5f7fb 0 50%, #101827 50%); }
+.react-theme-preview.is-system i { background: linear-gradient(135deg, #15223a 0 50%, #0b1220 50%); }
+.react-theme-preview.is-system b, .react-theme-preview.is-system em { background: linear-gradient(135deg, #fff 0 50%, #1b283d 50%); }
+.react-settings-theme-grid label.is-selected .react-theme-preview { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); transform: translateY(-1px); }
+.react-settings-theme-grid input:focus-visible + .react-theme-preview { outline: 3px solid color-mix(in srgb, var(--accent) 30%, transparent); outline-offset: 2px; }
+.react-settings-accent-palette { display: flex; flex-wrap: wrap; gap: .7rem; }
+.react-settings-accent-palette button { position: relative; width: 42px; height: 42px; border: 2px solid var(--surface); border-radius: 12px; padding: 0; background: var(--settings-swatch); box-shadow: 0 0 0 1px var(--line), 0 5px 12px color-mix(in srgb, var(--settings-swatch) 22%, transparent); cursor: pointer; transition: transform 150ms ease, box-shadow 150ms ease; }
+.react-settings-accent-palette button:hover { transform: translateY(-2px); }
+.react-settings-accent-palette button.is-selected { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--settings-swatch), 0 8px 16px color-mix(in srgb, var(--settings-swatch) 24%, transparent); }
+.react-settings-accent-palette button.is-selected::after { position: absolute; inset: 0; display: grid; place-items: center; color: white; content: '✓'; font-size: 16px; font-weight: 850; text-shadow: 0 1px 2px rgb(0 0 0 / .25); }
+.react-settings-switch { position: relative; display: block; width: 44px; height: 25px; }
+.react-settings-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.react-settings-switch i { position: absolute; inset: 0; border-radius: 999px; background: #c6ceda; transition: background 160ms ease; }
+.react-settings-switch i::after { position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: white; box-shadow: 0 2px 6px rgb(20 35 58 / .24); content: ''; transition: transform 160ms ease; }
+.react-settings-switch input:checked + i { background: var(--accent); }
+.react-settings-switch input:checked + i::after { transform: translateX(19px); }
+.react-settings-switch input:focus-visible + i { outline: 3px solid color-mix(in srgb, var(--accent) 28%, transparent); outline-offset: 2px; }
+.react-settings-thresholds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1.5rem; border: 1px solid var(--line); border-radius: 14px; padding: 1rem; background: var(--surface-subtle); }
+.react-settings-thresholds label { display: grid; gap: .6rem; }
+.react-settings-thresholds label > span { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.react-settings-thresholds strong { color: var(--ink); font-size: 12px; }
+.react-settings-thresholds output { color: var(--accent); font-size: 13px; font-weight: 800; }
+.react-settings-thresholds input[type='range'] { min-height: 20px; border: 0; padding: 0; background: transparent; box-shadow: none; accent-color: var(--accent); }
+.react-settings-thresholds p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.react-settings-action-card, .react-settings-account-grid article { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; min-height: 88px; align-items: center; gap: .8rem; border: 1px solid var(--line); border-radius: 14px; padding: .85rem .95rem; background: var(--surface-subtle); }
+.react-settings-action-card > span, .react-settings-account-grid article > span { display: grid; width: 40px; height: 40px; overflow: hidden; place-items: center; border-radius: 12px; color: var(--accent); background: var(--accent-soft); }
+.react-settings-action-card svg, .react-settings-account-grid article > span svg { width: 20px; }
+.react-settings-action-card strong, .react-settings-action-card small, .react-settings-account-grid strong, .react-settings-account-grid small { display: block; }
+.react-settings-action-card strong, .react-settings-account-grid strong { color: var(--ink); font-size: 12px; }
+.react-settings-action-card small, .react-settings-account-grid small { margin-top: .25rem; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.react-settings-account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.react-settings-account-grid article { grid-template-columns: 42px minmax(0, 1fr); }
+.react-settings-account-grid article .button { grid-column: 1 / -1; justify-self: end; }
+.react-settings-account-avatar { border-radius: 50% !important; color: white !important; background: linear-gradient(135deg, var(--accent), #0ea5e9) !important; font-weight: 800; }
+.react-settings-account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+:root[data-theme='dark'] .react-settings-hero { background: radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 31%), linear-gradient(135deg, #172235, #19273c); }
+:root[data-theme='dark'] .react-settings-switch i { background: #43526a; }
+@media (max-width: 1120px) { .react-settings-layout { grid-template-columns: 1fr; } .react-settings-navigation { position: sticky; z-index: 8; top: 8px; display: flex; overflow-x: auto; } .react-settings-navigation button { min-width: 205px; } }
+@media (max-width: 760px) { .react-settings-hero { align-items: flex-start; flex-direction: column; padding: 1.25rem; } .react-settings-hero-copy { align-items: flex-start; } .react-settings-hero-actions { width: 100%; justify-items: stretch; } .react-settings-save-state { max-width: none; border-radius: 13px; } .react-settings-hero-actions .button { width: 100%; } .react-settings-section > header { flex-direction: column; } .react-settings-group, .react-settings-option-grid, .react-settings-account-grid, .react-settings-thresholds { grid-template-columns: 1fr; } .react-settings-thresholds p { grid-column: auto; } }
+@media (max-width: 520px) { .react-settings-hero-copy { flex-direction: column; } .react-settings-navigation button { min-width: 184px; } .react-settings-section > header, .react-settings-section-body { padding-right: 1rem; padding-left: 1rem; } .react-settings-theme-grid { grid-template-columns: 1fr; } .react-settings-theme-grid label { grid-template-columns: 100px 1fr; align-items: center; } .react-theme-preview { height: 62px; } .react-settings-option, .react-settings-action-card, .react-settings-account-grid article { grid-template-columns: 40px minmax(0, 1fr); } .react-settings-option select, .react-settings-option .react-settings-switch, .react-settings-action-card .button { grid-column: 1 / -1; width: 100%; } .react-settings-account-grid article .button { justify-self: stretch; } }
+@media (prefers-reduced-motion: reduce) { .react-settings-navigation button, .react-settings-option, .react-theme-preview, .react-settings-accent-palette button, .react-settings-switch i, .react-settings-switch i::after { transition: none; } }
+:root[data-reduce-motion='true'] .react-settings-navigation button, :root[data-reduce-motion='true'] .react-settings-option, :root[data-reduce-motion='true'] .react-theme-preview, :root[data-reduce-motion='true'] .react-settings-accent-palette button, :root[data-reduce-motion='true'] .react-settings-switch i, :root[data-reduce-motion='true'] .react-settings-switch i::after { transition: none; }

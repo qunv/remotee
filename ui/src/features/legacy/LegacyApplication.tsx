@@ -9,6 +9,7 @@ import { mountMembers, refreshMembers, unmountMembers } from '../members/members
 import { mountProfile, refreshProfile, unmountProfile } from '../profile/profile-bridge';
 import { mountAccess, refreshAccess, unmountAccess } from '../access/access-bridge';
 import { mountActivity, refreshActivity, unmountActivity } from '../activity/activity-bridge';
+import { mountSettings, refreshSettings, unmountSettings } from '../settings/settings-bridge';
 import {
   focusContainer,
   mountContainers,
@@ -118,6 +119,9 @@ export function LegacyApplication() {
       mountActivity,
       unmountActivity,
       refreshActivity,
+      mountSettings,
+      unmountSettings,
+      refreshSettings,
     };
     return () => {
       unmountDashboard();
@@ -128,6 +132,7 @@ export function LegacyApplication() {
       unmountProfile();
       unmountAccess();
       unmountActivity();
+      unmountSettings();
       delete window.RemoteeReactScreens;
     };
   }, []);

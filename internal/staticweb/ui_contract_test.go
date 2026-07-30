@@ -37,7 +37,7 @@ func readUIFile(t *testing.T, root, name string) string {
 
 func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"security.html", "files.html", "settings.html"} {
+	for _, name := range []string{"security.html", "files.html"} {
 		source := readUIFile(t, filepath.Join(root, "screens"), name)
 		seen := map[string]bool{}
 		for _, match := range htmlIDPattern.FindAllStringSubmatch(source, -1) {
@@ -666,6 +666,87 @@ func TestActivityDomainIsOwnedByReactQuery(t *testing.T) {
 	}
 }
 
+func TestSettingsDomainIsOwnedByReactQuery(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "settings")
+	page := readUIFile(t, featureRoot, "SettingsPage.tsx")
+	api := readUIFile(t, featureRoot, "settings-api.ts")
+	model := readUIFile(t, featureRoot, "settings-model.ts")
+	bridge := readUIFile(t, featureRoot, "settings-bridge.tsx")
+	hook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useSettingsPreferences.ts")
+	general := readUIFile(t, filepath.Join(featureRoot, "components"), "GeneralSettings.tsx")
+	appearance := readUIFile(t, filepath.Join(featureRoot, "components"), "AppearanceSettings.tsx")
+	monitoring := readUIFile(t, filepath.Join(featureRoot, "components"), "MonitoringSettings.tsx")
+	account := readUIFile(t, filepath.Join(featureRoot, "components"), "AccountSettings.tsx")
+	css := readUIFile(t, featureRoot, "settings.css")
+	legacyRoot := uiRootForTest(t)
+	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacyCSS := readUIFile(t, legacyRoot, "styles.css")
+
+	for _, marker := range []string{"data-react-settings=\"true\"", "useSettingsPreferences", "SettingsNavigation", "SettingsSaveStatus", "GeneralSettings", "AppearanceSettings", "MonitoringSettings", "AccountSettings"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("React Settings page missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"/api/settings", "/api/settings/preferences", "UiPreferences", "SettingsChangeHandler"} {
+		if !strings.Contains(api, marker) {
+			t.Errorf("typed Settings API missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"settingsDefaults", "normalizePreferences", "updatePreference", "warningThreshold", "criticalThreshold"} {
+		if !strings.Contains(model, marker) {
+			t.Errorf("Settings model missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"settingsApi.update", "window.setTimeout", "350", "remotee-ui-settings-change", "previewUiSettings", "invalidateQueries", "['dashboard', 'settings']"} {
+		if !strings.Contains(hook, marker) {
+			t.Errorf("Settings preference hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"createRoot", "QueryClientProvider", "SettingsPage", "settingsQueryKey", "invalidateQueries"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("Settings bridge missing %q", marker)
+		}
+	}
+	for file, markers := range map[string][]string{
+		"GeneralSettings":    {"settings-language", "security-settings-link"},
+		"AppearanceSettings": {"settings-font-size", "settings-density", "settings-reduce-motion", "settings-show-contacts", "settings-accent-palette"},
+		"MonitoringSettings": {"settings-dashboard-refresh", "settings-health-refresh", "settings-warning-threshold", "settings-critical-threshold"},
+		"AccountSettings":    {"settings-open-profile", "settings-reset-local"},
+	} {
+		source := map[string]string{"GeneralSettings": general, "AppearanceSettings": appearance, "MonitoringSettings": monitoring, "AccountSettings": account}[file]
+		for _, marker := range markers {
+			if !strings.Contains(source, marker) {
+				t.Errorf("%s missing %q", file, marker)
+			}
+		}
+	}
+	for _, marker := range []string{"reactScreen: 'settings'", "RemoteeReactScreens?.unmountSettings", "RemoteeReactScreens?.refreshSettings", "window.RemoteeReactScreens?.mountSettings", "getUiSettings", "previewUiSettings"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Settings bridge missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"template: '/assets/screens/settings.html'", "loadSettingsWorkspace", "syncSettingsControls", "settingsSaveState", "resetLocalSettings", "stopSettingsSectionNavigation", "initSettingsSectionNavigation", "updateUiSetting("} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Settings runtime still contains %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{".settings-", ".theme-choice", ".theme-preview", ".accent-palette", "#settings-general", "#settings-appearance", "#settings-monitoring", "#settings-account"} {
+		if strings.Contains(legacyCSS, forbidden) {
+			t.Errorf("legacy styles still contain Settings selector %q", forbidden)
+		}
+	}
+	if !strings.Contains(css, "@media") || !strings.Contains(css, ".react-settings-navigation") || !strings.Contains(css, ".react-settings-theme-grid") {
+		t.Fatal("React Settings CSS must define responsive navigation and appearance controls")
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "screens", "settings.html")); !os.IsNotExist(err) {
+		t.Fatal("legacy Settings screen must be retired from screens/")
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "retired", "settings.html")); err != nil {
+		t.Fatal("retired Settings template must remain available for migration history")
+	}
+}
+
 func TestFirstLoginSettingsDefaultsDoNotRequireDangerousMutation(t *testing.T) {
 	legacy := readUIFile(t, uiRootForTest(t), "app.js")
 	start := strings.Index(legacy, "async function loadAccountSettingsFromDatabase()")
@@ -1051,23 +1132,22 @@ func TestAPIRequestsAdvertiseSelectedLanguage(t *testing.T) {
 }
 
 func TestLanguageSelectorsOfferOnlySupportedLocales(t *testing.T) {
-	root := uiRootForTest(t)
-	for _, file := range []struct {
-		root string
-		name string
-	}{
-		{root, "login.html"},
-		{filepath.Join(root, "screens"), "settings.html"},
-	} {
-		source := readUIFile(t, file.root, file.name)
-		selector := regexp.MustCompile(`(?s)<select[^>]*data-language-select[^>]*>(.*?)</select>`).FindStringSubmatch(source)
-		if len(selector) != 2 {
-			t.Fatalf("%s does not contain a language selector", file.name)
-		}
-		values := regexp.MustCompile(`<option[^>]*value="([^"]+)"`).FindAllStringSubmatch(selector[1], -1)
-		if len(values) != 2 || values[0][1] != "vi" || values[1][1] != "en" {
-			t.Fatalf("%s language options = %v, want [vi en]", file.name, optionValues(values))
-		}
+	legacyRoot := uiRootForTest(t)
+	login := readUIFile(t, legacyRoot, "login.html")
+	selector := regexp.MustCompile(`(?s)<select[^>]*data-language-select[^>]*>(.*?)</select>`).FindStringSubmatch(login)
+	if len(selector) != 2 {
+		t.Fatal("login.html does not contain a language selector")
+	}
+	values := regexp.MustCompile(`<option[^>]*value="([^"]+)"`).FindAllStringSubmatch(selector[1], -1)
+	if len(values) != 2 || values[0][1] != "vi" || values[1][1] != "en" {
+		t.Fatalf("login.html language options = %v, want [vi en]", optionValues(values))
+	}
+
+	settings := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "settings", "components"), "GeneralSettings.tsx")
+	vi := strings.Index(settings, `<option value="vi">`)
+	en := strings.Index(settings, `<option value="en">`)
+	if vi < 0 || en <= vi {
+		t.Fatal("React Settings language selector must offer exactly vi then en")
 	}
 }
 
