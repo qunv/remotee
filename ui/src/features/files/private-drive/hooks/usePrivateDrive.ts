@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FileItem } from '../../files-api';
 import { privateDriveApi, privateDriveKeys } from '../private-drive-api';
 import type { PrivateDriveFileActions, PrivateDriveFileType, PrivateDriveOverlay, PrivateDriveView } from '../private-drive-types';
-import { installPrivateDriveCompatibility } from '../private-drive-compat';
 
 function toast(message: string, type: 'success' | 'warning' | 'error' = 'success'): void {
   window.RemoteeCommandBridge?.toast?.(message, type);
@@ -45,11 +44,6 @@ export function usePrivateDrive(options: { currentPath: string; refreshFiles: ()
     if (view === 'files') close();
     else openView(view);
   };
-
-  useEffect(() => installPrivateDriveCompatibility({
-    openShareSettings: (token) => setOverlay({ kind: 'share-settings', token }),
-    previewFile: (path) => window.RemoteeReactScreens?.previewFile('samba', path),
-  }), []);
 
   const fileActions = useMemo<PrivateDriveFileActions>(() => ({
     inspect: (item) => setOverlay({ kind: 'inspector', item }),

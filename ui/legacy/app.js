@@ -7,10 +7,6 @@ let friendsQuickOpen = false;
 let presenceUpdateInFlight = false;
 let presenceRevision = 0;
 let fileInfoState = null;
-let shareUsers = [];
-let shareRecipientSelection = new Set();
-let fileShareHistory = [];
-let fileShareHistoryRequestVersion = 0;
 let fileInfoRequestVersion = 0;
 let fileDirectoryRequestVersion = 0;
 let fileVolumePollingTimer = null;
@@ -1228,8 +1224,6 @@ async function unmountScreen(screen) {
     await closeVideoViewer();
     closeFileMovePicker();
     closeFileInfoModal();
-    closeFileShareHistory();
-    closeShareModal();
     document.body.classList.remove('private-drive-dialog-open');
   }
   document.querySelectorAll('#screen-root [data-modal-host]').forEach((host) => {
@@ -2122,7 +2116,6 @@ function openFilePreview(kind, path) {
   if (kind === 'text') openTextEditor(path);
   else if (kind === 'image') openImageViewer(path);
   else if (kind === 'video') void openVideoViewer(path);
-  else if (['pdf', 'office', 'audio'].includes(kind) && typeof window.openPrivateDrivePreview === 'function') window.openPrivateDrivePreview(kind, path);
 }
 
 function parentDirectory(path = '') {
@@ -2197,7 +2190,6 @@ function fileActionMenuMarkup(file, canModify) {
       items.push(`<button type="button" role="menuitem" data-file-move="${escapeHtml(file.path)}"><span aria-hidden="true">↪</span><span>Di chuyển đến…</span></button>`);
       items.push(`<button type="button" role="menuitem" data-file-cut="${escapeHtml(file.path)}"><span aria-hidden="true">✂</span><span>Cắt</span></button>`);
     }
-    if (state.filePermissions?.canShare) items.push(`<button type="button" role="menuitem" data-file-share="${escapeHtml(file.path)}"><span aria-hidden="true">⌁</span><span>Chia sẻ</span></button>`);
     if (!clientVolume) items.push(`<button type="button" role="menuitem" data-file-rename="${escapeHtml(file.path)}"><span aria-hidden="true">✎</span><span>Đổi tên</span></button>`);
     items.push(`<button class="file-menu-danger" type="button" role="menuitem" data-file-delete="${escapeHtml(file.path)}"><span aria-hidden="true">⌫</span><span>Xoá</span></button>`);
   }
@@ -2800,45 +2792,8 @@ async function openDirectory(path, options = {}) {
 }
 
 
-function fileInfoStatusLabel(status) {
-  return ({ active: 'Đang hoạt động', expired: 'Đã hết hạn', revoked: 'Đã thu hồi' })[status] || status;
-}
-
-function fileInfoStatusClass(status) {
-  return status === 'active' ? 'active-pill' : status === 'expired' ? 'file-share-expired' : 'inactive-pill';
-}
-
-function fileInfoShareUrl(share) {
-  return share?.sharePath ? new URL(share.sharePath, window.location.origin).toString() : '';
-}
-
 function fileInfoMetadataRow(label, value, hint = '') {
   return `<div><dt>${escapeHtml(label)}</dt><dd><strong>${escapeHtml(value || '–')}</strong>${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</dd></div>`;
-}
-
-function fileInfoShareCard(share) {
-  const url = fileInfoShareUrl(share);
-  const active = share.status === 'active';
-  const privateShare = share.accessScope === 'users';
-  const firmwareShare = share.source === 'firmware';
-  const lastDownload = share.lastDownloadedAt ? dateTime(share.lastDownloadedAt) : 'Chưa có lượt tải';
-  const statusDetail = share.status === 'revoked' && share.revokedAt
-    ? `Thu hồi ${dateTime(share.revokedAt)}`
-    : `Hết hạn ${dateTime(share.expiresAt)}`;
-  const audience = privateShare
-    ? `${Number(share.recipientCount) || 0} tài khoản${share.recipientNames ? ` · ${share.recipientNames}` : ''}`
-    : 'Bất kỳ ai nhận được link';
-  return `<article class="file-info-share-card ${active ? 'is-active' : ''}" data-file-info-share-token="${escapeHtml(share.token)}">
-    <div class="file-info-share-card-heading"><div><span class="state-pill ${fileInfoStatusClass(share.status)}">${escapeHtml(fileInfoStatusLabel(share.status))}</span><span class="state-pill ${privateShare ? 'file-share-private' : 'file-share-public'}">${privateShare ? 'Riêng tư' : 'Công khai'}</span><strong>${escapeHtml(share.createdByName || 'Tài khoản đã xoá')}</strong></div><small>${escapeHtml(statusDetail)}</small></div>
-    <p class="file-info-share-audience">${escapeHtml(audience)}</p>
-    ${active ? `<div class="file-info-share-url"><input value="${escapeHtml(url)}" readonly aria-label="Link chia sẻ"><button class="button button-secondary button-small" type="button" data-file-info-copy-share="${escapeHtml(share.token)}">Sao chép</button></div>` : ''}
-    <div class="file-info-share-stats">
-      <div><span>Lượt tải</span><strong>${Number(share.downloadCount) || 0}</strong></div>
-      <div><span>Tải gần nhất</span><strong>${escapeHtml(lastDownload)}</strong></div>
-      <div><span>Ngày tạo</span><strong>${escapeHtml(dateTime(share.createdAt))}</strong></div>
-    </div>
-    ${active ? `<div class="file-info-share-actions"><button class="button button-secondary button-small" type="button" data-drive-share-qr="${escapeHtml(share.token)}">QR code</button>${firmwareShare ? '' : `<button class="button button-secondary button-small" type="button" data-drive-share-settings="${escapeHtml(share.token)}">Tuỳ chỉnh</button>`}${share.canRevoke ? `<button class="button button-danger button-small" type="button" data-file-info-revoke-share="${escapeHtml(share.token)}">Thu hồi link</button>` : ''}</div>` : ''}
-  </article>`;
 }
 
 function renderFileInfo(data) {
@@ -2867,19 +2822,6 @@ function renderFileInfo(data) {
     fileInfoMetadataRow('Định danh', item.identity || '–', 'Thiết bị:inode dùng để xác thực link chia sẻ')
   ].filter(Boolean);
   $('#file-info-metadata').innerHTML = rows.join('');
-
-  const canManageShares = Boolean(data.canManageShares);
-  $('#file-info-create-share-controls').classList.toggle('hidden', !canManageShares);
-  const shares = Array.isArray(data.shares) ? data.shares : [];
-  const activeCount = Number(data.activeShareCount) || 0;
-  $('#file-info-share-summary').textContent = canManageShares
-    ? activeCount > 0
-      ? `${activeCount} link đang hoạt động · ${shares.length} bản ghi trong lịch sử`
-      : shares.length ? `Không có link đang hoạt động · ${shares.length} bản ghi trong lịch sử` : 'Chưa tạo link chia sẻ.'
-    : 'Vai trò hiện tại không có quyền tạo hoặc quản lý link công khai.';
-  $('#file-info-share-list').innerHTML = canManageShares
-    ? shares.length ? shares.map(fileInfoShareCard).join('') : '<div class="file-info-share-empty"><span>⌁</span><strong>Chưa có link chia sẻ</strong><p>Tạo link để cho phép tải tệp hoặc duyệt thư mục mà không cần đăng nhập.</p></div>'
-    : '<div class="file-info-share-empty"><span>⊘</span><strong>Không có quyền quản lý link</strong><p>Bạn vẫn có thể xem thông tin tệp và tải nội dung được cấp quyền.</p></div>';
 
   $('#file-info-loading').classList.add('hidden');
   $('#file-info-content').classList.remove('hidden');
@@ -2950,151 +2892,6 @@ function closeFileInfoModal() {
   fileInfoRequestVersion += 1;
   fileInfoState = null;
   closeDomainModal('file-info-modal');
-}
-
-function createFileInfoShare() {
-  const path = fileInfoState?.path;
-  if (!path) return;
-  openShareModal(path);
-}
-
-async function copyFileInfoShare(token) {
-  const share = fileInfoState?.data?.shares?.find((item) => item.token === token);
-  const url = fileInfoShareUrl(share);
-  if (!url) return;
-  try {
-    await writeClipboardText(url);
-    toast('Đã sao chép link chia sẻ.', 'success');
-  } catch (_) { toast('Không thể sao chép link chia sẻ.'); }
-}
-
-async function revokeFileInfoShare(token) {
-  const path = fileInfoState?.path;
-  if (!token || !path || !await confirmAction({ title: 'Thu hồi link chia sẻ', message: 'Link này sẽ ngừng hoạt động ngay lập tức.', confirmText: 'Thu hồi link', tone: 'danger' })) return;
-  const button = $(`[data-file-info-revoke-share="${CSS.escape(token)}"]`);
-  if (button) button.disabled = true;
-  try {
-    await api(`/api/file-shares?token=${encodeURIComponent(token)}`, { method: 'DELETE' });
-    await loadFileInfo(path, true);
-    toast('Đã thu hồi link chia sẻ.', 'success');
-  } catch (error) {
-    if (button) button.disabled = false;
-    toast(error.message);
-  }
-}
-
-function fileShareHistoryDisplayName(path = '') {
-  const parts = normalizeFilePath(path).split('/').filter(Boolean);
-  return parts.pop() || 'File Workspace';
-}
-
-function fileShareHistoryCard(share) {
-  const active = share.status === 'active';
-  const privateShare = share.accessScope === 'users';
-  const firmwareShare = share.source === 'firmware';
-  const url = fileInfoShareUrl(share);
-  const path = normalizeFilePath(share.path || '');
-  const displayName = fileShareHistoryDisplayName(path);
-  const statusDetail = share.status === 'revoked' && share.revokedAt
-    ? `Thu hồi ${dateTime(share.revokedAt)}`
-    : `Hết hạn ${dateTime(share.expiresAt)}`;
-  const audience = privateShare
-    ? `${Number(share.recipientCount) || 0} tài khoản${share.recipientNames ? ` · ${share.recipientNames}` : ''}`
-    : 'Bất kỳ ai nhận được link';
-  const lastDownload = share.lastDownloadedAt ? dateTime(share.lastDownloadedAt) : 'Chưa có lượt tải';
-  return `<article class="file-share-history-card ${active ? 'is-active' : ''}" data-file-share-history-token="${escapeHtml(share.token)}">
-    <header class="file-share-history-card-heading">
-      <div class="file-share-history-badges"><span class="state-pill ${fileInfoStatusClass(share.status)}">${escapeHtml(fileInfoStatusLabel(share.status))}</span><span class="state-pill ${privateShare ? 'file-share-private' : 'file-share-public'}">${privateShare ? 'Riêng tư' : 'Công khai'}</span></div>
-      <time>${escapeHtml(statusDetail)}</time>
-    </header>
-    <div class="file-share-history-main">
-      <span class="file-share-history-icon" aria-hidden="true">${uiIcon('file')}</span>
-      <div class="file-share-history-file-copy"><strong>${escapeHtml(displayName)}</strong><small title="${escapeHtml(path)}">${escapeHtml(path || '/')}</small><p><span aria-hidden="true">◎</span>${escapeHtml(audience)}</p></div>
-      ${active ? `<div class="file-share-history-link-actions"><a class="button button-secondary button-small" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Mở link</a><button class="button button-secondary button-small" type="button" data-drive-share-qr="${escapeHtml(share.token)}">QR</button>${firmwareShare ? '' : `<button class="button button-secondary button-small" type="button" data-drive-share-settings="${escapeHtml(share.token)}">Tuỳ chỉnh</button>`}${share.canRevoke ? `<button class="button button-danger button-small" type="button" data-file-share-history-revoke="${escapeHtml(share.token)}">Tắt chia sẻ</button>` : ''}</div>` : ''}
-    </div>
-    ${active ? `<div class="file-share-history-url"><input value="${escapeHtml(url)}" readonly aria-label="Link chia sẻ ${escapeHtml(displayName)}"><button class="file-share-history-copy-icon" type="button" data-file-share-history-copy="${escapeHtml(share.token)}" aria-label="Sao chép link" title="Sao chép link">⧉</button></div>` : ''}
-    <div class="file-share-history-stats">
-      <div><span class="file-share-history-stat-icon" aria-hidden="true">↓</span><span><small>Lượt tải</small><strong>${Number(share.downloadCount) || 0}</strong></span></div>
-      <div><span class="file-share-history-stat-icon" aria-hidden="true">${uiIcon('clock')}</span><span><small>Tải gần nhất</small><strong>${escapeHtml(lastDownload)}</strong></span></div>
-      <div><span class="file-share-history-stat-icon" aria-hidden="true">${uiIcon('calendar')}</span><span><small>Ngày tạo</small><strong>${escapeHtml(dateTime(share.createdAt))}</strong></span></div>
-    </div>
-  </article>`;
-}
-
-function renderFileShareHistory() {
-  const list = $('#file-share-history-list');
-  if (!list) return;
-  const query = ($('#file-share-history-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
-  const status = $('#file-share-history-status')?.value || 'all';
-  const filtered = fileShareHistory.filter((share) => {
-    if (status !== 'all' && share.status !== status) return false;
-    if (!query) return true;
-    return `${share.path || ''} ${share.recipientNames || ''} ${share.token || ''}`.toLocaleLowerCase(currentLocale()).includes(query);
-  });
-  const activeCount = fileShareHistory.filter((share) => share.status === 'active').length;
-  const summary = $('#file-share-history-summary');
-  if (summary) {
-    const filterText = filtered.length !== fileShareHistory.length ? ` · ${filtered.length} kết quả đang hiển thị` : '';
-    summary.textContent = `${activeCount} link đang hoạt động · ${fileShareHistory.length} link của tài khoản${filterText}`;
-  }
-  list.innerHTML = filtered.length
-    ? filtered.map(fileShareHistoryCard).join('')
-    : `<div class="file-info-share-empty"><span>⌁</span><strong>${fileShareHistory.length ? 'Không tìm thấy link phù hợp' : 'Chưa có lịch sử chia sẻ'}</strong><p>${fileShareHistory.length ? 'Thử đổi từ khoá hoặc bộ lọc trạng thái.' : 'Các link bạn tạo từ File Workspace sẽ xuất hiện tại đây.'}</p></div>`;
-}
-
-async function loadFileShareHistory(quiet = false) {
-  const version = ++fileShareHistoryRequestVersion;
-  if (!quiet && $('#file-share-history-list')) {
-    $('#file-share-history-list').innerHTML = '<div class="file-info-share-empty"><span class="upload-spinner" aria-hidden="true"></span><strong>Đang tải lịch sử chia sẻ…</strong></div>';
-  }
-  try {
-    const data = await api('/api/file-shares');
-    if (version !== fileShareHistoryRequestVersion || !domainModalIsPresent('file-share-history-modal')) return;
-    fileShareHistory = Array.isArray(data.shares) ? data.shares : [];
-    renderFileShareHistory();
-  } catch (error) {
-    if (version !== fileShareHistoryRequestVersion) return;
-    if ($('#file-share-history-list')) $('#file-share-history-list').innerHTML = `<div class="file-info-share-empty"><span>!</span><strong>Không thể tải lịch sử chia sẻ</strong><p>${escapeHtml(error.message)}</p></div>`;
-  }
-}
-
-function openFileShareHistory() {
-  closeFileActionMenu();
-  $('#file-share-history-search').value = '';
-  $('#file-share-history-status').value = 'all';
-  openDomainModal('file-share-history-modal', { focus: '#file-share-history-search', replace: true });
-  loadFileShareHistory();
-}
-
-function closeFileShareHistory() {
-  fileShareHistoryRequestVersion += 1;
-  closeDomainModal('file-share-history-modal');
-}
-
-async function copyFileShareHistoryLink(token) {
-  const share = fileShareHistory.find((item) => item.token === token);
-  const url = fileInfoShareUrl(share);
-  if (!url) return;
-  try {
-    await writeClipboardText(url);
-    toast('Đã sao chép link chia sẻ.', 'success');
-  } catch (_) { toast('Không thể sao chép link chia sẻ.'); }
-}
-
-async function revokeFileShareHistoryLink(token) {
-  const share = fileShareHistory.find((item) => item.token === token);
-  if (!share || share.status !== 'active' || !await confirmAction({ title: 'Tắt chia sẻ link', message: `Tắt chia sẻ link của “${fileShareHistoryDisplayName(share.path)}”?`, detail: 'Link sẽ ngừng hoạt động ngay lập tức.', confirmText: 'Tắt chia sẻ', tone: 'danger' })) return;
-  const button = $(`[data-file-share-history-revoke="${CSS.escape(token)}"]`);
-  if (button) button.disabled = true;
-  try {
-    await api(`/api/file-shares?token=${encodeURIComponent(token)}`, { method: 'DELETE' });
-    await loadFileShareHistory(true);
-    if (fileInfoState?.path && domainModalIsPresent('file-info-modal')) await loadFileInfo(fileInfoState.path, true);
-    toast('Đã tắt chia sẻ link.', 'success');
-  } catch (error) {
-    if (button) button.disabled = false;
-    toast(error.message);
-  }
 }
 
 function openFileModal(mode, file = null) {
@@ -4167,131 +3964,6 @@ async function uploadFiles(fileList, preserveDirectories = false, options = {}) 
   }
 }
 
-function renderShareUsers() {
-  const list = $('#share-user-list');
-  if (!list) return;
-  const query = ($('#share-user-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
-  const users = shareUsers.filter((user) => `${user.displayName} ${user.username}`.toLocaleLowerCase(currentLocale()).includes(query));
-  list.innerHTML = users.length ? users.map((user) => `<label class="share-user-option">
-    <input type="checkbox" value="${Number(user.id)}" ${shareRecipientSelection.has(Number(user.id)) ? 'checked' : ''}>
-    <span class="share-user-avatar">${escapeHtml(initials(user.displayName))}</span>
-    <span><strong>${escapeHtml(user.displayName)}</strong><small>@${escapeHtml(user.username)}</small></span>
-  </label>`).join('') : `<div class="share-user-empty">${query ? 'Không tìm thấy tài khoản phù hợp.' : 'Không có tài khoản nào để chia sẻ.'}</div>`;
-  $('#share-recipient-count').textContent = `${shareRecipientSelection.size} đã chọn`;
-}
-
-async function loadShareUsers() {
-  const list = $('#share-user-list');
-  if (list) list.innerHTML = '<div class="share-user-empty">Đang tải danh sách tài khoản…</div>';
-  try {
-    const data = await api('/api/chat/users');
-    shareUsers = Array.isArray(data.users) ? data.users : [];
-    renderShareUsers();
-  } catch (error) {
-    shareUsers = [];
-    if (list) list.innerHTML = `<div class="share-user-empty">${escapeHtml(error.message)}</div>`;
-  }
-}
-
-function syncShareAccessScope() {
-  const privateShare = $('#share-access-scope')?.value === 'users';
-  $('#share-recipient-section')?.classList.toggle('hidden', !privateShare);
-  $('#share-access-help').textContent = privateShare
-    ? 'Chỉ các tài khoản được chọn mới mở và tải được nội dung. Người nhận chưa đăng nhập sẽ được chuyển tới trang đăng nhập.'
-    : 'Bất kỳ ai nhận được link đều có thể xem thông tin công khai và tải nội dung cho đến khi link hết hạn hoặc bị thu hồi.';
-  $('#create-share-button').textContent = privateShare ? 'Tạo link riêng tư' : 'Tạo link công khai';
-}
-
-function openShareModal(path) {
-  const file = state.files.find((item) => item.path === path);
-  if (!file) return;
-  shareRecipientSelection = new Set();
-  $('#share-file-path').value = path;
-  $('#share-file-name').textContent = file.name;
-  $('#share-access-scope').value = 'public';
-  $('#share-expiry').value = '168';
-  $('#share-user-search').value = '';
-  $('#share-url').value = '';
-  $('#open-share-link-button').href = '#';
-  $('#share-result').classList.add('hidden');
-  $('#share-expiry-text').textContent = '';
-  $('#revoke-share-link-button').dataset.shareToken = '';
-  openDomainModal('share-modal', { focus: '#share-access-scope' });
-  syncShareAccessScope();
-  if (typeof window.resetPrivateDriveShareOptions === 'function') window.resetPrivateDriveShareOptions(file);
-  void loadShareUsers();
-}
-
-function closeShareModal() { closeDomainModal('share-modal'); }
-
-async function saveShare(event) {
-  event.preventDefault();
-  const button = $('#create-share-button');
-  const accessScope = $('#share-access-scope').value;
-  const recipientUserIds = [...shareRecipientSelection];
-  if (accessScope === 'users' && !recipientUserIds.length) {
-    toast('Hãy chọn ít nhất một tài khoản được phép truy cập.');
-    $('#share-user-search').focus();
-    return;
-  }
-  button.disabled = true;
-  try {
-    const payload = {
-      path: $('#share-file-path').value,
-      expiresInHours: Number($('#share-expiry').value),
-      accessScope,
-      recipientUserIds
-    };
-    const data = await api('/api/file-shares', { method: 'POST', body: JSON.stringify(payload) });
-    if (typeof window.savePrivateDriveShareOptions === 'function') await window.savePrivateDriveShareOptions(data.token);
-    const shareUrl = new URL(data.sharePath, window.location.origin).toString();
-    const privateShare = data.accessScope === 'users';
-    $('#share-url-label').textContent = privateShare ? 'Link dành cho tài khoản được chỉ định' : 'Link công khai';
-    $('#share-url').value = shareUrl;
-    $('#open-share-link-button').href = shareUrl;
-    $('#share-expiry-text').textContent = privateShare
-      ? `${Number(data.recipientCount) || recipientUserIds.length} người nhận${data.recipientNames ? `: ${data.recipientNames}` : ''} · Hết hạn ${dateTime(data.expiresAt)}`
-      : `Bất kỳ ai có link đều truy cập được · Hết hạn ${dateTime(data.expiresAt)}`;
-    $('#revoke-share-link-button').dataset.shareToken = data.token;
-    $('#share-result').classList.remove('hidden');
-    button.textContent = 'Tạo link mới';
-    if (fileInfoState?.path === $('#share-file-path').value && domainModalIsPresent('file-info-modal')) await loadFileInfo(fileInfoState.path, true);
-    if (domainModalIsPresent('file-share-history-modal')) await loadFileShareHistory(true);
-    toast(privateShare ? 'Đã tạo link riêng tư.' : 'Đã tạo link công khai.', 'success');
-  } catch (error) { toast(error.message); }
-  finally { button.disabled = false; }
-}
-
-async function copyShareLink() {
-  const input = $('#share-url');
-  if (!input.value) return;
-  try {
-    await writeClipboardText(input.value);
-    toast('Đã sao chép link chia sẻ.', 'success');
-  } catch (_) {
-    toast('Không thể sao chép link. Hãy chọn URL và sao chép thủ công.');
-    input.focus();
-    input.select();
-  }
-}
-
-async function revokeShareLink() {
-  const button = $('#revoke-share-link-button');
-  const token = button.dataset.shareToken;
-  if (!token || !await confirmAction({ title: 'Thu hồi link chia sẻ', message: 'Link này sẽ ngừng hoạt động ngay lập tức.', confirmText: 'Thu hồi link', tone: 'danger' })) return;
-  button.disabled = true;
-  try {
-    await api(`/api/file-shares?token=${encodeURIComponent(token)}`, { method: 'DELETE' });
-    $('#share-result').classList.add('hidden');
-    $('#share-url').value = '';
-    $('#open-share-link-button').href = '#';
-    button.dataset.shareToken = '';
-    if (fileInfoState?.path && domainModalIsPresent('file-info-modal')) await loadFileInfo(fileInfoState.path, true);
-    if (domainModalIsPresent('file-share-history-modal')) await loadFileShareHistory(true);
-    toast('Đã thu hồi link chia sẻ.', 'success');
-  } catch (error) { toast(error.message); } finally { button.disabled = false; }
-}
-
 function openMemberProfile(id) {
   const profileId = Number(id);
   if (!Number.isSafeInteger(profileId) || profileId <= 0) return;
@@ -4399,12 +4071,6 @@ document.addEventListener('click', async (event) => {
     loadFileVolumes().then(() => toast('Đã quét lại các ổ đĩa.', 'success'));
   }
   if (event.target.closest('#connect-client-drive')) connectClientDrive();
-  if (event.target.closest('#file-share-history-button')) openFileShareHistory();
-  if (event.target.closest('#file-share-history-refresh')) loadFileShareHistory();
-  const copyHistoryShare = event.target.closest('[data-file-share-history-copy]');
-  if (copyHistoryShare) copyFileShareHistoryLink(copyHistoryShare.dataset.fileShareHistoryCopy);
-  const revokeHistoryShare = event.target.closest('[data-file-share-history-revoke]');
-  if (revokeHistoryShare) revokeFileShareHistoryLink(revokeHistoryShare.dataset.fileShareHistoryRevoke);
   if (legacyFileBrowser) {
   if (event.target.closest('#file-paste-button')) pasteFileClipboard();
   if (event.target.closest('#file-clear-clipboard-button')) clearFileClipboard();
@@ -4429,15 +4095,6 @@ document.addEventListener('click', async (event) => {
   const fileDelete = event.target.closest('[data-file-delete]');
   if (fileDelete) { deleteFile(fileDelete.dataset.fileDelete); closeFileActionMenu(); }
   }
-  const fileShare = event.target.closest('[data-file-share]');
-  if (fileShare) { openShareModal(fileShare.dataset.fileShare); closeFileActionMenu(); }
-  if (event.target.closest('#file-info-create-share')) createFileInfoShare();
-  const copyInfoShare = event.target.closest('[data-file-info-copy-share]');
-  if (copyInfoShare) copyFileInfoShare(copyInfoShare.dataset.fileInfoCopyShare);
-  const revokeInfoShare = event.target.closest('[data-file-info-revoke-share]');
-  if (revokeInfoShare) revokeFileInfoShare(revokeInfoShare.dataset.fileInfoRevokeShare);
-  if (event.target.closest('#copy-share-link-button')) copyShareLink();
-  if (event.target.closest('#revoke-share-link-button')) revokeShareLink();
   }
   const viewProfile = event.target.closest('[data-view-profile]'); if (viewProfile) { if (viewProfile.closest('#friends-quick-panel')) closeFriendsQuickPanel(); openMemberProfile(viewProfile.dataset.viewProfile); }
   const messageUser = event.target.closest('[data-message-user]');
@@ -4468,8 +4125,6 @@ document.addEventListener('click', async (event) => {
   if (event.target.closest('#file-video-fullscreen')) toggleVideoFullscreen();
   if (event.target.matches('[data-close-file-info-modal]') || event.target === $('#file-info-modal')) closeFileInfoModal();
   }
-  if (event.target.matches('[data-close-file-share-history]') || event.target === $('#file-share-history-modal')) closeFileShareHistory();
-  if (event.target.matches('[data-close-share-modal]') || event.target === $('#share-modal')) closeShareModal();
   }
 });
 
@@ -4537,7 +4192,6 @@ document.addEventListener('dblclick', (event) => {
 
 document.addEventListener('input', (event) => {
   if (event.target.matches('#friends-search')) renderFriends();
-  if (event.target.matches('#file-share-history-search')) renderFileShareHistory();
   if (event.target.matches('#file-text-content')) updateTextEditorStats();
   if (event.target.matches('#file-video-timeline')) {
     const video = $('#file-video-player');
@@ -4555,25 +4209,9 @@ document.addEventListener('input', (event) => {
 
 document.addEventListener('submit', (event) => {
   if (event.target.matches('#file-form')) { saveFile(event); return; }
-  if (event.target.matches('#share-form')) { saveShare(event); return; }
 });
 
 document.addEventListener('change', async (event) => {
-  if (event.target.matches('#file-share-history-status')) {
-    renderFileShareHistory();
-    return;
-  }
-  if (event.target.matches('#share-access-scope')) {
-    syncShareAccessScope();
-    return;
-  }
-  if (event.target.matches('#share-user-list input[type="checkbox"]')) {
-    const userId = Number(event.target.value);
-    if (event.target.checked) shareRecipientSelection.add(userId);
-    else shareRecipientSelection.delete(userId);
-    $('#share-recipient-count').textContent = `${shareRecipientSelection.size} đã chọn`;
-    return;
-  }
   if (event.target.matches('#file-volume-select')) {
     await selectFileVolume(event.target.value);
     return;
@@ -4640,9 +4278,7 @@ document.addEventListener('keydown', (event) => {
     const activePanelId = activeHost?.dataset.activeModalPanel || '';
     const closeActivePanel = {
       'file-modal': closeFileModal,
-      'file-info-modal': closeFileInfoModal,
-      'file-share-history-modal': closeFileShareHistory,
-      'share-modal': closeShareModal
+      'file-info-modal': closeFileInfoModal
     }[activePanelId];
     if (closeActivePanel) {
       event.preventDefault();

@@ -120,9 +120,6 @@ declare global {
     RemoteeReactScreens?: RemoteeReactScreens;
     RemoteeReactSecurity?: RemoteeReactSecurity;
     RemoteeCommandBridge?: RemoteeCommandBridge;
-    resetPrivateDriveShareOptions?: (file?: { name?: string; directory?: boolean }) => void;
-    savePrivateDriveShareOptions?: (token: string) => Promise<void>;
-    openPrivateDrivePreview?: (kind: string, path: string) => void;
   }
 }
 

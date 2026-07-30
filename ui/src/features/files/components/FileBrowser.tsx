@@ -25,6 +25,7 @@ interface Props {
   onInfo: (item: FileItem) => void;
   onEdit: (item: FileItem) => void;
   onArchive: (item: FileItem) => void;
+  onShare: (item: FileItem) => void;
   onRename: (item: FileItem) => void;
   onCopy: (item: FileItem) => void;
   onCut: (item: FileItem) => void;
@@ -75,7 +76,7 @@ function dragAttributes(item: FileItem, props: Props): HTMLAttributes<HTMLElemen
 }
 
 function actions(item: FileItem, props: Props) {
-  return <FileActions item={item} volume={props.volume} canModify={props.canModify} canShare={props.canShare} privateDriveActions={props.privateDriveActions} onInfo={props.onInfo} onPreview={props.onPreview} onEdit={props.onEdit} onArchive={props.onArchive} onRename={props.onRename} onCopy={props.onCopy} onCut={props.onCut} onMove={props.onMove} onDelete={props.onDelete} />;
+  return <FileActions item={item} volume={props.volume} canModify={props.canModify} canShare={props.canShare} privateDriveActions={props.privateDriveActions} onInfo={props.onInfo} onPreview={props.onPreview} onEdit={props.onEdit} onArchive={props.onArchive} onShare={props.onShare} onRename={props.onRename} onCopy={props.onCopy} onCut={props.onCut} onMove={props.onMove} onDelete={props.onDelete} />;
 }
 
 function FileTable(props: Props) {

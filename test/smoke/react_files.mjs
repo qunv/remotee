@@ -60,12 +60,13 @@ const root = await waitFor(`(() => {
   if (!page || !folder) return null;
   return {
     commandbar: Boolean(document.querySelector('#private-drive-commandbar')),
+    sharing: Boolean(document.querySelector('[data-react-share-history]')),
     workflows: Boolean(document.querySelector('[data-react-legacy-file-workflows]')),
     legacyTemplateRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/screens/files.html')),
     privateDriveScriptRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/private-drive.js'))
   };
 })()`, 'React Files root');
-if (!root.commandbar || !root.workflows || root.legacyTemplateRequested || root.privateDriveScriptRequested) {
+if (!root.commandbar || !root.sharing || root.workflows || root.legacyTemplateRequested || root.privateDriveScriptRequested) {
   throw new Error(`invalid Files root ${JSON.stringify(root)}`);
 }
 
@@ -96,6 +97,22 @@ const info = await waitFor(`(() => {
 })()`, 'file inspector');
 await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
 await waitFor(`!document.querySelector('#react-file-info-modal')`, 'inspector close');
+
+await evaluate(`(() => {
+  const card = document.querySelector('[data-file-item-path="react-files-smoke/readme.txt"]');
+  const details = card.querySelector('.react-file-actions');
+  details.open = true;
+  card.querySelector('[data-react-file-share]').click();
+  return true;
+})()`);
+await waitFor(`Boolean(document.querySelector('.react-create-share-dialog')) && document.querySelector('.react-create-share-dialog')?.textContent.includes('Tạo link chia sẻ')`, 'React Create Share dialog');
+await evaluate(`document.querySelector('.react-create-share-dialog button[aria-label="Đóng"]').click(); true`);
+await waitFor(`!document.querySelector('.react-create-share-dialog')`, 'React Create Share close');
+
+await evaluate(`document.querySelector('[data-react-share-history]').click(); true`);
+await waitFor(`Boolean(document.querySelector('.react-share-history-dialog')) && document.querySelector('.react-share-history-dialog')?.textContent.includes('Lịch sử chia sẻ link')`, 'React Share History dialog');
+await evaluate(`document.querySelector('.react-share-history-dialog button[aria-label="Đóng"]').click(); true`);
+await waitFor(`!document.querySelector('.react-share-history-dialog')`, 'React Share History close');
 
 await evaluate(`document.querySelector('#file-new-folder-button').click(); true`);
 await waitFor(`Boolean(document.querySelector('#react-file-mutation-modal'))`, 'React create folder modal');

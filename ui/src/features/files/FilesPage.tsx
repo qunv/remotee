@@ -3,6 +3,7 @@ import type { RemoteeUser } from '../../lib/api';
 import { FilesOverlays } from './components/FilesOverlays';
 import { FilesWorkspace } from './components/FilesWorkspace';
 import { PrivateDriveOverlays } from './private-drive/components/PrivateDriveOverlays';
+import { SharingOverlays } from './sharing/components/SharingOverlays';
 import { ClientDriveWorkspace } from './client-drive/components/ClientDriveWorkspace';
 import { resolveClientItem } from './client-drive/client-drive-api';
 import { useClientDrive } from './client-drive/hooks/useClientDrive';
@@ -15,6 +16,7 @@ import { useFilesModalLifecycle } from './hooks/useFilesModalLifecycle';
 import { useFilesOperations } from './hooks/useFilesOperations';
 import { useFilesWorkspaceData } from './hooks/useFilesWorkspaceData';
 import { usePrivateDrive } from './private-drive/hooks/usePrivateDrive';
+import { useFileSharing } from './sharing/hooks/useFileSharing';
 import './files.css';
 import './private-drive/private-drive.css';
 
@@ -28,6 +30,7 @@ export function FilesPage({ user }: { user: RemoteeUser }) {
   const [previewItem, setPreviewItem] = useState<FileItem | null>(null);
   const [infoItem, setInfoItem] = useState<FileItem | null>(null);
   const privateDrive = usePrivateDrive({ currentPath: navigation.path, refreshFiles: data.refresh });
+  const sharing = useFileSharing();
   const drop = useExternalFileDrop({ enabled: !clientActive && data.canModify, onUpload: (files) => void operations.transfer.upload(files) });
   const clientItems = clientDrive.listQuery.data ?? [];
   const bridgeVolumes = clientDrive.volume && !data.volumes.some((volume) => volume.id === clientDrive.volume?.id) ? [...data.volumes, clientDrive.volume] : data.volumes;
@@ -82,8 +85,9 @@ export function FilesPage({ user }: { user: RemoteeUser }) {
   };
 
   return clientActive ? <ClientDriveWorkspace navigation={navigation} data={data} drive={clientDrive} operations={clientOperations} onConnect={() => void connectClientDrive()} onChoose={() => void connectClientDrive(true)} onForget={() => void forgetClientDrive()} /> : <>
-    <FilesWorkspace navigation={navigation} data={data} operations={operations} drop={drop} privateDrive={privateDrive} onPreview={setPreviewItem} onInfo={setInfoItem} clientVolume={clientDrive.volume} clientDriveSupported={clientDrive.supported} clientDriveConnected={clientDrive.connected} onConnectClientDrive={() => void connectClientDrive(clientDrive.connected)} />
-    <FilesOverlays navigation={navigation} data={data} operations={operations} drop={drop} previewItem={previewItem} infoItem={infoItem} onClosePreview={() => setPreviewItem(null)} onCloseInfo={() => setInfoItem(null)} />
+    <FilesWorkspace navigation={navigation} data={data} operations={operations} drop={drop} privateDrive={privateDrive} sharing={sharing} onPreview={setPreviewItem} onInfo={setInfoItem} clientVolume={clientDrive.volume} clientDriveSupported={clientDrive.supported} clientDriveConnected={clientDrive.connected} onConnectClientDrive={() => void connectClientDrive(clientDrive.connected)} />
+    <FilesOverlays navigation={navigation} data={data} operations={operations} drop={drop} privateDrive={privateDrive} sharing={sharing} previewItem={previewItem} infoItem={infoItem} onClosePreview={() => setPreviewItem(null)} onCloseInfo={() => setInfoItem(null)} />
     <PrivateDriveOverlays controller={privateDrive} canModify={data.canModify} onOpenItem={openPrivateDriveItem} />
+    <SharingOverlays controller={sharing} currentUserId={user.id} onSettings={privateDrive.openShareSettings} />
   </>;
 }

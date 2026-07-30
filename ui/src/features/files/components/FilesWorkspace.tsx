@@ -7,22 +7,23 @@ import type { useFilesOperations } from '../hooks/useFilesOperations';
 import type { useFilesWorkspaceData } from '../hooks/useFilesWorkspaceData';
 import type { PrivateDriveController } from '../private-drive/hooks/usePrivateDrive';
 import { PrivateDriveCommandbar } from '../private-drive/components/PrivateDriveCommandbar';
+import type { FileSharingController } from '../sharing/hooks/useFileSharing';
 import { FileBreadcrumbs } from './FileBreadcrumbs';
 import { FileBrowser } from './FileBrowser';
 import { FilesToolbar } from './FilesToolbar';
-import { LegacyFileWorkflows } from './LegacyFileWorkflows';
 
 type Navigation = ReturnType<typeof useFileNavigation>;
 type WorkspaceData = ReturnType<typeof useFilesWorkspaceData>;
 type Operations = ReturnType<typeof useFilesOperations>;
 type DropHandlers = ReturnType<typeof useExternalFileDrop>;
 
-export function FilesWorkspace({ navigation, data, operations, drop, privateDrive, onPreview, onInfo, clientVolume, clientDriveSupported, clientDriveConnected, onConnectClientDrive }: {
+export function FilesWorkspace({ navigation, data, operations, drop, privateDrive, sharing, onPreview, onInfo, clientVolume, clientDriveSupported, clientDriveConnected, onConnectClientDrive }: {
   navigation: Navigation;
   data: WorkspaceData;
   operations: Operations;
   drop: DropHandlers;
   privateDrive: PrivateDriveController;
+  sharing: FileSharingController;
   onPreview: (item: FileItem) => void;
   onInfo: (item: FileItem) => void;
   clientVolume?: StorageVolume | null;
@@ -67,14 +68,14 @@ export function FilesWorkspace({ navigation, data, operations, drop, privateDriv
       onFolderUpload={(files) => void operations.transfer.upload(files)}
       onPaste={operations.clipboard.paste}
       onClearClipboard={operations.clipboard.clear}
+      onShareHistory={sharing.openHistory}
       clientDriveSupported={clientDriveSupported}
       clientDriveConnected={clientDriveConnected}
       onConnectClientDrive={onConnectClientDrive}
     />
 
-    {navigation.volume === 'samba' ? <PrivateDriveCommandbar activeView={privateDrive.activeView} onView={privateDrive.selectView} onSearch={privateDrive.openSearch} onLinks={() => document.querySelector<HTMLButtonElement>('#file-share-history-button')?.click()} /> : null}
+    {navigation.volume === 'samba' ? <PrivateDriveCommandbar activeView={privateDrive.activeView} onView={privateDrive.selectView} onSearch={privateDrive.openSearch} onLinks={sharing.openHistory} /> : null}
     <div className="files-workspace">
-      <LegacyFileWorkflows />
       {!data.serverSearch ? <FileBreadcrumbs root={data.listing?.root || data.root} path={navigation.path} onOpen={navigation.open} /> : null}
       {data.errors.map((error, index) => <QueryNotice error={error} fallback="Không thể tải File Workspace." key={index} />)}
       <FileBrowser
@@ -92,6 +93,7 @@ export function FilesWorkspace({ navigation, data, operations, drop, privateDriv
         onInfo={onInfo}
         onEdit={operations.openEditor}
         onArchive={(item) => void operations.transfer.archive(item)}
+        onShare={sharing.openCreate}
         onRename={operations.openRename}
         onCopy={operations.clipboard.selectCopy}
         onCut={operations.clipboard.selectMove}

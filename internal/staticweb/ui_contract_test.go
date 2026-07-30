@@ -11,7 +11,6 @@ import (
 )
 
 var (
-	htmlIDPattern         = regexp.MustCompile(`\bid="([^"]+)"`)
 	i18nTextKeyPattern    = regexp.MustCompile(`data-i18n="([^"]+)"`)
 	i18nAttrsPattern      = regexp.MustCompile(`data-i18n-attrs="([^"]+)"`)
 	i18nJavaScriptPattern = regexp.MustCompile(`(?:tr|translate|chatTr)\(\s*['"]([A-Za-z0-9_.-]+)['"]`)
@@ -35,79 +34,48 @@ func readUIFile(t *testing.T, root, name string) string {
 	return string(data)
 }
 
-func TestOperationalScreenIDsAreUnique(t *testing.T) {
-	root := uiRootForTest(t)
-	for _, name := range []string{"files.html"} {
-		source := readUIFile(t, filepath.Join(root, "screens"), name)
-		seen := map[string]bool{}
-		for _, match := range htmlIDPattern.FindAllStringSubmatch(source, -1) {
-			id := match[1]
-			if seen[id] {
-				t.Fatalf("screens/%s contains duplicate id %q", name, id)
-			}
-			seen[id] = true
+func TestLegacyFilesScreenIsRetired(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	active := filepath.Join(legacyRoot, "screens", "files.html")
+	if _, err := os.Stat(active); !os.IsNotExist(err) {
+		t.Fatalf("active legacy Files screen must be retired: %s", active)
+	}
+	retired := filepath.Join(legacyRoot, "retired", "files.html")
+	if _, err := os.Stat(retired); err != nil {
+		t.Fatalf("retired Files screen must remain available for migration history: %v", err)
+	}
+	app := readUIFile(t, legacyRoot, "app.js")
+	for _, forbidden := range []string{"/assets/screens/files.html", "file-share-history-modal", "share-modal", "data-file-share", "/api/file-shares"} {
+		if strings.Contains(app, forbidden) {
+			t.Errorf("legacy Files runtime still contains retired ownership %q", forbidden)
 		}
 	}
 }
 
-func TestDomainOverlaysAreMountedWithOwningScreen(t *testing.T) {
-	root := uiRootForTest(t)
-	index := readUIFile(t, root, "index.html")
-	ownership := map[string][]string{
-		"files.html": {"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "file-context-menu", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "share-modal"},
-	}
-	for file, ids := range ownership {
-		screen := readUIFile(t, filepath.Join(root, "screens"), file)
-		for _, id := range ids {
-			marker := `id="` + id + `"`
-			if !strings.Contains(screen, marker) {
-				t.Errorf("screens/%s must own overlay %q", file, id)
-			}
-			if strings.Contains(index, marker) {
-				t.Errorf("index.html must not eagerly mount domain overlay %q", id)
-			}
+func TestReactFilesOverlaysAreNotMountedInLegacyIndex(t *testing.T) {
+	index := readUIFile(t, uiRootForTest(t), "index.html")
+	for _, forbidden := range []string{"file-share-history-modal", "share-modal", "file-info-modal", "file-text-modal", "file-video-viewer-modal"} {
+		if strings.Contains(index, `id="`+forbidden+`"`) {
+			t.Errorf("legacy index must not eagerly mount React Files overlay %q", forbidden)
 		}
 	}
-	for _, id := range []string{"command-palette-backdrop"} {
-		if !strings.Contains(index, `id="`+id+`"`) {
-			t.Errorf("index.html missing global overlay %q", id)
-		}
+	if !strings.Contains(index, `id="command-palette-backdrop"`) {
+		t.Error("index.html missing global command palette overlay")
 	}
 }
 
-func TestDomainOverlaysUseSharedModalHosts(t *testing.T) {
-	root := uiRootForTest(t)
-	contracts := map[string]struct {
-		hosts  []string
-		panels []string
-	}{
-		"files.html": {[]string{"file-workflow-modal-host", "file-viewer-modal-host"}, []string{"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "share-modal", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal"}},
-	}
-	for file, contract := range contracts {
-		source := readUIFile(t, filepath.Join(root, "screens"), file)
-		for _, id := range contract.hosts {
-			marker := `id="` + id + `" class="`
-			index := strings.Index(source, marker)
-			if index < 0 {
-				t.Errorf("screens/%s missing modal host %q", file, id)
-				continue
-			}
-			tagEnd := strings.Index(source[index:], ">")
-			if tagEnd < 0 || !strings.Contains(source[index:index+tagEnd], "data-modal-host") {
-				t.Errorf("screens/%s element %q must declare data-modal-host", file, id)
-			}
+func TestReactFilesUsesTypedDialogHosts(t *testing.T) {
+	root := filepath.Join(reactUIRoot(t), "src", "features", "files")
+	dialog := readUIFile(t, filepath.Join(root, "components"), "FileWorkspaceDialog.tsx")
+	sharing := readUIFile(t, filepath.Join(root, "sharing", "components"), "SharingOverlays.tsx")
+	for _, marker := range []string{"role=\"dialog\"", "aria-modal=\"true\"", "file-workspace-dialog-open", "previousFocus?.focus()"} {
+		if !strings.Contains(dialog, marker) {
+			t.Errorf("React Files dialog host missing %q", marker)
 		}
-		for _, id := range contract.panels {
-			marker := `id="` + id + `" class="`
-			index := strings.Index(source, marker)
-			if index < 0 {
-				t.Errorf("screens/%s missing overlay %q", file, id)
-				continue
-			}
-			tagEnd := strings.Index(source[index:], ">")
-			if tagEnd < 0 || !strings.Contains(source[index:index+tagEnd], "data-modal-panel") {
-				t.Errorf("screens/%s overlay %q must be a shared-host panel", file, id)
-			}
+	}
+	for _, marker := range []string{"CreateShareDialog", "ShareHistoryDialog"} {
+		if !strings.Contains(sharing, marker) {
+			t.Errorf("React sharing overlays missing %q", marker)
 		}
 	}
 }
@@ -887,9 +855,11 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	root := reactUIRoot(t)
 	featureRoot := filepath.Join(root, "src", "features", "files")
 	privateDriveRoot := filepath.Join(featureRoot, "private-drive")
+	sharingRoot := filepath.Join(featureRoot, "sharing")
 	page := readUIFile(t, featureRoot, "FilesPage.tsx")
 	workspace := readUIFile(t, filepath.Join(featureRoot, "components"), "FilesWorkspace.tsx")
 	overlays := readUIFile(t, filepath.Join(featureRoot, "components"), "FilesOverlays.tsx")
+	dialog := readUIFile(t, filepath.Join(featureRoot, "components"), "FileWorkspaceDialog.tsx")
 	workspaceData := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFilesWorkspaceData.ts")
 	filesBridgeHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFilesBridge.ts")
 	api := readUIFile(t, featureRoot, "files-api.ts")
@@ -898,6 +868,7 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	actions := readUIFile(t, filepath.Join(featureRoot, "components"), "FileActions.tsx")
 	info := readUIFile(t, filepath.Join(featureRoot, "components"), "FileInfoModal.tsx")
 	preview := readUIFile(t, filepath.Join(featureRoot, "components"), "FilePreviewModal.tsx")
+	filesCSS := readUIFile(t, featureRoot, "files.css")
 	commandbar := readUIFile(t, filepath.Join(privateDriveRoot, "components"), "PrivateDriveCommandbar.tsx")
 	privateDriveAPI := readUIFile(t, privateDriveRoot, "private-drive-api.ts")
 	privateDriveHook := readUIFile(t, filepath.Join(privateDriveRoot, "hooks"), "usePrivateDrive.ts")
@@ -906,14 +877,19 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	privateDriveInspector := readUIFile(t, filepath.Join(privateDriveRoot, "components"), "PrivateDriveInspectorDialog.tsx")
 	fileRequestDialog := readUIFile(t, filepath.Join(privateDriveRoot, "components"), "FileRequestDialog.tsx")
 	shareSettingsDialog := readUIFile(t, filepath.Join(privateDriveRoot, "components"), "ShareSettingsDialog.tsx")
-	privateDriveCompatibility := readUIFile(t, privateDriveRoot, "private-drive-compat.ts")
 	privateDriveCSS := readUIFile(t, privateDriveRoot, "private-drive.css")
-	compatibility := readUIFile(t, filepath.Join(featureRoot, "components"), "LegacyFileWorkflows.tsx")
-	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+	sharingAPI := readUIFile(t, sharingRoot, "sharing-api.ts")
+	sharingModel := readUIFile(t, sharingRoot, "sharing-model.ts")
+	sharingHook := readUIFile(t, filepath.Join(sharingRoot, "hooks"), "useFileSharing.ts")
+	sharingOverlays := readUIFile(t, filepath.Join(sharingRoot, "components"), "SharingOverlays.tsx")
+	createShare := readUIFile(t, filepath.Join(sharingRoot, "components"), "CreateShareDialog.tsx")
+	shareHistory := readUIFile(t, filepath.Join(sharingRoot, "components"), "ShareHistoryDialog.tsx")
+	legacyRoot := uiRootForTest(t)
+	legacy := readUIFile(t, legacyRoot, "app.js")
 	vite := readUIFile(t, root, "vite.config.ts")
 
-	composition := strings.Join([]string{page, workspace, overlays, workspaceData, filesBridgeHook, privateDriveOverlays}, "\n")
-	for _, marker := range []string{"useInfiniteQuery", "data-react-files=\"true\"", "FileBrowser", "FileInfoModal", "FilePreviewModal", "LegacyFileWorkflows", "PrivateDriveOverlays", "syncFilesState"} {
+	composition := strings.Join([]string{page, workspace, overlays, workspaceData, filesBridgeHook, privateDriveOverlays, sharingOverlays}, "\n")
+	for _, marker := range []string{"useInfiniteQuery", "data-react-files=\"true\"", "FileBrowser", "FileInfoModal", "FilePreviewModal", "PrivateDriveOverlays", "SharingOverlays", "syncFilesState"} {
 		if !strings.Contains(composition, marker) {
 			t.Errorf("React Files composition missing %q", marker)
 		}
@@ -933,19 +909,24 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("React Files browser missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"data-react-file-info", "data-react-file-preview", "data-file-share", "data-react-file-delete", "data-react-private-drive-checksum", "data-react-private-drive-star", "data-react-private-drive-tags", "data-react-private-drive-inspector"} {
+	for _, marker := range []string{"data-react-file-info", "data-react-file-preview", "data-react-file-share", "data-react-file-delete", "data-react-private-drive-checksum", "data-react-private-drive-star", "data-react-private-drive-tags", "data-react-private-drive-inspector"} {
 		if !strings.Contains(actions, marker) {
 			t.Errorf("React Files actions missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"data-drive-share-settings", "data-drive-share-qr"} {
+	for _, marker := range []string{"data-react-file-info-share", "onShareSettings", "onShareRevoke", "privateDriveApi.shareQrUrl"} {
 		if !strings.Contains(info, marker) {
-			t.Errorf("React File inspector missing Private Drive sharing action %q", marker)
+			t.Errorf("React File inspector missing sharing action %q", marker)
 		}
 	}
 	for _, marker := range []string{"function TextPreview", "function ImagePreview", "function VideoPreview", "function DocumentPreview"} {
 		if !strings.Contains(preview, marker) {
 			t.Errorf("React Files preview missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"role=\"dialog\"", "aria-modal=\"true\"", "file-workspace-dialog-open", "previousFocus?.focus()"} {
+		if !strings.Contains(dialog, marker) {
+			t.Errorf("React Files dialog shell missing %q", marker)
 		}
 	}
 	for _, marker := range []string{"private-drive-commandbar", "data-react-private-drive-commandbar", "data-private-drive-view", "onSearch"} {
@@ -958,7 +939,7 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("typed Private Drive API missing %q", endpoint)
 		}
 	}
-	for _, marker := range []string{"useMutation", "privateDriveKeys.root", "installPrivateDriveCompatibility", "fileActions", "invalidateQueries"} {
+	for _, marker := range []string{"useMutation", "privateDriveKeys.root", "fileActions", "openShareSettings", "invalidateQueries"} {
 		if !strings.Contains(privateDriveHook, marker) {
 			t.Errorf("Private Drive controller missing %q", marker)
 		}
@@ -975,39 +956,75 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 			}
 		}
 	}
-	for _, marker := range []string{"resetPrivateDriveShareOptions", "savePrivateDriveShareOptions", "openPrivateDrivePreview", "privateDriveApi.saveShareOptions"} {
-		if !strings.Contains(privateDriveCompatibility, marker) {
-			t.Errorf("Private Drive compatibility bridge missing %q", marker)
+	for _, marker := range []string{"/api/file-shares", "fileSharingKeys", "history", "create", "revoke"} {
+		if !strings.Contains(sharingAPI, marker) {
+			t.Errorf("typed Files sharing API missing %q", marker)
 		}
 	}
-	if !strings.Contains(compatibility, "dangerouslySetInnerHTML") || !strings.Contains(compatibility, "extractWorkflowMarkup") {
-		t.Fatal("Files compatibility workflows must be isolated in one explicit component")
-	}
-	for _, retained := range []string{"file-share-history-modal", "share-modal"} {
-		if !strings.Contains(compatibility, retained) {
-			t.Errorf("Files compatibility component missing retained sharing overlay %q", retained)
+	for _, marker := range []string{"fileShareStatusLabel", "filterFileShares", "defaultShareOptions", "hasCustomShareOptions"} {
+		if !strings.Contains(sharingModel, marker) {
+			t.Errorf("Files sharing model missing %q", marker)
 		}
 	}
-	for _, removed := range []string{"file-modal", "file-move-picker-modal", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "file-upload-progress", "file-drop-overlay"} {
-		if strings.Contains(compatibility, `"`+removed+`"`) {
-			t.Errorf("Files compatibility component still retains migrated overlay %q", removed)
+	for _, marker := range []string{"useMutation", "fileSharingKeys.root", "invalidateQueries", "privateDriveKeys.root", "revoke"} {
+		if !strings.Contains(sharingHook, marker) {
+			t.Errorf("Files sharing controller missing %q", marker)
 		}
 	}
-	if strings.Contains(page, "dangerouslySetInnerHTML") || strings.Contains(workspace, "dangerouslySetInnerHTML") || strings.Contains(overlays, "dangerouslySetInnerHTML") || strings.Contains(browser, "dangerouslySetInnerHTML") || strings.Contains(preview, "dangerouslySetInnerHTML") || strings.Contains(privateDriveOverlays, "dangerouslySetInnerHTML") {
-		t.Fatal("React Files browser, Private Drive and previews must be expressed as TSX components")
+	for _, marker := range []string{"useMutation", "chatApi.users", "privateDriveApi.saveShareOptions", "react-create-share-form", "validPassword", "optionsWarning"} {
+		if !strings.Contains(createShare, marker) {
+			t.Errorf("Create Share dialog missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useQuery", "fileSharingApi.history", "filterFileShares", "data-react-share-history-token", "onRevoke", "onSettings"} {
+		if !strings.Contains(shareHistory, marker) {
+			t.Errorf("Share History dialog missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"CreateShareDialog", "ShareHistoryDialog", "controller.close", "onSettings"} {
+		if !strings.Contains(sharingOverlays, marker) {
+			t.Errorf("Files sharing overlays missing %q", marker)
+		}
+	}
+	for _, active := range []string{
+		filepath.Join(featureRoot, "components", "LegacyFileWorkflows.tsx"),
+		filepath.Join(privateDriveRoot, "private-drive-compat.ts"),
+		filepath.Join(legacyRoot, "screens", "files.html"),
+	} {
+		if _, err := os.Stat(active); !os.IsNotExist(err) {
+			t.Errorf("retired Files compatibility asset must not remain active: %s", active)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "retired", "files.html")); err != nil {
+		t.Fatal("retired Files screen must remain available for migration history")
+	}
+	for _, source := range []string{page, workspace, overlays, browser, preview, privateDriveOverlays, sharingOverlays, createShare, shareHistory} {
+		if strings.Contains(source, "dangerouslySetInnerHTML") {
+			t.Fatal("React Files and sharing flows must be expressed as TSX components")
+		}
 	}
 	for _, marker := range []string{"reactScreen: 'files'", "RemoteeReactScreens?.unmountFiles", "RemoteeReactScreens?.refreshFiles", "RemoteeReactScreens?.navigateFiles", "syncFilesState"} {
 		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Files bridge missing %q", marker)
+			t.Errorf("legacy Files route bridge missing %q", marker)
 		}
 	}
-	for _, forbidden := range []string{"template: '/assets/screens/files.html'", "/assets/private-drive.js", "/assets/private-drive.css", "RemoteePrivateDrive", "mountFilesCompatibility"} {
+	for _, forbidden := range []string{
+		"template: '/assets/screens/files.html'", "/assets/screens/files.html", "/assets/private-drive.js", "/assets/private-drive.css",
+		"RemoteePrivateDrive", "mountFilesCompatibility", "LegacyFileWorkflows", "private-drive-compat", "/api/file-shares",
+		"file-share-history-modal", "share-modal", "data-file-share", "data-drive-share", "resetPrivateDriveShareOptions",
+		"savePrivateDriveShareOptions", "openPrivateDrivePreview",
+	} {
 		if strings.Contains(legacy, forbidden) || strings.Contains(vite, forbidden) {
 			t.Errorf("legacy Files ownership still contains %q", forbidden)
 		}
 	}
 	if !strings.Contains(privateDriveCSS, "@media") || !strings.Contains(privateDriveCSS, ".react-private-drive-dialog") {
 		t.Fatal("React Private Drive CSS must define responsive dialog behavior")
+	}
+	for _, marker := range []string{".react-create-share-dialog", ".react-share-history-dialog", "body.file-workspace-dialog-open", "@media"} {
+		if !strings.Contains(filesCSS, marker) {
+			t.Errorf("React Files sharing CSS missing %q", marker)
+		}
 	}
 }
 
@@ -1357,13 +1374,23 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 	app := readUIFile(t, legacyRoot, "app.js")
 	index := readUIFile(t, legacyRoot, "index.html")
 	privateDrive := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "private-drive", "hooks"), "usePrivateDrive.ts")
+	sharing := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "sharing", "hooks"), "useFileSharing.ts")
+	sharingAPI := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "sharing"), "sharing-api.ts")
 	if strings.Contains(app, "function loadSecurityCenter()") || strings.Contains(app, "function enhanceFilesScreen()") || strings.Contains(app, "RemoteePrivateDrive") {
 		t.Fatal("domain implementations must not move back into app.js")
 	}
-	for _, marker := range []string{"privateDriveKeys.root", "installPrivateDriveCompatibility", "fileActions"} {
+	for _, marker := range []string{"privateDriveKeys.root", "fileActions", "openShareSettings"} {
 		if !strings.Contains(privateDrive, marker) {
 			t.Fatalf("React Private Drive entry point missing %q", marker)
 		}
+	}
+	for _, marker := range []string{"fileSharingKeys.root", "invalidateQueries", "revoke"} {
+		if !strings.Contains(sharing, marker) {
+			t.Fatalf("React Files sharing entry point missing %q", marker)
+		}
+	}
+	if !strings.Contains(sharingAPI, "/api/file-shares") {
+		t.Fatal("typed React sharing API must own /api/file-shares")
 	}
 	if !strings.Contains(app, "/assets/storage-workspace.css") {
 		t.Error("app.js screen manifest missing lazy storage compatibility stylesheet")
@@ -1371,9 +1398,13 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 	if strings.Contains(index, "/assets/storage-workspace.css") {
 		t.Error("index.html must not eagerly load storage compatibility stylesheet")
 	}
-	for _, forbidden := range []string{"/assets/private-drive.js", "/assets/private-drive.css", "/assets/security-center.js", "/assets/security-access.css", "/assets/screens/security.html"} {
+	for _, forbidden := range []string{
+		"/assets/private-drive.js", "/assets/private-drive.css", "/assets/screens/files.html",
+		"/assets/security-center.js", "/assets/security-access.css", "/assets/screens/security.html",
+		"/api/file-shares", "file-share-history-modal", "share-modal", "data-file-share", "data-drive-share",
+	} {
 		if strings.Contains(app, forbidden) || strings.Contains(index, forbidden) {
-			t.Errorf("retired domain asset must not be referenced: %q", forbidden)
+			t.Errorf("retired domain asset or runtime ownership must not be referenced: %q", forbidden)
 		}
 	}
 	for _, marker := range []string{"function loadScreenStyle", "function loadScreenScript", "ensureScreenStyles(screen)", "ensureScreenScripts(screen)"} {
