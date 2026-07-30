@@ -1,13 +1,14 @@
 import { memo, useCallback, useState } from 'react';
 import type { RemoteeUser } from '../../lib/api';
 import { ChatShellProvider } from '../chat/ChatShellContext';
-import { FriendsSidebar } from './FriendsSidebar';
+import { FriendsSidebar } from '../friends/components/FriendsSidebar';
 import { screenFromLocation } from './navigation';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { SecurityReauthDialog } from '../security/components/SecurityReauthDialog';
 import { CommandPalette } from '../command-palette/CommandPalette';
 import { NotificationProvider } from '../notifications/NotificationProvider';
+import { FriendsProvider } from '../friends/FriendsProvider';
 
 export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
   const activeScreen = screenFromLocation();
@@ -18,6 +19,7 @@ export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
   return (
     <NotificationProvider user={user}>
     <ChatShellProvider user={user}>
+    <FriendsProvider user={user}>
     <div id="app-shell" className="app-shell" data-role={user.role} data-react-shell="true">
       <a className="skip-link" href="#screen-root" data-i18n="nav.skip">Bỏ qua điều hướng</a>
       <Sidebar user={user} activeScreen={activeScreen} />
@@ -29,6 +31,7 @@ export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
       <SecurityReauthDialog />
       <CommandPalette open={palette.open} initialValue={palette.initialValue} onOpen={openCommandPalette} onClose={closeCommandPalette} />
     </div>
+    </FriendsProvider>
     </ChatShellProvider>
     </NotificationProvider>
   );

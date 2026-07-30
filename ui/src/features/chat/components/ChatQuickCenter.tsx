@@ -11,7 +11,7 @@ export function ChatQuickCenter() {
   };
   return (
     <div id="chat-quick-center" className="notification-center chat-quick-center">
-      <button id="chat-quick-button" className={`notification-button${chat.unreadCount ? ' has-unread' : ''}`} type="button" aria-label="Tin nhắn" aria-controls="chat-quick-panel" aria-expanded={chat.quickOpen} onClick={(event) => { event.stopPropagation(); chat.toggleQuick(); }}>
+      <button id="chat-quick-button" className={`notification-button${chat.unreadCount ? ' has-unread' : ''}`} type="button" aria-label="Tin nhắn" aria-controls="chat-quick-panel" aria-expanded={chat.quickOpen} onClick={(event) => { event.stopPropagation(); window.RemoteeFriends?.closePanels?.(); chat.toggleQuick(); }}>
         <MessageSquare aria-hidden="true" />
         {chat.unreadCount > 0 ? <span id="chat-topbar-badge" className="topbar-message-badge">{clampUnread(chat.unreadCount)}</span> : null}
       </button>

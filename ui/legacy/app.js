@@ -1,10 +1,5 @@
-const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false };
+const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba' };
 let redirectingToLogin = false;
-let friendsRequest = null;
-let friendsLoaded = false;
-let friendsQuickOpen = false;
-let presenceUpdateInFlight = false;
-let presenceRevision = 0;
 let fileInfoState = null;
 let fileInfoRequestVersion = 0;
 let fileDirectoryRequestVersion = 0;
@@ -25,7 +20,6 @@ let pageOverscrollTouchY = null;
 let pageOverscrollTouchScrollable = false;
 let userSettingsSaveTimer = null;
 let userSettingsSaveGeneration = 0;
-const friendActionsInFlight = new Set();
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -92,7 +86,6 @@ const transferStateStorageKey = 'remotee-transfer-state';
 const fileViewStorageKey = 'remotee-file-view';
 const preferenceMaxAgeSeconds = 365 * 24 * 60 * 60;
 const transferStateMaxAgeMs = 30 * 60 * 1000;
-const friendAcceptanceLifetimeMs = 2 * 60 * 60 * 1000;
 const uiSettingsStorageKey = 'remotee-ui-settings';
 const uiSettingsOwnerStorageKey = 'remotee-ui-settings-owner';
 const accentPalettes = {
@@ -247,7 +240,7 @@ function applyUiSettings(restartPolling = false, source = 'legacy') {
   document.documentElement.dataset.contacts = uiSettings.showContacts ? 'shown' : 'hidden';
   applyTheme(preferredTheme(), false);
   window.RemoteeI18n?.setLanguage(uiSettings.language);
-  if (!uiSettings.showContacts) closeFriendsSidebar();
+  if (!uiSettings.showContacts) window.RemoteeFriends?.closeSidebar?.();
   if (restartPolling && state.user && isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
   broadcastUiSettingsChange(source);
 }
@@ -375,298 +368,6 @@ function formatRate(value) { return `${formatBytes(value)}/s`; }
 function percent(value) { return Math.max(0, Math.min(100, Number(value) || 0)); }
 function formatUptime(value) { const totalMinutes = Math.max(0, Math.floor((Number(value) || 0) / 60)); const days = Math.floor(totalMinutes / 1440); const hours = Math.floor((totalMinutes % 1440) / 60); const minutes = totalMinutes % 60; return [days ? tr('time.days', { count: days }) : '', hours ? tr('time.hours', { count: hours }) : '', tr('time.minutes', { count: minutes })].filter(Boolean).join(' '); }
 
-function setFriendsSidebarOpen(open) {
-  state.friendsSidebarOpen = Boolean(open);
-  $('#friends-sidebar')?.classList.toggle('is-open', state.friendsSidebarOpen);
-  $('#friends-sidebar-backdrop')?.classList.toggle('is-open', state.friendsSidebarOpen);
-  document.body.classList.toggle('friends-sidebar-open', state.friendsSidebarOpen);
-}
-
-function closeFriendsSidebar() {
-  setFriendsSidebarOpen(false);
-}
-
-function closeFriendsQuickPanel() {
-  friendsQuickOpen = false;
-  $('#friends-quick-panel')?.classList.add('hidden');
-  $('#friends-sidebar-button')?.setAttribute('aria-expanded', 'false');
-}
-
-function visibleFriendAcceptances() {
-  const cutoff = Date.now() - friendAcceptanceLifetimeMs;
-  return state.friendAcceptances.filter((notification) => {
-    const acceptedAt = new Date(notification.acceptedAt || '').getTime();
-    return Number.isFinite(acceptedAt) && acceptedAt >= cutoff;
-  });
-}
-
-function friendAcceptanceMarkup(notification, detail = '') {
-  const notificationId = Number(notification.id);
-  const actionKey = `acceptance:${notificationId}`;
-  return `<article class="friend-acceptance-item ${notification.read ? '' : 'is-unread'}">
-    <button class="friend-acceptance-main" type="button" data-view-profile="${notification.userId}" aria-label="Xem hồ sơ ${escapeHtml(notification.displayName)}">
-      <span class="friend-update-icon" aria-hidden="true">✓</span><span><strong>${escapeHtml(notification.displayName)} đã chấp nhận lời mời</strong><small>${escapeHtml(detail || dateTime(notification.acceptedAt))}</small></span>
-    </button>
-    <button class="friend-acceptance-dismiss" type="button" data-dismiss-friend-acceptance="${notificationId}" aria-label="Xoá thông báo của ${escapeHtml(notification.displayName)}" title="Xoá thông báo" ${friendActionsInFlight.has(actionKey) ? 'disabled' : ''}>×</button>
-  </article>`;
-}
-
-function renderFriendsQuickPanel() {
-  const list = $('#friends-quick-list');
-  if (!list) return;
-  const onlineFriends = [...state.friends]
-    .filter((friend) => friend.online)
-    .sort((left, right) => window.RemoteeI18n?.compare(left.displayName, right.displayName) || 0);
-  const recentFriends = [...state.friends]
-    .sort((left, right) => Number(right.online) - Number(left.online) ||
-      (new Date(right.lastSeenAt || 0).getTime() || 0) - (new Date(left.lastSeenAt || 0).getTime() || 0))
-    .slice(0, 6);
-  const acceptancesVisible = visibleFriendAcceptances();
-  const unreadAcceptances = acceptancesVisible.filter((notification) => !notification.read).length;
-  const unreadCount = state.incomingFriendRequests.length + unreadAcceptances;
-  $('#friends-quick-unread').textContent = `${unreadCount} mới`;
-
-  const requests = state.incomingFriendRequests.slice(0, 4).map((request) => `<article class="friends-quick-request">
-    <button class="friend-update-profile" type="button" data-view-profile="${request.userId}" aria-label="Xem hồ sơ ${escapeHtml(request.displayName)}">
-      <span class="friend-avatar">${escapeHtml(initials(request.displayName))}</span><span><strong>${escapeHtml(request.displayName)}</strong><small>@${escapeHtml(request.username)}</small></span>
-    </button>
-    <span class="friend-request-actions"><button type="button" class="friend-accept-button" data-accept-friend-request="${request.id}" ${friendActionsInFlight.has(Number(request.id)) ? 'disabled' : ''}>Chấp nhận</button><button type="button" class="friend-delete-button" data-delete-friend-request="${request.id}" ${friendActionsInFlight.has(Number(request.id)) ? 'disabled' : ''}>Xoá</button></span>
-  </article>`).join('');
-  const acceptances = acceptancesVisible.slice(0, 3).map((notification) => friendAcceptanceMarkup(notification)).join('');
-  const friends = recentFriends.map((friend) => `<article class="friend-item friends-quick-person ${friend.online ? 'is-online' : ''}">
-    <button class="friend-profile-button" type="button" data-view-profile="${friend.id}" aria-label="Xem hồ sơ ${escapeHtml(friend.displayName)}">
-      <span class="friend-avatar-wrap"><span class="friend-avatar">${escapeHtml(initials(friend.displayName))}</span>${friend.online ? '<i class="presence-dot is-online" aria-hidden="true"></i>' : ''}</span>
-      <span class="friend-copy"><strong>${escapeHtml(friend.displayName)}</strong><small>${escapeHtml(friendPresenceLabel(friend))}</small></span>
-    </button>
-    <button class="friend-message-icon" type="button" data-message-user="${friend.id}" aria-label="Nhắn tin với ${escapeHtml(friend.displayName)}">✉</button>
-  </article>`).join('');
-
-  list.innerHTML = `<div class="friends-quick-summary"><span><strong>${state.friends.length} bạn bè</strong><small>${onlineFriends.length} đang hoạt động</small></span><i class="presence-dot ${state.activityVisible ? 'is-online' : 'is-hidden'}" aria-hidden="true"></i></div>
-    ${requests ? `<div class="friends-quick-section"><div class="friends-list-heading"><strong>Lời mời kết bạn</strong><span>${state.incomingFriendRequests.length} lời mời</span></div>${requests}</div>` : ''}
-    ${acceptances ? `<div class="friends-quick-section"><div class="friends-list-heading"><strong>Hoạt động mới</strong><span>2 giờ</span></div>${acceptances}</div>` : ''}
-    <div class="friends-quick-section"><div class="friends-list-heading"><strong>Bạn bè</strong><span>${onlineFriends.length} online</span></div>${friends || '<div class="notification-empty"><span aria-hidden="true">♙</span><strong>Chưa có bạn bè</strong><p>Bảng này vẫn luôn hiển thị để bạn có thể kiểm tra nhanh.</p></div>'}</div>`;
-}
-
-function toggleFriendsQuickPanel() {
-  friendsQuickOpen = !friendsQuickOpen;
-  $('#friends-quick-panel')?.classList.toggle('hidden', !friendsQuickOpen);
-  $('#friends-sidebar-button')?.setAttribute('aria-expanded', String(friendsQuickOpen));
-  if (friendsQuickOpen) {
-    closeFriendsSidebar();
-    if (typeof closeChatQuickPanel === 'function') closeChatQuickPanel();
-    renderFriendsQuickPanel();
-    markFriendAcceptancesRead();
-  }
-}
-
-function toggleFriendsSidebar() {
-  setFriendsSidebarOpen(!state.friendsSidebarOpen);
-  if (state.friendsSidebarOpen) {
-    closeFriendsQuickPanel();
-    if (typeof closeChatQuickPanel === 'function') closeChatQuickPanel();
-    markFriendAcceptancesRead();
-  }
-}
-
-function renderFriends() {
-  const list = $('#friends-list');
-  const toggle = $('#activity-visibility-toggle');
-  if (!list || !toggle) return;
-  const query = ($('#friends-search')?.value || '').trim().toLocaleLowerCase(currentLocale());
-  const visibleFriends = [...state.friends]
-    .sort((left, right) => Number(right.online) - Number(left.online) ||
-      (new Date(right.lastSeenAt || 0).getTime() || 0) - (new Date(left.lastSeenAt || 0).getTime() || 0) ||
-      (window.RemoteeI18n?.compare(left.displayName, right.displayName) || 0))
-    .filter((friend) => `${friend.displayName} ${friend.username}`.toLocaleLowerCase(currentLocale()).includes(query));
-  const onlineCount = state.friends.filter((friend) => friend.online).length;
-  const acceptancesVisible = visibleFriendAcceptances();
-  const unreadAcceptances = acceptancesVisible.filter((notification) => !notification.read).length;
-  const unreadCount = state.incomingFriendRequests.length + unreadAcceptances;
-  $('#friends-count').textContent = String(state.friends.length);
-  $('#friends-online-count').textContent = `${onlineCount} đang hoạt động`;
-  $('#friends-button-badge').textContent = unreadCount > 99 ? '99+' : String(unreadCount);
-  $('#friends-button-badge').classList.toggle('hidden', unreadCount === 0);
-  $('#friends-sidebar-button').classList.toggle('has-unread', unreadCount > 0);
-  $('#friends-sidebar-button').setAttribute('aria-label', unreadCount ? `Bạn bè, ${unreadCount} cập nhật mới` : 'Mở bảng bạn bè');
-  toggle.checked = state.activityVisible;
-  toggle.disabled = presenceUpdateInFlight;
-  $('#self-presence-dot').classList.toggle('is-online', state.activityVisible);
-  $('#self-presence-dot').classList.toggle('is-hidden', !state.activityVisible);
-  $('#self-presence-label').textContent = state.activityVisible ? 'Bạn bè có thể thấy bạn online' : 'Đã ẩn trạng thái với bạn bè';
-  const requestsSection = $('#friend-requests-section');
-  requestsSection.classList.remove('hidden');
-  $('#friend-requests-count').textContent = `${state.incomingFriendRequests.length} lời mời`;
-  $('#friend-requests-list').innerHTML = state.incomingFriendRequests.length
-    ? state.incomingFriendRequests.map((request) => `<article class="friend-request-item">
-      <button class="friend-update-profile" type="button" data-view-profile="${request.userId}" aria-label="Xem hồ sơ ${escapeHtml(request.displayName)}">
-        <span class="friend-avatar">${escapeHtml(initials(request.displayName))}</span><span><strong>${escapeHtml(request.displayName)}</strong><small>@${escapeHtml(request.username)} · ${escapeHtml(dateTime(request.createdAt))}</small></span>
-      </button>
-      <span class="friend-request-actions"><button type="button" class="friend-accept-button" data-accept-friend-request="${request.id}" ${friendActionsInFlight.has(Number(request.id)) ? 'disabled' : ''}>Chấp nhận</button><button type="button" class="friend-delete-button" data-delete-friend-request="${request.id}" ${friendActionsInFlight.has(Number(request.id)) ? 'disabled' : ''}>Xoá</button></span>
-    </article>`).join('')
-    : '<div class="friend-requests-empty" role="status">Không có lời mời kết bạn nào.</div>';
-  const acceptancesSection = $('#friend-acceptances-section');
-  acceptancesSection.classList.toggle('hidden', acceptancesVisible.length === 0);
-  $('#friend-acceptances-list').innerHTML = acceptancesVisible.slice(0, 6).map((notification) => friendAcceptanceMarkup(notification, `${dateTime(notification.acceptedAt)} · Xem trang cá nhân`)).join('');
-  list.innerHTML = visibleFriends.length ? visibleFriends.map((friend) => `<article class="friend-item ${friend.online ? 'is-online' : ''}">
-    <button class="friend-profile-button" type="button" data-view-profile="${friend.id}" aria-label="Xem hồ sơ ${escapeHtml(friend.displayName)}">
-      <span class="friend-avatar-wrap"><span class="friend-avatar">${escapeHtml(initials(friend.displayName))}</span>${friend.online ? '<i class="presence-dot is-online" aria-hidden="true"></i>' : ''}</span>
-      <span class="friend-copy"><strong>${escapeHtml(friend.displayName)}</strong><small>${escapeHtml(friendPresenceLabel(friend))}</small></span>
-    </button>
-    <button class="friend-message-icon" type="button" data-message-user="${friend.id}" aria-label="Nhắn tin với ${escapeHtml(friend.displayName)}">✉</button>
-  </article>`).join('') : query
-    ? '<div class="friends-empty"><span>⌕</span><strong>Không tìm thấy người liên hệ</strong><p>Thử tìm bằng tên hiển thị hoặc tài khoản.</p></div>'
-    : '<div class="friends-empty"><span>♙</span><strong>Chưa có bạn bè</strong><p>Gửi lời mời từ trang cá nhân của một thành viên.</p></div>';
-  renderFriendsQuickPanel();
-}
-
-async function loadFriends(quiet = false, force = false) {
-  if (!state.user) return;
-  if (friendsLoaded && !force) {
-    renderFriends();
-    return;
-  }
-  if (friendsRequest) return friendsRequest;
-
-  const userId = Number(state.user.id);
-  const presenceRevisionAtStart = presenceRevision;
-  const request = (async () => {
-    try {
-      const data = await api('/api/chat/friends');
-      if (!state.user || Number(state.user.id) !== userId) return;
-      state.friends = data.friends || [];
-      state.incomingFriendRequests = data.incomingRequests || [];
-      state.friendAcceptances = (data.acceptedNotifications || []).filter((notification) => {
-        const acceptedAt = new Date(notification.acceptedAt || '').getTime();
-        return Number.isFinite(acceptedAt) && acceptedAt >= Date.now() - friendAcceptanceLifetimeMs;
-      });
-      if (presenceRevision === presenceRevisionAtStart) state.activityVisible = data.activityVisible !== false;
-      friendsLoaded = true;
-      renderFriends();
-      if (window.matchMedia('(min-width: 1181px)').matches && state.friendAcceptances.some((notification) => !notification.read)) {
-        markFriendAcceptancesRead();
-      }
-    } catch (error) {
-      if (!quiet && state.user) toast(error.message);
-    }
-  })();
-
-  friendsRequest = request;
-  try {
-    return await request;
-  } finally {
-    if (friendsRequest === request) friendsRequest = null;
-  }
-}
-
-async function markFriendAcceptancesRead() {
-  const unread = visibleFriendAcceptances().filter((notification) => !notification.read);
-  if (!state.user || !unread.length) return;
-  unread.forEach((notification) => { notification.read = true; });
-  renderFriends();
-  try {
-    await api('/api/friends/notifications/read', { method: 'POST' });
-  } catch (_) {
-    unread.forEach((notification) => { notification.read = false; });
-    renderFriends();
-  }
-}
-
-async function dismissFriendAcceptance(notificationId, button = null) {
-  notificationId = Number(notificationId);
-  const actionKey = `acceptance:${notificationId}`;
-  if (!notificationId || friendActionsInFlight.has(actionKey)) return;
-  const index = state.friendAcceptances.findIndex((notification) => Number(notification.id) === notificationId);
-  if (index < 0) return;
-  const [removed] = state.friendAcceptances.splice(index, 1);
-  friendActionsInFlight.add(actionKey);
-  if (button) button.disabled = true;
-  renderFriends();
-  try {
-    await api(`/api/friends/notifications/${notificationId}`, { method: 'DELETE' });
-  } catch (error) {
-    state.friendAcceptances.splice(Math.min(index, state.friendAcceptances.length), 0, removed);
-    toast(error.message);
-  } finally {
-    friendActionsInFlight.delete(actionKey);
-    renderFriends();
-  }
-}
-
-async function refreshFriendshipViews() {
-  await loadFriends(true, true);
-  if (isMounted('profile')) await window.RemoteeReactScreens?.refreshProfile?.();
-  if (isMounted('members')) await window.RemoteeReactScreens?.refreshMembers?.();
-}
-
-async function sendFriendRequest(userId, button = null) {
-  if (!userId || friendActionsInFlight.has(`user:${userId}`)) return;
-  friendActionsInFlight.add(`user:${userId}`);
-  if (button) button.disabled = true;
-  try {
-    await api('/api/friends/requests', { method: 'POST', body: JSON.stringify({ userId: Number(userId) }) });
-    toast('Đã gửi lời mời kết bạn.', 'success');
-    await refreshFriendshipViews();
-  } catch (error) { toast(error.message); }
-  finally { friendActionsInFlight.delete(`user:${userId}`); if (button?.isConnected) button.disabled = false; }
-}
-
-async function acceptFriendRequest(requestId, button = null) {
-  requestId = Number(requestId);
-  if (!requestId || friendActionsInFlight.has(requestId)) return;
-  friendActionsInFlight.add(requestId);
-  renderFriends();
-  if (button) button.disabled = true;
-  try {
-    await api(`/api/friends/requests/${requestId}/accept`, { method: 'POST' });
-    toast('Đã chấp nhận lời mời kết bạn.', 'success');
-    await refreshFriendshipViews();
-  } catch (error) { toast(error.message); }
-  finally { friendActionsInFlight.delete(requestId); renderFriends(); }
-}
-
-async function deleteFriendRequest(requestId, button = null, confirmDelete = false) {
-  requestId = Number(requestId);
-  if (!requestId || friendActionsInFlight.has(requestId)) return;
-  if (confirmDelete && !await confirmAction({ title: 'Huỷ lời mời kết bạn', message: 'Bạn có chắc muốn huỷ lời mời kết bạn đã gửi?', confirmText: 'Huỷ lời mời', tone: 'warning' })) return;
-  friendActionsInFlight.add(requestId);
-  renderFriends();
-  if (button) button.disabled = true;
-  try {
-    await api(`/api/friends/requests/${requestId}`, { method: 'DELETE' });
-    toast(confirmDelete ? 'Đã huỷ lời mời kết bạn.' : 'Đã xoá lời mời kết bạn.', 'success');
-    await refreshFriendshipViews();
-  } catch (error) { toast(error.message); }
-  finally { friendActionsInFlight.delete(requestId); renderFriends(); }
-}
-
-function resetFriendsLoading() {
-  friendsRequest = null;
-  friendsLoaded = false;
-}
-
-function loadInitialFriends() {
-  void loadFriends(true);
-}
-
-async function updateActivityVisibility(activityVisible) {
-  if (!state.user || presenceUpdateInFlight) return;
-  presenceRevision += 1;
-  const previousValue = state.activityVisible;
-  state.activityVisible = activityVisible;
-  presenceUpdateInFlight = true;
-  renderFriends();
-  try {
-    const data = await api('/api/chat/presence', { method: 'PUT', body: JSON.stringify({ activityVisible }) });
-    state.activityVisible = data.activityVisible !== false;
-  } catch (error) {
-    state.activityVisible = previousValue;
-    toast(error.message);
-  } finally {
-    presenceUpdateInFlight = false;
-    renderFriends();
-  }
-}
-
 function pageOverscrollContent() {
   return document.querySelector('.main-content');
 }
@@ -786,8 +487,6 @@ function showLogin() {
   userSettingsSaveTimer = null;
   userSettingsSaveGeneration += 1;
   stopFileVolumePolling();
-  resetFriendsLoading();
-  presenceRevision += 1;
   state.user = null;
   state.mountedScreen = null;
   state.screenVersion += 1;
@@ -833,7 +532,7 @@ async function showApp(user) {
   $('#boot-screen')?.classList.add('hidden');
   $('#app-shell').classList.remove('hidden');
   syncWorkspaceContext();
-  closeFriendsSidebar();
+  window.RemoteeFriends?.closePanels?.();
   $('#sidebar-name').textContent = user.displayName;
   $('#sidebar-role').textContent = roleLabel(user.role);
   syncCurrentUserAvatar();
@@ -853,7 +552,6 @@ async function showApp(user) {
     navigationOptions.fileVolumeId = fileVolumeFromLocation();
   }
   await navigate(screen, navigationOptions);
-  loadInitialFriends();
   if (settingsLoadError) toast(`Không thể đồng bộ cài đặt từ database: ${settingsLoadError.message}`);
 }
 
@@ -3681,7 +3379,7 @@ async function uploadFiles(fileList, preserveDirectories = false, options = {}) 
 function openMemberProfile(id) {
   const profileId = Number(id);
   if (!Number.isSafeInteger(profileId) || profileId <= 0) return;
-  closeFriendsSidebar();
+  window.RemoteeFriends?.closePanels?.();
   navigate('profile', { profileId });
 }
 
@@ -3696,26 +3394,6 @@ async function logout() {
 document.addEventListener('click', async (event) => {
   const openStorageActions = $('.storage-more-actions[open]');
   if (openStorageActions && !event.target.closest('.storage-more-actions')) openStorageActions.open = false;
-  const opensFriendsSidebar = Boolean(event.target.closest('[data-open-friends-sidebar]'));
-  const isFriendsInteraction = Boolean(event.target.closest('#friends-sidebar')) || opensFriendsSidebar;
-  const isFriendsQuickInteraction = Boolean(event.target.closest('#friends-quick-center'));
-  if (event.target.closest('#friends-sidebar-close')) closeFriendsSidebar();
-  if (opensFriendsSidebar) {
-    closeFriendsQuickPanel();
-    setFriendsSidebarOpen(true);
-  }
-  const sendFriend = event.target.closest('[data-send-friend-request]');
-  if (sendFriend) sendFriendRequest(Number(sendFriend.dataset.sendFriendRequest), sendFriend);
-  const acceptFriend = event.target.closest('[data-accept-friend-request]');
-  if (acceptFriend) acceptFriendRequest(Number(acceptFriend.dataset.acceptFriendRequest), acceptFriend);
-  const deleteFriend = event.target.closest('[data-delete-friend-request]');
-  if (deleteFriend) deleteFriendRequest(Number(deleteFriend.dataset.deleteFriendRequest), deleteFriend);
-  const cancelFriend = event.target.closest('[data-cancel-friend-request]');
-  if (cancelFriend) deleteFriendRequest(Number(cancelFriend.dataset.cancelFriendRequest), cancelFriend, true);
-  const dismissAcceptance = event.target.closest('[data-dismiss-friend-acceptance]');
-  if (dismissAcceptance) dismissFriendAcceptance(Number(dismissAcceptance.dataset.dismissFriendAcceptance), dismissAcceptance);
-  if (state.friendsSidebarOpen && !isFriendsInteraction) closeFriendsSidebar();
-  if (friendsQuickOpen && !isFriendsQuickInteraction) closeFriendsQuickPanel();
   const dashboardStack = event.target.closest('[data-dashboard-stack-id]');
   if (dashboardStack) { event.preventDefault(); await openDashboardStack(Number(dashboardStack.dataset.dashboardStackId)); return; }
   const nav = event.target.closest('[data-screen]');
@@ -3791,13 +3469,6 @@ document.addEventListener('click', async (event) => {
   const fileDelete = event.target.closest('[data-file-delete]');
   if (fileDelete) { deleteFile(fileDelete.dataset.fileDelete); closeFileActionMenu(); }
   }
-  }
-  const viewProfile = event.target.closest('[data-view-profile]'); if (viewProfile) { if (viewProfile.closest('#friends-quick-panel')) closeFriendsQuickPanel(); openMemberProfile(viewProfile.dataset.viewProfile); }
-  const messageUser = event.target.closest('[data-message-user]');
-  if (messageUser) {
-    if (messageUser.closest('#friends-sidebar')) closeFriendsSidebar();
-    if (messageUser.closest('#friends-quick-panel')) closeFriendsQuickPanel();
-    window.RemoteeReactScreens?.startDirectChat?.(Number(messageUser.dataset.messageUser)).catch((error) => toast(error.message));
   }
   if (isMounted('files')) {
   const legacyFileViewer = !document.querySelector('[data-react-files="true"]') || isClientFileVolume();
@@ -3887,7 +3558,6 @@ document.addEventListener('dblclick', (event) => {
 });
 
 document.addEventListener('input', (event) => {
-  if (event.target.matches('#friends-search')) renderFriends();
   if (event.target.matches('#file-text-content')) updateTextEditorStats();
   if (event.target.matches('#file-video-timeline')) {
     const video = $('#file-video-player');
@@ -3927,10 +3597,6 @@ document.addEventListener('change', async (event) => {
     persistUiSettings();
     applyUiSettings(false, 'legacy-theme-choice');
     scheduleUserPreferencesSave();
-    return;
-  }
-  if (event.target.matches('#activity-visibility-toggle')) {
-    await updateActivityVisibility(event.target.checked);
     return;
   }
   const folderUpload = event.target.matches('#folder-upload-input');
@@ -4019,28 +3685,10 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && fileMenu && !fileMenu.classList.contains('hidden')) {
     closeFileActionMenu();
   }
-  if (event.key === 'Escape' && state.friendsSidebarOpen) {
-    closeFriendsSidebar();
-    $('#friends-sidebar-button')?.focus();
-  }
-  if (event.key === 'Escape' && friendsQuickOpen) {
-    closeFriendsQuickPanel();
-    $('#friends-sidebar-button')?.focus();
-  }
 });
 
 $('#logout-button').addEventListener('click', logout);
 $('#refresh-button')?.addEventListener('click', refreshScreen);
-$('#friends-sidebar-button')?.addEventListener('click', (event) => {
-  event.preventDefault();
-  event.stopPropagation();
-  toggleFriendsQuickPanel();
-}, { capture: true });
-$('#friends-sidebar-backdrop')?.addEventListener('click', (event) => {
-  event.preventDefault();
-  event.stopPropagation();
-  closeFriendsSidebar();
-});
 $('#theme-toggle').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
 function mountFileViewerControls() {
@@ -4271,7 +3919,7 @@ window.RemoteeCommandBridge = {
     window.RemoteeReactScreens?.openChatConversation?.(Number(id));
     return true;
   },
-  refreshFriends: async () => loadFriends(true, true),
+  refreshFriends: async () => window.RemoteeFriends?.refresh?.(),
   getUiSettings: () => userPreferencesPayload(),
   previewUiSettings: (preferences = {}, restartPolling = false) => {
     uiSettings = normalizeUiSettings(preferences);

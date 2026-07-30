@@ -21,8 +21,6 @@
 .notification-button,
 .notification-pin,
 .topbar-profile-button,
-.friends-sidebar-close,
-.friend-message-icon,
 .file-view-switch button,
 .file-more-button,
 .file-context-menu-items a,
@@ -106,13 +104,6 @@
   animation: backdrop-enter var(--motion-fast) var(--ease-smooth) both;
 }
 
-.friends-sidebar {
-  transition: transform var(--motion-base) var(--ease-smooth), visibility var(--motion-base) step-end;
-}
-
-.friends-sidebar.is-open {
-  transition: transform var(--motion-base) var(--ease-smooth), visibility 0s step-start;
-}
 
 .gauge-value {
   transition-duration: 520ms, var(--motion-base);

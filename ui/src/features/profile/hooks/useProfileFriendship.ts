@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { membersQueryKey } from '../../members/hooks/useMembers';
 import { profileApi, type ProfileFriendAction, type ProfileRecord } from '../profile-api';
 import { profileQueryKey } from './useProfile';
+import { friendsQueryKey } from '../../friends/hooks/useFriends';
 
 export function useProfileFriendship(profile: ProfileRecord | null) {
   const queryClient = useQueryClient();
@@ -17,7 +18,7 @@ export function useProfileFriendship(profile: ProfileRecord | null) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: profileQueryKey(profile.id) }),
         queryClient.invalidateQueries({ queryKey: membersQueryKey }),
-        window.RemoteeCommandBridge?.refreshFriends?.() ?? Promise.resolve(),
+        queryClient.invalidateQueries({ queryKey: friendsQueryKey }),
       ]);
       const messages: Record<ProfileFriendAction, string> = {
         send: `Đã gửi lời mời kết bạn tới ${profile.displayName}.`,

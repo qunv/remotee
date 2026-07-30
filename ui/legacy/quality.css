@@ -66,8 +66,7 @@ button[aria-busy="true"] {
 @media (forced-colors: active) {
   .environment-indicator,
 .operations-domain-heading i,
-.attention-marker,
-.presence-dot {
+.attention-marker {
     forced-color-adjust: none;
     border: 1px solid CanvasText;
     background: Highlight;
@@ -85,8 +84,6 @@ button[aria-busy="true"] {
   .sidebar,
 .topbar-actions,
 .command-palette-trigger,
-.friends-sidebar,
-.friends-sidebar-backdrop,
 .chat-pip,
 .chat-bubbles,
 .button,

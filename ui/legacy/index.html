@@ -89,20 +89,6 @@
                 <div class="notification-footer"><button class="notification-show-all" type="button" data-open-full-chat>Xem tất cả tin nhắn</button></div>
               </section>
             </div>
-            <div id="friends-quick-center" class="notification-center">
-              <button id="friends-sidebar-button" class="notification-button friends-sidebar-button" type="button" title="Bạn bè" aria-label="Mở bảng bạn bè" aria-controls="friends-quick-panel" aria-expanded="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/symbol/ui-icons.svg?v=20260714-01#icon-users"></use></svg>
-                <span id="friends-button-badge" class="topbar-message-badge hidden" aria-hidden="true">0</span>
-              </button>
-              <section id="friends-quick-panel" class="notification-panel friends-quick-panel hidden" aria-labelledby="friends-quick-title">
-                <div class="notification-heading">
-                  <div><p class="eyebrow">CONTACTS</p><h3 id="friends-quick-title">Bạn bè</h3></div>
-                  <span id="friends-quick-unread" class="notification-unread-label">0 mới</span>
-                </div>
-                <div id="friends-quick-list" class="friends-quick-list"></div>
-                <div class="notification-footer"><button class="notification-show-all" type="button" data-open-friends-sidebar>Mở danh sách đầy đủ</button></div>
-              </section>
-            </div>
             <button id="theme-toggle" class="button button-secondary" type="button" aria-pressed="false"><span id="theme-toggle-icon" aria-hidden="true">◐</span><span id="theme-toggle-label" class="topbar-action-label" data-i18n="shell.darkMode">Giao diện tối</span></button>
           </div>
         </header>
@@ -110,31 +96,6 @@
         <section id="screen-root" class="screen-root" tabindex="-1" aria-live="polite" aria-busy="false"></section>
       </main>
 
-      <button id="friends-sidebar-backdrop" class="friends-sidebar-backdrop" type="button" tabindex="-1" aria-label="Đóng danh sách bạn bè"></button>
-      <aside id="friends-sidebar" class="friends-sidebar" aria-label="Người liên hệ">
-        <header class="friends-sidebar-heading">
-          <div><p class="eyebrow">CONTACTS</p><h3>Người liên hệ</h3></div>
-          <div class="friends-heading-actions"><span id="friends-count" class="friends-count">0</span><button id="friends-sidebar-close" class="friends-sidebar-close" type="button" aria-label="Đóng danh sách bạn bè">×</button></div>
-        </header>
-        <section class="self-presence" aria-labelledby="self-presence-title">
-          <div class="self-presence-copy"><span id="self-presence-dot" class="presence-dot is-online" aria-hidden="true"></span><div><strong id="self-presence-title">Trạng thái hoạt động</strong><small id="self-presence-label">Đang đồng bộ…</small></div></div>
-          <label class="presence-switch" title="Cho phép bạn bè thấy khi bạn đang hoạt động">
-            <input id="activity-visibility-toggle" type="checkbox" role="switch" aria-label="Hiển thị trạng thái hoạt động" checked />
-            <span aria-hidden="true"></span>
-          </label>
-        </section>
-        <section id="friend-requests-section" class="friend-updates-section" aria-labelledby="friend-requests-title">
-          <div class="friends-list-heading"><strong id="friend-requests-title">Lời mời kết bạn</strong><span id="friend-requests-count">0 lời mời</span></div>
-          <div id="friend-requests-list" class="friend-updates-list"><div class="friend-requests-empty" role="status">Không có lời mời kết bạn nào.</div></div>
-        </section>
-        <section id="friend-acceptances-section" class="friend-updates-section hidden" aria-labelledby="friend-acceptances-title">
-          <div class="friends-list-heading"><strong id="friend-acceptances-title">Hoạt động mới</strong><span>2 giờ gần đây</span></div>
-          <div id="friend-acceptances-list" class="friend-updates-list"></div>
-        </section>
-        <div class="friends-list-heading"><strong>Bạn bè</strong><span id="friends-online-count">0 đang hoạt động</span></div>
-        <label class="friend-search"><span aria-hidden="true">⌕</span><input id="friends-search" type="search" placeholder="Tìm người liên hệ" autocomplete="off" /></label>
-        <div id="friends-list" class="friends-list"><div class="friends-empty"><span>♙</span><strong>Chưa có bạn bè</strong><p>Gửi lời mời từ trang cá nhân của một thành viên.</p></div></div>
-      </aside>
     </div>
 
     <script src="/assets/i18n-catalog.js?v=20260727-02" defer></script>

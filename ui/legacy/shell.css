@@ -403,37 +403,6 @@
   margin: 0 auto;
 }
 
-/* Contacts are always an on-demand drawer. They never reserve operations space. */
-.friends-sidebar-backdrop {
-  display: block;
-  z-index: 54;
-}
-
-.friends-sidebar {
-  position: fixed;
-  z-index: 55;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: auto;
-  width: min(360px, calc(100vw - 28px));
-  height: 100dvh;
-  padding: 22px 18px 18px;
-  border-left: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--shadow-overlay);
-  transform: translateX(102%);
-  visibility: hidden;
-}
-
-.friends-sidebar.is-open {
-  transform: translateX(0);
-  visibility: visible;
-}
-
-.friends-sidebar-close { display: grid; }
-.friends-sidebar-button { display: grid; }
-
 .main-content.is-page-overscrolling,
 .main-content.is-page-rebounding {
   transform: none !important;
@@ -545,5 +514,4 @@
   .notification-button,
   #theme-toggle,
   .command-palette-trigger { width: 34px; height: 34px; min-height: 34px; }
-  .friends-sidebar { width: 100%; max-width: none; }
 }

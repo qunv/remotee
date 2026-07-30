@@ -155,10 +155,12 @@ if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.l
 
 await evaluate(`(() => {
   window.__notificationHealthRequests=[];
+  window.__friendsRequests=[];
   window.__notificationOriginalFetch=window.fetch;
   window.fetch=(input,init) => {
     const url=typeof input==='string' ? input : input?.url||'';
     if(location.pathname!=='/dashboard' && (/\\/api\\/dashboard(?:\\?|$)/.test(url)||/\\/api\\/system\\/metrics(?:\\?|$)/.test(url))) window.__notificationHealthRequests.push(url);
+    if(/\\/api\\/chat\\/friends(?:\\?|$)/.test(url)) window.__friendsRequests.push(url);
     return window.__notificationOriginalFetch(input,init);
   };
   return true;
@@ -184,6 +186,7 @@ if (!containers.mounted || containers.tabs !== 3 || containers.legacyContainersR
 const notificationHealthPolling = await waitFor(`window.__notificationHealthRequests.some((url)=>/\\/api\\/dashboard(?:\\?|$)/.test(url))
   && window.__notificationHealthRequests.some((url)=>/\\/api\\/system\\/metrics(?:\\?|$)/.test(url))
   && {requests:[...window.__notificationHealthRequests]}`, 'React notification health polling');
+const friendsPolling = await waitFor(`window.__friendsRequests.length>0&&{requests:[...window.__friendsRequests]}`, 'React Friends presence polling');
 await evaluate(`window.fetch=window.__notificationOriginalFetch; delete window.__notificationOriginalFetch; true`);
 
 await evaluate(`document.querySelector('[data-docker-view="containers"]').click(); true`);
@@ -219,6 +222,65 @@ await evaluate(`history.back(); true`);
 await waitFor(`location.pathname === '/dashboard'
   && document.querySelector('#screen-root')?.getAttribute('aria-busy') === 'false'
   && Boolean(document.querySelector('[data-react-dashboard="true"]'))`, 'browser Back navigation');
+
+const friends = await waitFor(`(() => {
+  const sidebar=document.querySelector('#friends-sidebar[data-react-friends="true"]');
+  const button=document.querySelector('#friends-sidebar-button');
+  if(!sidebar||!button||!window.RemoteeFriends)return null;
+  return {
+    adapter:true,
+    legacyMarkup:Boolean(document.querySelector('[data-react-legacy-surfaces] #friends-sidebar')),
+    count:Number(document.querySelector('#friends-count')?.textContent||0),
+    presence:document.querySelector('#activity-visibility-toggle')?.checked,
+    quickHidden:document.querySelector('#friends-quick-panel')?.classList.contains('hidden')
+  };
+})()`, 'React Friends Provider');
+if (!friends.adapter || friends.legacyMarkup || !friends.quickHidden) throw new Error(`Friends ownership invalid: ${JSON.stringify(friends)}`);
+
+await evaluate(`document.querySelector('#friends-sidebar-button').focus(); document.querySelector('#friends-sidebar-button').click(); true`);
+const friendsQuick = await waitFor(`(() => {
+  const panel=document.querySelector('#friends-quick-panel:not(.hidden)');
+  if(!panel||document.querySelector('#friends-sidebar-button')?.getAttribute('aria-expanded')!=='true')return null;
+  return {summary:panel.querySelector('.friends-quick-summary')?.textContent||'', sections:panel.querySelectorAll('.friends-quick-section').length};
+})()`, 'Friends quick center');
+await evaluate(`document.querySelector('#chat-quick-button').click(); true`);
+await waitFor(`document.querySelector('#friends-quick-panel')?.classList.contains('hidden')&&!document.querySelector('#chat-quick-panel')?.classList.contains('hidden')`, 'Chat closes Friends quick center');
+await evaluate(`document.querySelector('#chat-quick-button').click(); document.querySelector('#friends-sidebar-button').click(); true`);
+await waitFor(`!document.querySelector('#friends-quick-panel')?.classList.contains('hidden')`, 'Friends quick center reopen');
+await evaluate(`document.querySelector('[data-open-friends-sidebar]').click(); true`);
+await waitFor(`document.querySelector('#friends-sidebar')?.classList.contains('is-open')
+  && document.querySelector('#friends-sidebar-backdrop')?.classList.contains('is-open')
+  && document.body.classList.contains('friends-sidebar-open')`, 'Friends sidebar open');
+
+await evaluate(`(() => {
+  const input=document.querySelector('#friends-search');
+  const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+  setter.call(input,'__remotee_no_friend__');
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  return true;
+})()`);
+await waitFor(`document.querySelector('#friends-list .friends-empty')?.textContent.includes('Không tìm thấy')`, 'Friends search empty state');
+await evaluate(`(() => {
+  const input=document.querySelector('#friends-search');
+  const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+  setter.call(input,'');
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  return true;
+})()`);
+
+const friendsPresenceBefore = await evaluate(`document.querySelector('#activity-visibility-toggle').checked`);
+await evaluate(`document.querySelector('#activity-visibility-toggle').click(); true`);
+await waitFor(`document.querySelector('#activity-visibility-toggle')?.checked===${!friendsPresenceBefore}
+  && document.querySelector('#activity-visibility-toggle')?.disabled===false
+  && fetch('/api/chat/friends',{credentials:'same-origin'}).then((response)=>response.json()).then((data)=>data.activityVisible===${!friendsPresenceBefore})`, 'Friends presence toggle persistence');
+await evaluate(`document.querySelector('#activity-visibility-toggle').click(); true`);
+await waitFor(`document.querySelector('#activity-visibility-toggle')?.checked===${friendsPresenceBefore}
+  && document.querySelector('#activity-visibility-toggle')?.disabled===false
+  && fetch('/api/chat/friends',{credentials:'same-origin'}).then((response)=>response.json()).then((data)=>data.activityVisible===${friendsPresenceBefore})`, 'Friends presence restore');
+await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
+await waitFor(`!document.querySelector('#friends-sidebar')?.classList.contains('is-open')
+  && !document.body.classList.contains('friends-sidebar-open')
+  && document.activeElement?.id==='friends-sidebar-button'`, 'Friends Escape close and focus restore');
 
 await evaluate(`document.querySelector('#command-palette-trigger').click(); true`);
 const commandPalette = await waitFor(`(() => {
@@ -415,6 +477,6 @@ const sessionStatus = await evaluate(`fetch('/api/auth/me', {credentials:'same-o
 if (sessionStatus !== 401) throw new Error(`Logout session status is ${sessionStatus}, want 401`);
 if (browserErrors.length) throw new Error(`Browser runtime errors: ${browserErrors.join(' | ')}`);
 
-process.stdout.write(`${JSON.stringify({ dashboard, containers, notificationHealthPolling, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, logout: true })}\n`);
+process.stdout.write(`${JSON.stringify({ dashboard, containers, notificationHealthPolling, friendsPolling, friends, friendsQuick, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, logout: true })}\n`);
 socket.close();
 NODE

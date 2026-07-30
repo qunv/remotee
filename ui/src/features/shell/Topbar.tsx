@@ -1,6 +1,7 @@
-import { Moon, Search, Users } from 'lucide-react';
+import { Moon, Search } from 'lucide-react';
 import { ChatQuickCenter } from '../chat/components/ChatQuickCenter';
 import { NotificationCenter, OperationsStatus } from '../notifications/NotificationCenter';
+import { FriendsQuickCenter } from '../friends/components/FriendsQuickCenter';
 import type { ScreenName } from './navigation';
 import { screenHeadings } from './navigation';
 
@@ -40,21 +41,5 @@ export function Topbar({ activeScreen, onOpenCommandPalette }: { activeScreen: S
         </button>
       </div>
     </header>
-  );
-}
-
-function FriendsQuickCenter() {
-  return (
-    <div id="friends-quick-center" className="notification-center">
-      <button id="friends-sidebar-button" className="notification-button friends-sidebar-button" type="button" title="Bạn bè" aria-label="Mở bảng bạn bè" aria-controls="friends-quick-panel" aria-expanded="false">
-        <Users aria-hidden="true" />
-        <span id="friends-button-badge" className="topbar-message-badge hidden" aria-hidden="true">0</span>
-      </button>
-      <section id="friends-quick-panel" className="notification-panel friends-quick-panel hidden" aria-labelledby="friends-quick-title">
-        <div className="notification-heading"><div><p className="eyebrow">CONTACTS</p><h3 id="friends-quick-title">Bạn bè</h3></div><span id="friends-quick-unread" className="notification-unread-label">0 mới</span></div>
-        <div id="friends-quick-list" className="friends-quick-list" />
-        <div className="notification-footer"><button className="notification-show-all" type="button" data-open-friends-sidebar>Mở danh sách đầy đủ</button></div>
-      </section>
-    </div>
   );
 }

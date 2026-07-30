@@ -128,6 +128,13 @@ interface RemoteeNotificationsApi {
   reportMetricsError: (message: string) => void;
 }
 
+interface RemoteeFriendsApi {
+  refresh: () => Promise<void>;
+  openSidebar: () => void;
+  closeSidebar: () => void;
+  closePanels: () => void;
+}
+
 interface RemoteeCommandBridge {
   api?: <T = unknown>(path: string, options?: RequestInit) => Promise<T>;
   toast?: (message: string, type?: 'success' | 'warning' | 'error') => void;
@@ -196,6 +203,7 @@ declare global {
     systemConfirm?: RemoteeFeedbackApi['confirm'];
     systemPrompt?: RemoteeFeedbackApi['prompt'];
     RemoteeNotifications?: RemoteeNotificationsApi;
+    RemoteeFriends?: RemoteeFriendsApi;
     RemoteeCommandBridge?: RemoteeCommandBridge;
   }
 }

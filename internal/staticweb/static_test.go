@@ -110,6 +110,7 @@ func TestReactChatPollingAndFriendsLoadingContracts(t *testing.T) {
 
 	conversations := read("src", "features", "chat", "hooks", "useChatConversations.ts")
 	messages := read("src", "features", "chat", "hooks", "useChatMessages.ts")
+	friends := read("src", "features", "friends", "hooks", "useFriends.ts")
 	appSource := read("legacy", "app.js")
 	if _, err := os.Stat(filepath.Join(root, "legacy", "chat.js")); !os.IsNotExist(err) {
 		t.Fatal("legacy chat.js must be removed after the React migration")
@@ -127,17 +128,14 @@ func TestReactChatPollingAndFriendsLoadingContracts(t *testing.T) {
 	if strings.Contains(messages, "chatApi.conversations") {
 		t.Fatal("message polling must not reload the conversations endpoint")
 	}
-	for _, required := range []string{"let friendsRequest = null;", "let friendsLoaded = false;", "if (friendsLoaded && !force)"} {
-		if !strings.Contains(appSource, required) {
-			t.Fatalf("friends loader missing one-time guard %q", required)
+	for _, marker := range []string{"queryKey: friendsQueryKey", "refetchInterval: 10_000", "refetchIntervalInBackground: false", "staleTime: 5_000"} {
+		if !strings.Contains(friends, marker) {
+			t.Fatalf("React Friends presence polling missing %q", marker)
 		}
 	}
-	initialFriendsStart := strings.Index(appSource, "function loadInitialFriends()")
-	initialFriendsEnd := strings.Index(appSource[initialFriendsStart:], "async function updateActivityVisibility")
-	if initialFriendsStart < 0 || initialFriendsEnd < 0 {
-		t.Fatal("cannot locate one-time friends loader")
-	}
-	if strings.Contains(appSource[initialFriendsStart:initialFriendsStart+initialFriendsEnd], "setInterval") {
-		t.Fatal("friends loader must not create a polling interval")
+	for _, forbidden := range []string{"let friendsRequest = null;", "let friendsLoaded = false;", "function loadInitialFriends()", "function loadFriends("} {
+		if strings.Contains(appSource, forbidden) {
+			t.Fatalf("legacy app still contains Friends loader ownership %q", forbidden)
+		}
 	}
 }

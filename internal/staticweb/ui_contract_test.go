@@ -228,6 +228,98 @@ func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
 	}
 }
 
+func TestFriendsAndPresenceAreOwnedByReactQuery(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	reactRoot := reactUIRoot(t)
+	featureRoot := filepath.Join(reactRoot, "src", "features", "friends")
+	provider := readUIFile(t, featureRoot, "FriendsProvider.tsx")
+	api := readUIFile(t, featureRoot, "friends-api.ts")
+	model := readUIFile(t, featureRoot, "friends-model.ts")
+	query := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFriends.ts")
+	mutations := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFriendMutations.ts")
+	quick := readUIFile(t, filepath.Join(featureRoot, "components"), "FriendsQuickCenter.tsx")
+	sidebar := readUIFile(t, filepath.Join(featureRoot, "components"), "FriendsSidebar.tsx")
+	styles := readUIFile(t, featureRoot, "friends.css")
+	shell := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "AuthenticatedShell.tsx")
+	membersActions := readUIFile(t, filepath.Join(reactRoot, "src", "features", "members", "hooks"), "useMemberActions.ts")
+	profileActions := readUIFile(t, filepath.Join(reactRoot, "src", "features", "profile", "hooks"), "useProfileFriendship.ts")
+	legacyApp := readUIFile(t, legacyRoot, "app.js")
+	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "shell.css") + readUIFile(t, legacyRoot, "motion.css") + readUIFile(t, legacyRoot, "quality.css")
+
+	for _, marker := range []string{"useFriends", "useFriendMutations", "window.RemoteeFriends", "friends-sidebar-open", "markAcceptancesRead", "event.key !== 'Escape'", "useChatShell"} {
+		if !strings.Contains(provider, marker) {
+			t.Errorf("React Friends Provider missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/chat/friends", "/api/friends/requests", "/api/friends/notifications/read", "/api/friends/notifications/", "/api/chat/presence"} {
+		if !strings.Contains(api, endpoint) {
+			t.Errorf("typed Friends API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"visibleFriendAcceptances", "friendAcceptanceLifetimeMs", "sortedFriends", "recentFriends", "friendsUnreadCount", "friendPresenceLabel"} {
+		if !strings.Contains(model, marker) {
+			t.Errorf("Friends model missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useQuery", "friendsQueryKey", "refetchInterval: 10_000", "refetchIntervalInBackground: false", "staleTime: 5_000"} {
+		if !strings.Contains(query, marker) {
+			t.Errorf("Friends polling query missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useMutation", "cancelQueries", "setQueryData", "invalidateQueries", "markNotificationsRead", "dismissNotification", "updatePresence"} {
+		if !strings.Contains(mutations, marker) {
+			t.Errorf("Friends mutations missing %q", marker)
+		}
+	}
+	for _, marker := range []string{`id="friends-quick-center"`, `id="friends-sidebar-button"`, "FriendRequestItem", "FriendAcceptanceItem", "FriendPerson", "data-open-friends-sidebar"} {
+		if !strings.Contains(quick, marker) {
+			t.Errorf("React Friends quick center missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"data-react-friends=\"true\"", `id="friends-sidebar"`, `id="friends-search"`, `id="activity-visibility-toggle"`, "FriendRequestItem", "FriendAcceptanceItem", "FriendPerson"} {
+		if !strings.Contains(sidebar, marker) {
+			t.Errorf("React Friends sidebar missing %q", marker)
+		}
+	}
+	for _, marker := range []string{".friends-sidebar", ".friends-quick-list", ".friend-request-item", ".friend-acceptance-item", ".presence-switch", "body.friends-sidebar-open", "@media print", "forced-colors"} {
+		if !strings.Contains(styles, marker) {
+			t.Errorf("React Friends CSS missing %q", marker)
+		}
+	}
+	if !strings.Contains(shell, "<FriendsProvider") || !strings.Contains(shell, "<FriendsSidebar") {
+		t.Error("authenticated shell must mount the Friends Provider and Sidebar")
+	}
+	for _, marker := range []string{"friendsQueryKey", "invalidateQueries"} {
+		if !strings.Contains(membersActions, marker) || !strings.Contains(profileActions, marker) {
+			t.Errorf("Members/Profile friendship mutations must invalidate Friends cache via %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"friendsRequest", "friendsLoaded", "friendsQuickOpen", "presenceUpdateInFlight", "presenceRevision", "friendActionsInFlight", "renderFriends", "loadFriends", "updateActivityVisibility", "state.friends", "friendAcceptances", "friendsSidebarOpen"} {
+		if strings.Contains(legacyApp, forbidden) {
+			t.Errorf("legacy app still contains Friends/Presence ownership %q", forbidden)
+		}
+	}
+	for _, adapter := range []string{"RemoteeFriends?.refresh", "RemoteeFriends?.closeSidebar", "RemoteeFriends?.closePanels"} {
+		if !strings.Contains(legacyApp, adapter) {
+			t.Errorf("legacy compatibility layer missing Friends adapter %q", adapter)
+		}
+	}
+	for _, id := range []string{"friends-quick-center", "friends-sidebar", "activity-visibility-toggle"} {
+		if strings.Contains(legacyIndex, `id="`+id+`"`) {
+			t.Errorf("legacy index must not mount Friends surface %q", id)
+		}
+	}
+	for _, forbidden := range []string{".friends-sidebar", ".friends-quick", ".friend-item", ".friend-request", ".friend-acceptance", ".presence-dot", ".presence-switch", ".self-presence"} {
+		if strings.Contains(legacyCSS, forbidden) {
+			t.Errorf("legacy CSS still contains Friends/Presence ownership %q", forbidden)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(reactRoot, "src", "features", "shell", "FriendsSidebar.tsx")); !os.IsNotExist(err) {
+		t.Fatal("old shell-only FriendsSidebar host must be removed")
+	}
+}
+
 func TestReactFilesUsesTypedDialogHosts(t *testing.T) {
 	root := filepath.Join(reactUIRoot(t), "src", "features", "files")
 	dialog := readUIFile(t, filepath.Join(root, "components"), "FileWorkspaceDialog.tsx")
@@ -409,7 +501,7 @@ func TestChatDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("React Chat typing lifecycle missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'chat'", "RemoteeReactScreens?.unmountChat", "RemoteeReactScreens?.refreshChat", "RemoteeReactScreens?.startDirectChat", "notifyChat:", "RemoteeNotifications?.notifyChat"} {
+	for _, marker := range []string{"reactScreen: 'chat'", "RemoteeReactScreens?.unmountChat", "RemoteeReactScreens?.refreshChat", "notifyChat:", "RemoteeNotifications?.notifyChat"} {
 		if !strings.Contains(legacy, marker) {
 			t.Errorf("legacy Chat bridge missing %q", marker)
 		}
@@ -481,7 +573,7 @@ func TestMembersDirectoryIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Members query hook missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"useMutation", "sendFriendRequest", "acceptFriendRequest", "deleteFriendRequest", "refreshFriends", "invalidateQueries"} {
+	for _, marker := range []string{"useMutation", "sendFriendRequest", "acceptFriendRequest", "deleteFriendRequest", "friendsQueryKey", "invalidateQueries"} {
 		if !strings.Contains(actions, marker) {
 			t.Errorf("Members friendship mutation hook missing %q", marker)
 		}
@@ -568,7 +660,7 @@ func TestProfileDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Profile media hook missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"useMutation", "sendFriendRequest", "acceptFriendRequest", "deleteFriendRequest", "refreshFriends"} {
+	for _, marker := range []string{"useMutation", "sendFriendRequest", "acceptFriendRequest", "deleteFriendRequest", "friendsQueryKey"} {
 		if !strings.Contains(friendHook, marker) {
 			t.Errorf("Profile friendship hook missing %q", marker)
 		}

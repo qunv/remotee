@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { membersApi } from '../members-api';
 import { membersQueryKey } from './useMembers';
+import { friendsQueryKey } from '../../friends/hooks/useFriends';
 
 export type MemberFriendAction = 'send' | 'accept' | 'cancel' | 'decline';
 
@@ -22,7 +23,7 @@ export function useMemberActions() {
     onSuccess: async (_, input) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: membersQueryKey }),
-        window.RemoteeCommandBridge?.refreshFriends?.() ?? Promise.resolve(),
+        queryClient.invalidateQueries({ queryKey: friendsQueryKey }),
       ]);
       const messages: Record<MemberFriendAction, string> = {
         send: `Đã gửi lời mời kết bạn tới ${input.displayName}.`,
