@@ -1,5 +1,5 @@
 /* Security Center and Access Control */
-.security-workspace,.access-workspace { display:grid; gap:16px; }
+.security-workspace { display:grid; gap:16px; }
 .security-posture-banner { display:grid; min-height:112px; padding:20px 22px; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:20px; border-left:4px solid var(--success); }
 .security-posture-banner.is-warning { border-left-color:var(--warning); }
 .security-posture-banner.is-critical { border-left-color:var(--danger); }
@@ -41,30 +41,6 @@
 .security-current-ip { margin:12px 15px 0; padding:8px 10px; border-radius:7px; background:var(--surface-subtle); font:9px ui-monospace,SFMono-Regular,Menlo,monospace; }
 .security-integrity-card { margin:15px; }
 
-.access-header { display:flex; min-height:72px; align-items:flex-start; justify-content:space-between; gap:18px; }
-.access-header h3 { margin:0; color:var(--ink); font-size:22px; letter-spacing:-.03em; }
-.access-header p { max-width:720px; margin:5px 0 0; color:var(--muted); font-size:11px; }
-.access-overview.operations-access-overview { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:0; background:transparent; }
-.operations-access-overview article { min-height:76px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--surface); }
-.operations-access-overview .access-principle { grid-column:1/-1; min-height:auto; padding:12px 15px; border:1px solid var(--line); border-radius:var(--radius-lg); color:var(--muted); background:var(--surface-subtle); font-size:10px; }
-.access-section { overflow:hidden; }
-.access-section-heading { display:flex; min-height:68px; padding:14px 16px; align-items:flex-start; justify-content:space-between; gap:14px; border-bottom:1px solid var(--line); }
-.access-section-heading h3 { margin:0; color:var(--ink); font-size:15px; }
-.access-section-heading p { margin:4px 0 0; color:var(--muted); font-size:9px; }
-.permission-matrix-wrap { overflow-x:auto; }
-.permission-matrix { width:100%; border-collapse:collapse; }
-.permission-matrix th,.permission-matrix td { padding:10px 13px; border-bottom:1px solid var(--line); font-size:9px; text-align:center; }
-.permission-matrix th:first-child,.permission-matrix td:first-child { text-align:left; }
-.permission-matrix th { color:var(--muted); background:var(--surface-subtle); font-size:8px; text-transform:uppercase; letter-spacing:.05em; }
-.permission-matrix td:first-child { color:var(--ink-soft); font-weight:700; }
-.permission-yes { color:var(--success); font-weight:850; }
-.permission-no { color:var(--muted-light); }
-.users-table-panel { border:0; border-radius:0; box-shadow:none; }
-.users-table-panel table th { position:sticky; top:0; background:var(--surface-subtle); font-size:8px; letter-spacing:.04em; text-transform:uppercase; }
-.site-directory.access-sites { margin:0; padding:0; border:0; background:transparent; }
-.access-sites .site-directory-heading { padding:14px 16px; border-bottom:1px solid var(--line); }
-.access-sites #sites-list { padding:14px; }
-
 @media(max-width:1000px){.security-main-grid,.security-admin-grid{grid-template-columns:1fr}.security-overview-operations{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:720px){.security-posture-banner{grid-template-columns:1fr}.security-posture-metrics{justify-content:flex-start}.security-posture-metrics>div{text-align:left}.access-header{flex-direction:column}.access-header .button{width:100%}.access-overview.operations-access-overview{grid-template-columns:1fr}.operations-access-overview .access-principle{grid-column:auto}}
+@media(max-width:720px){.security-posture-banner{grid-template-columns:1fr}.security-posture-metrics{justify-content:flex-start}.security-posture-metrics>div{text-align:left}}
 @media(max-width:520px){.security-overview-operations{grid-template-columns:1fr}.security-panel-heading{flex-direction:column}.security-panel-heading .button{width:100%}.security-posture-metrics{flex-wrap:wrap}.security-posture-metrics .button{width:100%}.security-posture-check{grid-template-columns:28px minmax(0,1fr)}.security-posture-check-state{grid-column:2}}

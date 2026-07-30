@@ -7,6 +7,7 @@ import { mountFiles, navigateFiles, previewFile, refreshFiles, unmountFiles } fr
 import { mountChat, openChatConversation, openChatPip, refreshChat, startDirectChat, unmountChat } from '../chat/chat-bridge';
 import { mountMembers, refreshMembers, unmountMembers } from '../members/members-bridge';
 import { mountProfile, refreshProfile, unmountProfile } from '../profile/profile-bridge';
+import { mountAccess, refreshAccess, unmountAccess } from '../access/access-bridge';
 import {
   focusContainer,
   mountContainers,
@@ -110,6 +111,9 @@ export function LegacyApplication() {
       mountProfile,
       unmountProfile,
       refreshProfile,
+      mountAccess,
+      unmountAccess,
+      refreshAccess,
     };
     return () => {
       unmountDashboard();
@@ -118,6 +122,7 @@ export function LegacyApplication() {
       unmountChat();
       unmountMembers();
       unmountProfile();
+      unmountAccess();
       delete window.RemoteeReactScreens;
     };
   }, []);

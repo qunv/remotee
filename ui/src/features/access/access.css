@@ -1,0 +1,67 @@
+.react-access-page { display: grid; gap: 1rem; }
+.react-access-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-sm); }
+.react-access-summary article { display: flex; align-items: center; gap: .85rem; min-height: 86px; padding: 1rem; border-right: 1px solid var(--line); }
+.react-access-summary article > span { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.react-access-summary article svg { width: 19px; }
+.react-access-summary strong { display: block; color: var(--ink); font-size: 1.35rem; }
+.react-access-summary small { color: var(--muted); }
+.react-access-summary > p { grid-column: 1 / -1; margin: 0; padding: .85rem 1rem; border-top: 1px solid var(--line); color: var(--muted); background: var(--surface-subtle); }
+.react-access-summary > p strong { display: inline; font-size: inherit; }
+.react-access-permissions { overflow: hidden; padding: 0; }
+.react-access-permissions > header { display: flex; align-items: center; gap: .85rem; padding: 1rem 1.1rem; border-bottom: 1px solid var(--line); }
+.react-access-permissions > header > span { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 13px; color: #7c3aed; background: #f3e8ff; }
+.react-access-permissions h3, .react-access-workspace h3 { margin: 0; color: var(--ink); }
+.react-access-permissions p, .react-access-workspace p { margin: .25rem 0 0; }
+.react-access-permissions td:not(:first-child), .react-access-permissions th:not(:first-child) { width: 110px; text-align: center; }
+.react-access-permissions td svg { width: 18px; margin: auto; }
+.react-access-permissions .is-allowed { color: var(--success); }
+.react-access-permissions .is-denied { color: var(--muted); }
+.react-access-tabs { justify-self: start; }
+.react-access-workspace { overflow: hidden; padding: 0; }
+.react-access-workspace > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.1rem; border-bottom: 1px solid var(--line); }
+.react-access-workspace > header .ui-search-field { width: min(360px, 48%); }
+.react-access-identity { display: flex; align-items: center; gap: .7rem; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.react-access-identity:disabled { cursor: default; opacity: .75; }
+.react-access-identity > span:last-child { display: grid; gap: .15rem; }
+.react-access-identity small { color: var(--muted); }
+.react-access-avatar { display: grid; width: 36px; height: 36px; overflow: hidden; flex: 0 0 auto; place-items: center; border-radius: 50%; color: white; background: linear-gradient(135deg, #2563eb, #0ea5e9); font-weight: 700; }
+.react-access-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.react-access-scope { display: inline-flex; max-width: 260px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.react-access-scope.is-all { border-radius: 999px; padding: .25rem .55rem; color: var(--success); background: var(--success-soft); font-weight: 700; }
+.react-access-self { display: inline-flex; align-items: center; gap: .3rem; color: var(--muted); font-size: 12px; }
+.react-access-self svg { width: 15px; }
+.react-access-sites { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; padding: 1rem; }
+.react-access-site-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .85rem; border: 1px solid var(--line); border-radius: 15px; padding: 1rem; background: var(--surface-subtle); transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease; }
+.react-access-site-card:hover { transform: translateY(-1px); border-color: var(--accent); box-shadow: var(--shadow-sm); }
+.react-access-site-icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 12px; color: var(--accent); background: var(--accent-soft); }
+.react-access-site-title { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
+.react-access-site-card code { display: inline-block; margin-top: .35rem; color: var(--muted); }
+.react-access-site-card a, .react-access-site-card small { display: flex; align-items: center; gap: .3rem; overflow: hidden; margin-top: .45rem; color: var(--accent); text-overflow: ellipsis; white-space: nowrap; }
+.react-access-site-card a svg { width: 14px; }
+.react-access-site-card footer { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: .45rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.react-access-modal-backdrop { position: fixed; z-index: 1300; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(15 23 42 / .58); backdrop-filter: blur(5px); }
+.react-access-modal { width: min(560px, 100%); max-height: min(90vh, 840px); overflow: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: 0 32px 90px rgb(15 23 42 / .32); }
+.react-access-modal.is-wide { width: min(900px, 100%); }
+.react-access-modal > header { position: sticky; z-index: 2; top: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.2rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+.react-access-modal > header h3 { margin: 0; color: var(--ink); }
+.react-access-modal > header .muted { max-width: 650px; margin: .3rem 0 0; }
+.react-access-form { display: grid; gap: 1rem; padding: 1.15rem 1.2rem; }
+.react-access-form > label, .react-access-profile-fields label { display: grid; gap: .4rem; color: var(--ink-soft); font-size: 13px; font-weight: 650; }
+.react-access-form input, .react-access-form select, .react-access-form textarea { width: 100%; }
+.react-access-form label small { color: var(--muted); font-weight: 400; }
+.react-access-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.react-access-checkbox { display: flex !important; align-items: center; align-self: end; min-height: 42px; grid-template-columns: auto 1fr; }
+.react-access-checkbox input { width: 17px; }
+.react-access-profile-fields, .react-access-site-fieldset { margin: 0; border: 1px solid var(--line); border-radius: 14px; padding: 1rem; background: var(--surface-subtle); }
+.react-access-profile-fields legend, .react-access-site-fieldset legend { padding: 0 .4rem; color: var(--ink); font-size: 12px; font-weight: 750; }
+.react-access-profile-fields > label { margin-top: .8rem; }
+.react-access-site-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin-top: .75rem; }
+.react-access-site-choices label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; border: 1px solid var(--line); border-radius: 11px; padding: .65rem; background: var(--surface); }
+.react-access-site-choices input { width: 16px; }
+.react-access-site-choices small { color: var(--muted); }
+.react-access-admin-scope { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--success); }
+.react-access-admin-scope svg { width: 18px; }
+.react-access-form > footer { position: sticky; bottom: -1.15rem; display: flex; justify-content: flex-end; gap: .65rem; margin: 0 -1.2rem -1.15rem; padding: 1rem 1.2rem; border-top: 1px solid var(--line); background: var(--surface); }
+@media (max-width: 900px) { .react-access-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .react-access-summary article:nth-child(2) { border-right: 0; } .react-access-sites { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .react-access-workspace > header { align-items: stretch; flex-direction: column; } .react-access-workspace > header .ui-search-field { width: 100%; } .react-access-form-grid, .react-access-site-choices { grid-template-columns: 1fr; } .react-access-permissions td:not(:first-child), .react-access-permissions th:not(:first-child) { width: 72px; } }
+@media (max-width: 520px) { .react-access-summary { grid-template-columns: 1fr; } .react-access-summary article { border-right: 0; border-bottom: 1px solid var(--line); } .react-access-summary article:last-of-type { border-bottom: 0; } .react-access-modal-backdrop { padding: 0; } .react-access-modal, .react-access-modal.is-wide { width: 100%; max-height: 100vh; min-height: 100vh; border-radius: 0; } .react-access-form > footer { flex-wrap: wrap; } .react-access-form > footer .button { flex: 1; } }

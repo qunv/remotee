@@ -38,7 +38,6 @@
 .settings-repository-remove,
 .metric-card,
 .panel,
-.site-card,
 .file-grid-card,
 .resource-gauge,
 .network-speed,
@@ -66,7 +65,6 @@
 .metric-card:hover,
 .resource-gauge:hover,
 .network-speed:hover,
-.site-card:hover,
 .file-grid-card:hover {
   transform: none;
 }

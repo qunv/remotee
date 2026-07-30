@@ -1,4 +1,4 @@
-const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, users: [], sites: [], profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, auditEvents: [], systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
+const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, auditEvents: [], systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
 let redirectingToLogin = false;
 let healthNotificationTimer = null;
 let friendsRequest = null;
@@ -103,10 +103,7 @@ const screenDefinitions = {
   },
   chat: { kickerKey: 'screen.chat.kicker', titleKey: 'screen.chat.title', path: '/chat', reactScreen: 'chat' },
   members: { kickerKey: 'screen.members.kicker', titleKey: 'screen.members.title', path: '/members', reactScreen: 'members' },
-  users: {
-    kickerKey: 'screen.users.kicker', titleKey: 'screen.users.title', template: '/assets/screens/users.html', path: '/users',
-    styles: ['/assets/security-access.css?v=20260727-01']
-  },
+  users: { kickerKey: 'screen.users.kicker', titleKey: 'screen.users.title', path: '/users', reactScreen: 'access' },
   activity: {
     kickerKey: 'screen.activity.kicker', titleKey: 'screen.activity.title', template: '/assets/screens/activity.html', path: '/activity',
     styles: ['/assets/activity-storage.css?v=20260727-01'],
@@ -1288,6 +1285,7 @@ async function unmountScreen(screen) {
   if (screen === 'chat') window.RemoteeReactScreens?.unmountChat?.();
   if (screen === 'members') window.RemoteeReactScreens?.unmountMembers?.();
   if (screen === 'profile') window.RemoteeReactScreens?.unmountProfile?.();
+  if (screen === 'users') window.RemoteeReactScreens?.unmountAccess?.();
   if (screen === 'files') {
     window.RemoteeReactScreens?.unmountFiles?.();
     closeFileActionMenu();
@@ -1366,7 +1364,9 @@ async function navigate(screen, options = {}) {
                 ? window.RemoteeReactScreens?.mountMembers
                 : screenDefinitions[screen].reactScreen === 'profile'
                   ? (container, user) => window.RemoteeReactScreens?.mountProfile?.(container, user, Number(state.profileId) || Number(user.id))
-                  : null;
+                  : screenDefinitions[screen].reactScreen === 'access'
+                    ? window.RemoteeReactScreens?.mountAccess
+                    : null;
       if (!mountReactScreen) throw new Error('React screen bridge chưa sẵn sàng.');
       screenRoot.innerHTML = '';
       state.mountedScreen = screen;
@@ -1412,7 +1412,10 @@ async function refreshScreen() {
       await window.RemoteeReactScreens?.refreshChat?.();
       return;
     }
-    if (screen === 'users') await loadAccessControl();
+    if (screen === 'users') {
+      await window.RemoteeReactScreens?.refreshAccess?.();
+      return;
+    }
     if (screen === 'members') {
       await window.RemoteeReactScreens?.refreshMembers?.();
       return;
@@ -4538,12 +4541,6 @@ async function revokeShareLink() {
   } catch (error) { toast(error.message); } finally { button.disabled = false; }
 }
 
-function siteAccessPills(siteKeys = [], role = '') {
-  if (role === 'admin') return `<span class="state-pill active-pill">${escapeHtml(tr('access.allSites'))}</span>`;
-  if (!siteKeys.length) return `<span class="table-secondary">${escapeHtml(tr('access.notGranted'))}</span>`;
-  return siteKeys.map((siteKey) => `<span class="state-pill active-pill">${escapeHtml(siteKey)}</span>`).join(' ');
-}
-
 function openMemberProfile(id) {
   const profileId = Number(id);
   if (!Number.isSafeInteger(profileId) || profileId <= 0) return;
@@ -4551,128 +4548,8 @@ function openMemberProfile(id) {
   navigate('profile', { profileId });
 }
 
-function renderSites() {
-  if (!isMounted('users')) return;
-  $('#sites-list').innerHTML = state.sites.length ? state.sites.map((site) => `<article class="site-card"><span class="site-card-icon" aria-hidden="true">↗</span><div class="site-card-content"><div class="site-card-title"><strong>${escapeHtml(site.displayName)}</strong><span class="state-pill ${site.active ? 'active-pill' : 'inactive-pill'}">${escapeHtml(tr(site.active ? 'access.enabled' : 'access.disabled'))}</span></div><code>${escapeHtml(site.siteKey)}</code>${site.url ? `<a class="site-card-url" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(site.url)} <span aria-hidden="true">↗</span></a>` : `<span class="site-card-url muted-url">${escapeHtml(tr('access.noUrl'))}</span>`}</div><div class="site-card-actions"><button class="button button-small button-secondary" data-edit-site="${site.id}">${escapeHtml(tr('access.edit'))}</button><button class="button button-small button-danger" data-delete-site="${site.id}">${escapeHtml(tr('common.delete'))}</button></div></article>`).join('') : `<p class="empty-state">${escapeHtml(tr('access.noSites'))}</p>`;
-}
-
-async function loadAccessControl() {
-  const [usersData, sitesData] = await Promise.all([api('/api/users'), api('/api/sites')]);
-  if (!isMounted('users')) return;
-  state.users = Array.isArray(usersData?.items) ? usersData.items : [];
-  state.sites = Array.isArray(sitesData?.items) ? sitesData.items : [];
-  $('#user-total').textContent = state.users.length;
-  $('#user-admin-count').textContent = state.users.filter((user) => user.role === 'admin').length;
-  $('#user-active-count').textContent = state.users.filter((user) => user.active).length;
-  $('#users-table').innerHTML = state.users.length ? state.users.map((user) => {
-    const identity = user.active ? `<button class="table-profile-link" type="button" data-view-profile="${user.id}"><span class="table-primary">${escapeHtml(user.displayName)}</span><span class="table-secondary">@${escapeHtml(user.username)}</span></button>` : `<span class="table-primary">${escapeHtml(user.displayName)}</span><span class="table-secondary">@${escapeHtml(user.username)}</span>`;
-    const messageLabel = tr('access.messageUser', { name: user.displayName });
-    return `<tr><td>${identity}</td><td>${rolePill(user.role)}</td><td>${siteAccessPills(user.siteKeys, user.role)}</td><td><span class="state-pill ${user.active ? 'active-pill' : 'inactive-pill'}">${escapeHtml(tr(user.active ? 'access.enabled' : 'access.locked'))}</span></td><td>${escapeHtml(dateTime(user.createdAt))}</td><td class="actions"><div class="action-group">${user.active && user.id !== state.user.id ? `<button class="button button-small button-secondary user-message-button" type="button" data-message-user="${user.id}" title="${escapeHtml(messageLabel)}" aria-label="${escapeHtml(messageLabel)}">✉</button>` : ''}<button class="button button-small button-secondary" data-edit-user="${user.id}">${escapeHtml(tr('access.edit'))}</button>${user.id !== state.user.id ? `<button class="button button-small button-danger" data-delete-user="${user.id}">${escapeHtml(tr('common.delete'))}</button>` : ''}</div></td></tr>`;
-  }).join('') : `<tr><td colspan="6" class="empty-state">${escapeHtml(tr('access.noUsers'))}</td></tr>`;
-  renderSites();
-}
-
 // Audit workspace functions are loaded from audit-workspace.js.
 
-
-async function openNewUserModal(button = null) {
-  if (state.user?.role !== 'admin') return;
-  if (button) button.disabled = true;
-  try {
-    const sitesData = await api('/api/sites');
-    state.sites = sitesData.items || [];
-    openUserModal();
-  } catch (error) {
-    toast(error.message);
-  } finally {
-    if (button) button.disabled = false;
-  }
-}
-
-function openUserModal(user = null) {
-  const editing = Boolean(user);
-  $('#user-modal-title').textContent = editing ? `Chỉnh sửa ${user.username}` : 'Thêm người dùng';
-  $('#user-id').value = user?.id || '';
-  $('#user-username').value = user?.username || '';
-  $('#user-username').disabled = editing;
-  $('#user-display-name').value = user?.displayName || '';
-  $('#user-role').value = user?.role || 'viewer';
-  $('#user-active').checked = user?.active ?? true;
-  $('#user-date-of-birth').value = user?.dateOfBirth || '';
-  $('#user-date-of-birth').max = new Date().toISOString().slice(0, 10);
-  $('#user-hometown').value = user?.hometown || '';
-  $('#user-education').value = user?.education || '';
-  $('#user-description').value = user?.description || '';
-  $('#user-password').value = '';
-  $('#user-password').required = !editing;
-  $('#password-label').firstChild.textContent = editing ? 'Mật khẩu mới (không đổi nếu để trống)' : 'Mật khẩu';
-  $('#password-help').textContent = editing ? 'Để trống nếu không muốn đổi mật khẩu.' : 'Mật khẩu sẽ được băm trước khi lưu.';
-  const selectedSiteKeys = new Set(user?.siteKeys || []);
-  $('#user-site-accesses').innerHTML = state.sites.length ? state.sites.filter((site) => site.active).map((site) => `<label class="site-access-choice"><input type="checkbox" data-user-site-access value="${escapeHtml(site.siteKey)}" ${selectedSiteKeys.has(site.siteKey) ? 'checked' : ''} /><span>${escapeHtml(site.displayName)}</span><small>${escapeHtml(site.siteKey)}</small></label>`).join('') : '<p class="field-help">Chưa có site hoạt động để cấp quyền.</p>';
-  openDomainModal('user-modal', { focus: editing ? '#user-display-name' : '#user-username', replace: true });
-}
-
-function closeUserModal() { closeDomainModal('user-modal'); }
-
-async function saveUser(event) {
-  event.preventDefault();
-  const id = $('#user-id').value;
-  const payload = { displayName: $('#user-display-name').value.trim(), role: $('#user-role').value, active: $('#user-active').checked, password: $('#user-password').value, dateOfBirth: $('#user-date-of-birth').value, hometown: $('#user-hometown').value.trim(), education: $('#user-education').value.trim(), description: $('#user-description').value.trim(), siteKeys: $$('[data-user-site-access]:checked').map((input) => input.value) };
-  if (!id) payload.username = $('#user-username').value.trim();
-  try {
-    const button = $('#save-user-button'); button.disabled = true;
-    const data = await api(id ? `/api/users/${id}` : '/api/users', { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
-    if (Number(id) === Number(state.user.id)) {
-      state.user.displayName = data.user.displayName;
-      $('#sidebar-name').textContent = state.user.displayName;
-      $('#sidebar-avatar').textContent = initials(state.user.displayName);
-    }
-    toast(id ? 'Đã cập nhật người dùng.' : 'Đã tạo người dùng mới.', 'success');
-    closeUserModal();
-    if (isMounted('users')) await loadAccessControl();
-    else if (isMounted('members')) await window.RemoteeReactScreens?.refreshMembers?.();
-  } catch (error) { toast(error.message); } finally { $('#save-user-button').disabled = false; }
-}
-
-async function deleteUser(id) {
-  const user = state.users.find((item) => item.id === id);
-  if (!user || !await confirmAction({ title: 'Xoá tài khoản người dùng', message: `Bạn có chắc muốn xoá tài khoản “${user.username}”?`, detail: 'Người dùng sẽ mất quyền truy cập vào Remotee.', confirmText: 'Xoá tài khoản', tone: 'danger' })) return;
-  try { await api(`/api/users/${id}`, { method: 'DELETE' }); toast('Đã xoá người dùng.', 'success'); await loadAccessControl(); } catch (error) { toast(error.message); }
-}
-
-function openSiteModal(site = null) {
-  const editing = Boolean(site);
-  $('#site-modal-title').textContent = editing ? `Chỉnh sửa ${site.siteKey}` : 'Thêm site';
-  $('#site-id').value = site?.id || '';
-  $('#site-key').value = site?.siteKey || '';
-  $('#site-key').disabled = editing;
-  $('#site-display-name').value = site?.displayName || '';
-  $('#site-url').value = site?.url || '';
-  $('#site-active').checked = site?.active ?? true;
-  openDomainModal('site-modal', { focus: editing ? '#site-display-name' : '#site-key', replace: true });
-}
-
-function closeSiteModal() { closeDomainModal('site-modal'); }
-
-async function saveSite(event) {
-  event.preventDefault();
-  const id = $('#site-id').value;
-  const payload = { displayName: $('#site-display-name').value.trim(), url: $('#site-url').value.trim(), active: $('#site-active').checked };
-  if (!id) payload.siteKey = $('#site-key').value.trim();
-  try {
-    const button = $('#save-site-button'); button.disabled = true;
-    await api(id ? `/api/sites/${id}` : '/api/sites', { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
-    toast(id ? 'Đã cập nhật site.' : 'Đã thêm site.', 'success');
-    closeSiteModal();
-    await loadAccessControl();
-  } catch (error) { toast(error.message); } finally { $('#save-site-button').disabled = false; }
-}
-
-async function deleteSite(id) {
-  const site = state.sites.find((item) => item.id === id);
-  if (!site || !await confirmAction({ title: 'Xoá site', message: `Bạn có chắc muốn xoá site “${site.displayName}”?`, detail: 'Mọi quyền truy cập gắn với site này cũng sẽ bị thu hồi.', confirmText: 'Xoá site', tone: 'danger' })) return;
-  try { await api(`/api/sites/${id}`, { method: 'DELETE' }); toast('Đã xoá site.', 'success'); await loadAccessControl(); } catch (error) { toast(error.message); }
-}
 
 async function logout() {
   await persistVideoProgress({ force: true });
@@ -4855,25 +4732,12 @@ document.addEventListener('click', async (event) => {
   if (event.target.closest('#copy-share-link-button')) copyShareLink();
   if (event.target.closest('#revoke-share-link-button')) revokeShareLink();
   }
-  if (isMounted('users')) {
-    const addUserButton = event.target.closest('#add-user-button');
-    if (addUserButton) openNewUserModal(addUserButton);
-  }
   const viewProfile = event.target.closest('[data-view-profile]'); if (viewProfile) { if (viewProfile.closest('#friends-quick-panel')) closeFriendsQuickPanel(); openMemberProfile(viewProfile.dataset.viewProfile); }
   const messageUser = event.target.closest('[data-message-user]');
   if (messageUser) {
     if (messageUser.closest('#friends-sidebar')) closeFriendsSidebar();
     if (messageUser.closest('#friends-quick-panel')) closeFriendsQuickPanel();
     window.RemoteeReactScreens?.startDirectChat?.(Number(messageUser.dataset.messageUser)).catch((error) => toast(error.message));
-  }
-  if (isMounted('users')) {
-    const edit = event.target.closest('[data-edit-user]'); if (edit) openUserModal(state.users.find((user) => String(user.id) === edit.dataset.editUser));
-    const remove = event.target.closest('[data-delete-user]'); if (remove) deleteUser(Number(remove.dataset.deleteUser));
-    if (event.target.closest('#add-site-button')) openSiteModal();
-    const editSite = event.target.closest('[data-edit-site]'); if (editSite) openSiteModal(state.sites.find((site) => String(site.id) === editSite.dataset.editSite));
-    const removeSite = event.target.closest('[data-delete-site]'); if (removeSite) deleteSite(Number(removeSite.dataset.deleteSite));
-    if (event.target.matches('[data-close-modal]') || event.target === $('#user-modal')) closeUserModal();
-    if (event.target.matches('[data-close-site-modal]') || event.target === $('#site-modal')) closeSiteModal();
   }
   if (isMounted('files')) {
   const legacyFileViewer = !document.querySelector('[data-react-files="true"]') || isClientFileVolume();
@@ -4986,8 +4850,6 @@ document.addEventListener('input', (event) => {
 });
 
 document.addEventListener('submit', (event) => {
-  if (event.target.matches('#user-form')) { saveUser(event); return; }
-  if (event.target.matches('#site-form')) { saveSite(event); return; }
   if (event.target.matches('#file-form')) { saveFile(event); return; }
   if (event.target.matches('#share-form')) { saveShare(event); return; }
   if (event.target.matches('#security-reauth-form')) { submitSecurityReauth(event); return; }
@@ -5113,8 +4975,6 @@ document.addEventListener('keydown', (event) => {
       .at(-1);
     const activePanelId = activeHost?.dataset.activeModalPanel || '';
     const closeActivePanel = {
-      'user-modal': closeUserModal,
-      'site-modal': closeSiteModal,
       'file-modal': closeFileModal,
       'file-info-modal': closeFileInfoModal,
       'file-share-history-modal': closeFileShareHistory,
@@ -5366,7 +5226,7 @@ document.addEventListener('remotee-language-change', () => {
   if (isMounted('files')) void window.RemoteeReactScreens?.refreshFiles?.();
   if (isMounted('members')) void window.RemoteeReactScreens?.refreshMembers?.();
   if (isMounted('profile')) void window.RemoteeReactScreens?.refreshProfile?.();
-  if (isMounted('users')) void loadAccessControl().catch((error) => toast(error.message));
+  if (isMounted('users')) void window.RemoteeReactScreens?.refreshAccess?.();
 });
 window.RemoteeCommandBridge = {
   api,

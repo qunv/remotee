@@ -41,6 +41,9 @@ interface RemoteeReactScreens {
   mountProfile: (container: HTMLElement, user: RemoteeScreenUser, profileId: number) => void;
   unmountProfile: () => void;
   refreshProfile: () => Promise<void>;
+  mountAccess: (container: HTMLElement, user: RemoteeScreenUser) => void;
+  unmountAccess: () => void;
+  refreshAccess: () => Promise<void>;
 }
 
 interface RemoteeCommandBridge {

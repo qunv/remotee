@@ -37,7 +37,7 @@ func readUIFile(t *testing.T, root, name string) string {
 
 func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"security.html", "users.html", "activity.html", "files.html", "settings.html"} {
+	for _, name := range []string{"security.html", "activity.html", "files.html", "settings.html"} {
 		source := readUIFile(t, filepath.Join(root, "screens"), name)
 		seen := map[string]bool{}
 		for _, match := range htmlIDPattern.FindAllStringSubmatch(source, -1) {
@@ -55,7 +55,6 @@ func TestDomainOverlaysAreMountedWithOwningScreen(t *testing.T) {
 	index := readUIFile(t, root, "index.html")
 	ownership := map[string][]string{
 		"files.html":    {"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "file-context-menu", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "share-modal"},
-		"users.html":    {"user-modal", "site-modal"},
 		"security.html": {"security-token-modal", "security-allowlist-modal", "security-vault-modal"},
 	}
 	for file, ids := range ownership {
@@ -84,7 +83,6 @@ func TestDomainOverlaysUseSharedModalHosts(t *testing.T) {
 		panels []string
 	}{
 		"files.html":    {[]string{"file-workflow-modal-host", "file-viewer-modal-host"}, []string{"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "share-modal", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal"}},
-		"users.html":    {[]string{"access-modal-host"}, []string{"user-modal", "site-modal"}},
 		"security.html": {[]string{"security-action-modal-host"}, []string{"security-token-modal", "security-allowlist-modal", "security-vault-modal"}},
 	}
 	for file, contract := range contracts {
@@ -459,11 +457,108 @@ func TestProfileDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("legacy styles still contain Profile route selector %q", forbidden)
 		}
 	}
-	if !strings.Contains(legacyCSS, ".profile-fields") {
-		t.Fatal("Access Control profile fieldset styles must remain available")
-	}
 	if _, err := os.Stat(filepath.Join(legacyRoot, "screens", "profile.html")); !os.IsNotExist(err) {
 		t.Fatal("legacy Profile screen must be retired from screens/")
+	}
+}
+
+func TestAccessControlDomainIsOwnedByReactQuery(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "access")
+	page := readUIFile(t, featureRoot, "AccessPage.tsx")
+	api := readUIFile(t, featureRoot, "access-api.ts")
+	model := readUIFile(t, featureRoot, "access-model.ts")
+	bridge := readUIFile(t, featureRoot, "access-bridge.tsx")
+	queries := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useAccessControl.ts")
+	userMutations := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useUserMutations.ts")
+	siteMutations := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useSiteMutations.ts")
+	users := readUIFile(t, filepath.Join(featureRoot, "components"), "UsersWorkspace.tsx")
+	sites := readUIFile(t, filepath.Join(featureRoot, "components"), "SitesWorkspace.tsx")
+	userEditor := readUIFile(t, filepath.Join(featureRoot, "components"), "UserEditorDialog.tsx")
+	siteEditor := readUIFile(t, filepath.Join(featureRoot, "components"), "SiteEditorDialog.tsx")
+	css := readUIFile(t, featureRoot, "access.css")
+	legacyRoot := uiRootForTest(t)
+	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css") + readUIFile(t, legacyRoot, "security-access.css")
+
+	for _, marker := range []string{"data-react-access=\"true\"", "useAccessControl", "AccessSummary", "PermissionMatrix", "SegmentedTabs", "UsersWorkspace", "SitesWorkspace", "UserEditorDialog", "SiteEditorDialog"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("React Access page missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/users", "/api/users/", "/api/sites", "/api/sites/"} {
+		if !strings.Contains(api, endpoint) {
+			t.Errorf("typed Access API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"permissionRows", "filterAccessUsers", "accessSummary", "siteScopeLabel", "activeSiteChoices"} {
+		if !strings.Contains(model, marker) {
+			t.Errorf("Access model missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"createRoot", "QueryClientProvider", "AccessPage", "accessUsersKey", "accessSitesKey", "invalidateQueries"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("Access bridge missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useQuery", "accessApi.users", "accessApi.sites", "refetchIntervalInBackground: false"} {
+		if !strings.Contains(queries, marker) {
+			t.Errorf("Access query hooks missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useMutation", "createUser", "updateUser", "deleteUser", "membersQueryKey", "syncCurrentUser"} {
+		if !strings.Contains(userMutations, marker) {
+			t.Errorf("Access user mutations missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useMutation", "createSite", "updateSite", "deleteSite", "accessUsersKey"} {
+		if !strings.Contains(siteMutations, marker) {
+			t.Errorf("Access site mutations missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"users-table", "data-access-user-id", "data-edit-user", "data-delete-user", "data-view-profile", "data-message-user"} {
+		if !strings.Contains(users, marker) {
+			t.Errorf("Access users workspace missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"sites-list", "data-access-site-id", "data-edit-site", "data-delete-site"} {
+		if !strings.Contains(sites, marker) {
+			t.Errorf("Access sites workspace missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"react-user-form", "user-username", "user-site-accesses", "currentUserId", "role === 'admin'", "required={!editing}"} {
+		if !strings.Contains(userEditor, marker) {
+			t.Errorf("Access user editor missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"react-site-form", "site-key", "site-display-name", "disabled={editing}", "type=\"url\""} {
+		if !strings.Contains(siteEditor, marker) {
+			t.Errorf("Access site editor missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"reactScreen: 'access'", "RemoteeReactScreens?.unmountAccess", "RemoteeReactScreens?.refreshAccess", "window.RemoteeReactScreens?.mountAccess"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Access bridge missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"/assets/screens/users.html", "loadAccessControl", "state.users", "state.sites", "openUserModal", "saveUser(", "deleteUser(", "openSiteModal", "saveSite(", "deleteSite(", "#user-form", "#site-form"} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Access runtime still contains %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{".access-workspace", ".access-header", ".access-overview", ".permission-matrix", ".users-table-panel", ".site-directory", ".site-card", ".site-access", ".profile-fields"} {
+		if strings.Contains(legacyCSS, forbidden) {
+			t.Errorf("legacy styles still contain Access selector %q", forbidden)
+		}
+	}
+	if !strings.Contains(css, "@media") || !strings.Contains(css, ".react-access-modal") {
+		t.Fatal("React Access CSS must define responsive modal and workspace behavior")
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "screens", "users.html")); !os.IsNotExist(err) {
+		t.Fatal("legacy Access screen must be retired from screens/")
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "retired", "users.html")); err != nil {
+		t.Fatal("retired Access template must remain available for migration history")
 	}
 }
 
@@ -955,7 +1050,7 @@ func TestOperationalStylesDeclareResponsiveLayouts(t *testing.T) {
 			t.Fatalf("%s must define responsive behavior", name)
 		}
 	}
-	for domain, file := range map[string]string{"Dashboard": "dashboard/dashboard.css", "Containers": "containers/containers.css"} {
+	for domain, file := range map[string]string{"Dashboard": "dashboard/dashboard.css", "Containers": "containers/containers.css", "Access": "access/access.css"} {
 		source := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features"), file)
 		if !strings.Contains(source, "@media") {
 			t.Fatalf("React %s CSS must define responsive behavior", domain)

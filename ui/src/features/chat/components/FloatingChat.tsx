@@ -24,7 +24,7 @@ export function FloatingChat({ user, chat }: { user: RemoteeUser; chat: ChatShel
   return (
     <>
       {chat.pipId ? (
-        <aside id="chat-pip" className="chat-pip" aria-label="Cửa sổ trò chuyện thu nhỏ">
+        <aside id="chat-pip" className="chat-pip" data-conversation-id={chat.pipId} aria-label="Cửa sổ trò chuyện thu nhỏ">
           <header className="chat-pip-heading">
             <ChatAvatar name={conversation?.name || '?'} group={conversation?.group} />
             <div><strong id="chat-pip-name">{conversation?.name || 'Cuộc trò chuyện'}</strong><small id="chat-pip-members">{conversation ? conversation.group ? `${conversation.memberCount} thành viên` : conversation.memberNames : 'Đang tải…'}</small></div>
