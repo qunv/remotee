@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { RemoteeUser } from '../../lib/api';
 import type { DockerDashboard, SystemMetricsSnapshot } from '../dashboard/dashboard-api';
 import { useUiPreferences } from '../preferences/UiPreferencesProvider';
+import { useNavigation } from '../shell/NavigationProvider';
 import { notificationApi } from './notification-api';
 import { createNotificationState, notificationReducer, persistNotificationState } from './notification-model';
 import type { ChatNotificationInput, NotificationItem, RemoteeNotificationsApi } from './notification-types';
@@ -29,17 +30,7 @@ const NotificationContext = createContext<NotificationContextValue | null>(null)
 export function NotificationProvider({ user, children }: { user: RemoteeUser; children: ReactNode }) {
   const [state, dispatch] = useReducer(notificationReducer, user.username, createNotificationState);
   const { preferences } = useUiPreferences();
-  const [activeScreen, setActiveScreen] = useState(() => screenFromPath(window.location.pathname));
-
-  useEffect(() => {
-    const sync = () => setActiveScreen(screenFromPath(window.location.pathname));
-    window.addEventListener('remotee-navigation-change', sync);
-    window.addEventListener('popstate', sync);
-    return () => {
-      window.removeEventListener('remotee-navigation-change', sync);
-      window.removeEventListener('popstate', sync);
-    };
-  }, []);
+  const { activeScreen } = useNavigation();
 
   const healthQuery = useQuery({
     queryKey: ['notifications', 'health', user.id],
@@ -126,9 +117,4 @@ export function useNotifications(): NotificationContextValue {
   const value = useContext(NotificationContext);
   if (!value) throw new Error('useNotifications must be used inside NotificationProvider.');
   return value;
-}
-
-function screenFromPath(pathname: string): string {
-  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  return normalized === '/' ? 'dashboard' : normalized.slice(1).split('/')[0] || 'dashboard';
 }

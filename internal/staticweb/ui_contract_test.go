@@ -226,6 +226,86 @@ func TestUiPreferencesLifecycleIsOwnedByReact(t *testing.T) {
 	}
 }
 
+func TestNavigationLifecycleIsOwnedByReact(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	reactRoot := reactUIRoot(t)
+	shellRoot := filepath.Join(reactRoot, "src", "features", "shell")
+	provider := readUIFile(t, shellRoot, "NavigationProvider.tsx")
+	lifecycle := readUIFile(t, shellRoot, "screen-lifecycle.ts")
+	navigation := readUIFile(t, shellRoot, "navigation.ts")
+	shell := readUIFile(t, shellRoot, "AuthenticatedShell.tsx")
+	topbar := readUIFile(t, shellRoot, "Topbar.tsx")
+	notifications := readUIFile(t, filepath.Join(reactRoot, "src", "features", "notifications"), "NotificationProvider.tsx")
+	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacyApplication := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "LegacyApplication.tsx")
+
+	for _, marker := range []string{
+		"window.RemoteeNavigation", "window.addEventListener('popstate'", "document.addEventListener('click'",
+		"remotee-navigation-change", "RemoteeLegacyScreenAdapter", "history.pushState", "history.replaceState",
+		"routeFromLocation", "routeForScreen", "mountScreen", "unmountScreen", "refreshScreen",
+	} {
+		if !strings.Contains(provider, marker) {
+			t.Errorf("React Navigation Provider missing %q", marker)
+		}
+	}
+	for _, marker := range []string{
+		"ScreenLifecycleAdapter", "case 'dashboard': adapter.mountDashboard", "case 'files': adapter.mountFiles",
+		"case 'profile': adapter.mountProfile", "case 'security': adapter.mountSecurity",
+		"case 'dashboard': adapter.unmountDashboard", "case 'files': adapter.unmountFiles",
+		"case 'dashboard': await adapter.refreshDashboard", "case 'security': await adapter.refreshSecurity",
+	} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("typed screen lifecycle missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"ScreenRoute", "NavigationOptions", "routeFromLocation", "routeForScreen", "pathForRoute", "canOpenScreen", "screenHeadings"} {
+		if !strings.Contains(navigation, marker) {
+			t.Errorf("typed navigation model missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"<NavigationProvider", "screens={screens}", "useNavigation", "registerScreenHost"} {
+		if !strings.Contains(shell, marker) {
+			t.Errorf("authenticated shell missing React navigation ownership %q", marker)
+		}
+	}
+	for _, marker := range []string{"heading.kickerKey", "heading.titleKey", `id="page-kicker"`, `id="page-title"`} {
+		if !strings.Contains(topbar, marker) {
+			t.Errorf("React Topbar heading ownership missing %q", marker)
+		}
+	}
+	if !strings.Contains(notifications, "useNavigation") {
+		t.Error("Notification Provider must consume the React navigation context")
+	}
+	for _, forbidden := range []string{"window.addEventListener('popstate'", "remotee-navigation-change"} {
+		if strings.Contains(notifications, forbidden) {
+			t.Errorf("Notification Provider still duplicates route state via %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{
+		"const screenDefinitions", "function screenFromPath", "window.addEventListener('popstate'",
+		"const nav = event.target.closest('[data-screen]')", "function loadScreenStyle", "function loadScreenScript",
+		"ensureScreenStyles(screen)", "ensureScreenScripts(screen)", "mountReactScreen", "screenVersion",
+		"RemoteeReactScreens?.unmountDashboard", "RemoteeReactScreens?.unmountFiles",
+	} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy app still owns navigation or screen lifecycle %q", forbidden)
+		}
+	}
+	for _, marker := range []string{
+		"window.RemoteeLegacyScreenAdapter", "beforeUnmount: beforeUnmountLegacyScreen", "syncRoute: syncLegacyRoute",
+		"handleLocationChange: handleLegacyLocationChange", "window.RemoteeNavigation?.navigate", "window.RemoteeNavigation?.refresh",
+	} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy compatibility adapter missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"reactScreens", "screens={reactScreens}", "window.RemoteeReactScreens = reactScreens"} {
+		if !strings.Contains(legacyApplication, marker) {
+			t.Errorf("React application screen adapter missing %q", marker)
+		}
+	}
+}
+
 func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
 	legacyRoot := uiRootForTest(t)
 	reactRoot := reactUIRoot(t)
@@ -240,7 +320,7 @@ func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
 	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
 
-	for _, marker := range []string{"useQuery", "notificationApi.health", "refetchInterval", "refetchIntervalInBackground", "window.RemoteeNotifications", "remotee-navigation-change", "useUiPreferences", "remotee-react-chat-open-pip", "persistNotificationState"} {
+	for _, marker := range []string{"useQuery", "notificationApi.health", "refetchInterval", "refetchIntervalInBackground", "window.RemoteeNotifications", "useNavigation", "useUiPreferences", "remotee-react-chat-open-pip", "persistNotificationState"} {
 		if !strings.Contains(provider, marker) {
 			t.Errorf("React Notification Provider missing %q", marker)
 		}
@@ -273,7 +353,7 @@ func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
 			t.Errorf("legacy app still contains Notification Center ownership %q", forbidden)
 		}
 	}
-	for _, bridge := range []string{"RemoteeNotifications?.notifyChat", "RemoteeNotifications?.reportDocker", "RemoteeNotifications?.reportMetrics", "RemoteeNotifications?.reportMetricsError", "remotee-navigation-change"} {
+	for _, bridge := range []string{"RemoteeNotifications?.notifyChat", "RemoteeNotifications?.reportDocker", "RemoteeNotifications?.reportMetrics", "RemoteeNotifications?.reportMetricsError"} {
 		if !strings.Contains(legacyApp, bridge) {
 			t.Errorf("legacy compatibility bridge missing %q", bridge)
 		}
@@ -422,6 +502,7 @@ func TestDashboardIsOwnedByReactQuery(t *testing.T) {
 	telemetry := readUIFile(t, filepath.Join(root, "src", "features", "dashboard", "components"), "TelemetryPanels.tsx")
 	api := readUIFile(t, filepath.Join(root, "src", "features", "dashboard"), "dashboard-api.ts")
 	bridge := readUIFile(t, filepath.Join(root, "src", "features", "dashboard"), "dashboard-bridge.tsx")
+	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacy := readUIFile(t, uiRootForTest(t), "app.js")
 
 	for _, marker := range []string{"useQuery", "data-react-dashboard=\"true\"", "GaugeCard id=\"cpu\"", "GaugeCard id=\"memory\"", "GaugeCard id=\"disk-load\"", "GaugeCard id=\"disk-use\"", "MetricChart kind=\"resource\"", "dashboard-memory-value", "dashboard-disk-load-value", "dashboard-disk-use-value"} {
@@ -444,9 +525,9 @@ func TestDashboardIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Dashboard bridge missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'dashboard'", "mountReactScreen(screenRoot, state.user)", "RemoteeReactScreens?.unmountDashboard", "RemoteeReactScreens?.refreshDashboard"} {
-		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy route bridge missing %q", marker)
+	for _, marker := range []string{"case 'dashboard': adapter.mountDashboard", "case 'dashboard': adapter.unmountDashboard", "case 'dashboard': await adapter.refreshDashboard"} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("React Dashboard lifecycle missing %q", marker)
 		}
 	}
 	for _, forbidden := range []string{"/assets/screens/dashboard.html", "/assets/dashboard.css", "function loadDashboard()", "function renderDashboardOperations()", "function loadSystemMetrics()"} {
@@ -464,6 +545,7 @@ func TestContainersDomainIsOwnedByReactQuery(t *testing.T) {
 	bridge := readUIFile(t, featureRoot, "containers-bridge.tsx")
 	editor := readUIFile(t, featureRoot, "StackEditorModal.tsx")
 	detail := readUIFile(t, featureRoot, "StackDetailModal.tsx")
+	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacy := readUIFile(t, uiRootForTest(t), "app.js")
 
 	for _, marker := range []string{"useQuery", "data-react-containers=\"true\"", "StackWorkspace", "ContainerWorkspace", "ImageWorkspace", "StackEditorModal", "StackDetailModal"} {
@@ -491,9 +573,14 @@ func TestContainersDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("React Stack detail missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'containers'", "RemoteeReactScreens?.unmountContainers", "RemoteeReactScreens?.refreshContainers", "mountReactScreen(screenRoot, state.user)", "RemoteeReactScreens?.runContainerAction", "requestSecurityReauthentication: requestSecurityReauthenticationBridge"} {
+	for _, marker := range []string{"case 'containers': adapter.mountContainers", "case 'containers': adapter.unmountContainers", "case 'containers': await adapter.refreshContainers"} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("React Containers lifecycle missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"RemoteeReactScreens?.runContainerAction", "requestSecurityReauthentication: requestSecurityReauthenticationBridge"} {
 		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Containers route bridge missing %q", marker)
+			t.Errorf("legacy Containers compatibility bridge missing %q", marker)
 		}
 	}
 	for _, forbidden := range []string{"/assets/screens/containers.html", "/assets/docker-operations.css", "function renderStacks()", "function loadStacks()", "function renderContainers()", "function loadContainers()", "function renderImages()", "function loadImages()", "function openStackEditor()", "function openStackDetail()"} {
@@ -516,6 +603,7 @@ func TestChatDomainIsOwnedByReactQuery(t *testing.T) {
 	timeline := readUIFile(t, componentsRoot, "MessageTimeline.tsx")
 	quick := readUIFile(t, componentsRoot, "ChatQuickCenter.tsx")
 	typing := readUIFile(t, hooksRoot, "useChatTyping.ts")
+	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readUIFile(t, legacyRoot, "app.js")
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
@@ -561,9 +649,14 @@ func TestChatDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("React Chat typing lifecycle missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'chat'", "RemoteeReactScreens?.unmountChat", "RemoteeReactScreens?.refreshChat", "notifyChat:", "RemoteeNotifications?.notifyChat"} {
+	for _, marker := range []string{"case 'chat': adapter.mountChat", "case 'chat': adapter.unmountChat", "case 'chat': await adapter.refreshChat"} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("React Chat lifecycle missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"notifyChat:", "RemoteeNotifications?.notifyChat"} {
 		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Chat bridge missing %q", marker)
+			t.Errorf("legacy Chat compatibility bridge missing %q", marker)
 		}
 	}
 	for _, forbidden := range []string{"/assets/screens/chat.html", "/assets/chat.js", "stopChatPolling", "startChatPolling", "loadChat()", "openChatPip(", "startDirectChat("} {
@@ -594,6 +687,7 @@ func TestMembersDirectoryIsOwnedByReactQuery(t *testing.T) {
 	grid := readUIFile(t, filepath.Join(featureRoot, "components"), "MemberGrid.tsx")
 	hook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useMembers.ts")
 	actions := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useMemberActions.ts")
+	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readUIFile(t, legacyRoot, "app.js")
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css")
@@ -638,9 +732,14 @@ func TestMembersDirectoryIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Members friendship mutation hook missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'members'", "RemoteeReactScreens?.unmountMembers", "RemoteeReactScreens?.refreshMembers", "RemoteeReactScreens?.mountMembers", "openProfile:", "refreshFriends:"} {
+	for _, marker := range []string{"case 'members': adapter.mountMembers", "case 'members': adapter.unmountMembers", "case 'members': await adapter.refreshMembers"} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("React Members lifecycle missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"openProfile:", "refreshFriends:"} {
 		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Members bridge missing %q", marker)
+			t.Errorf("legacy Members compatibility bridge missing %q", marker)
 		}
 	}
 	for _, forbidden := range []string{"/assets/screens/members.html", "function renderMembers()", "function loadMembers()", "state.members", "#member-search"} {
@@ -671,6 +770,7 @@ func TestProfileDomainIsOwnedByReactQuery(t *testing.T) {
 	profileHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useProfile.ts")
 	mediaHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useProfileMedia.ts")
 	friendHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useProfileFriendship.ts")
+	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readUIFile(t, legacyRoot, "app.js")
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css") + readUIFile(t, legacyRoot, "shell.css")
@@ -725,9 +825,14 @@ func TestProfileDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Profile friendship hook missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'profile'", "RemoteeReactScreens?.unmountProfile", "RemoteeReactScreens?.refreshProfile", "mountProfile?.(container, user, Number(state.profileId)", "syncCurrentUser:", "sidebarName.textContent = state.user.displayName", "syncCurrentUserAvatar()"} {
+	for _, marker := range []string{"case 'profile': adapter.mountProfile", "case 'profile': adapter.unmountProfile", "case 'profile': await adapter.refreshProfile"} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("React Profile lifecycle missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"syncCurrentUser:", "sidebarName.textContent = state.user.displayName", "syncCurrentUserAvatar()"} {
 		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Profile bridge missing %q", marker)
+			t.Errorf("legacy Profile compatibility bridge missing %q", marker)
 		}
 	}
 	for _, forbidden := range []string{"/assets/screens/profile.html", "function renderProfile(", "function loadProfile(", "function saveProfile(", "function changeOwnPassword(", "profileMediaBusy", "state.profile =", "state.profile?."} {
@@ -760,6 +865,7 @@ func TestAccessControlDomainIsOwnedByReactQuery(t *testing.T) {
 	userEditor := readUIFile(t, filepath.Join(featureRoot, "components"), "UserEditorDialog.tsx")
 	siteEditor := readUIFile(t, filepath.Join(featureRoot, "components"), "SiteEditorDialog.tsx")
 	css := readUIFile(t, featureRoot, "access.css")
+	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readUIFile(t, legacyRoot, "app.js")
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css")
@@ -819,9 +925,9 @@ func TestAccessControlDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Access site editor missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'access'", "RemoteeReactScreens?.unmountAccess", "RemoteeReactScreens?.refreshAccess", "window.RemoteeReactScreens?.mountAccess"} {
-		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Access bridge missing %q", marker)
+	for _, marker := range []string{"case 'users': adapter.mountAccess", "case 'users': adapter.unmountAccess", "case 'users': await adapter.refreshAccess"} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("React Access lifecycle missing %q", marker)
 		}
 	}
 	for _, forbidden := range []string{"/assets/screens/users.html", "loadAccessControl", "state.users", "state.sites", "openUserModal", "saveUser(", "deleteUser(", "openSiteModal", "saveSite(", "deleteSite(", "#user-form", "#site-form"} {
@@ -859,6 +965,7 @@ func TestActivityDomainIsOwnedByReactQuery(t *testing.T) {
 	integrity := readUIFile(t, filepath.Join(featureRoot, "components"), "IntegrityBanner.tsx")
 	css := readUIFile(t, featureRoot, "activity.css")
 	dashboard := readUIFile(t, filepath.Join(root, "src", "features", "dashboard"), "DashboardPage.tsx")
+	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readUIFile(t, legacyRoot, "app.js")
 	storageCSS := readUIFile(t, legacyRoot, "storage-workspace.css")
@@ -912,10 +1019,13 @@ func TestActivityDomainIsOwnedByReactQuery(t *testing.T) {
 	if !strings.Contains(dashboard, `data-screen="activity"`) {
 		t.Fatal("Dashboard must retain the admin Activity route action")
 	}
-	for _, marker := range []string{"reactScreen: 'activity'", "RemoteeReactScreens?.unmountActivity", "RemoteeReactScreens?.refreshActivity", "window.RemoteeReactScreens?.mountActivity", "openAudit: async () => navigate('activity')"} {
-		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Activity bridge missing %q", marker)
+	for _, marker := range []string{"case 'activity': adapter.mountActivity", "case 'activity': adapter.unmountActivity", "case 'activity': await adapter.refreshActivity"} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("React Activity lifecycle missing %q", marker)
 		}
+	}
+	if !strings.Contains(legacy, "openAudit: async () => navigate('activity')") {
+		t.Error("legacy command bridge must retain the Activity route action")
 	}
 	for _, forbidden := range []string{"/assets/screens/activity.html", "/assets/audit-workspace.js", "/assets/activity-storage.css", "loadAudit", "renderAudit", "openAuditDetail", "closeAuditDetail", "state.auditEvents", "audit-detail-drawer", "audit-category-filter"} {
 		if strings.Contains(legacy, forbidden) {
@@ -962,6 +1072,7 @@ func TestSettingsDomainIsOwnedByReactQuery(t *testing.T) {
 	monitoring := readUIFile(t, filepath.Join(featureRoot, "components"), "MonitoringSettings.tsx")
 	account := readUIFile(t, filepath.Join(featureRoot, "components"), "AccountSettings.tsx")
 	css := readUIFile(t, featureRoot, "settings.css")
+	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readUIFile(t, legacyRoot, "app.js")
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css")
@@ -1004,9 +1115,14 @@ func TestSettingsDomainIsOwnedByReactQuery(t *testing.T) {
 			}
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'settings'", "RemoteeReactScreens?.unmountSettings", "RemoteeReactScreens?.refreshSettings", "window.RemoteeReactScreens?.mountSettings", "getUiSettings", "previewUiSettings", "RemoteePreferences?.get", "RemoteePreferences?.preview"} {
+	for _, marker := range []string{"case 'settings': adapter.mountSettings", "case 'settings': adapter.unmountSettings", "case 'settings': await adapter.refreshSettings"} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("React Settings lifecycle missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"getUiSettings", "previewUiSettings", "RemoteePreferences?.get", "RemoteePreferences?.preview"} {
 		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Settings bridge missing %q", marker)
+			t.Errorf("legacy Settings compatibility bridge missing %q", marker)
 		}
 	}
 	for _, forbidden := range []string{"template: '/assets/screens/settings.html'", "loadSettingsWorkspace", "syncSettingsControls", "settingsSaveState", "resetLocalSettings", "stopSettingsSectionNavigation", "initSettingsSectionNavigation", "updateUiSetting("} {
@@ -1047,6 +1163,7 @@ func TestSecurityDomainIsOwnedByReactQuery(t *testing.T) {
 	vaultPanel := readUIFile(t, filepath.Join(featureRoot, "components"), "VaultPanel.tsx")
 	auditPanel := readUIFile(t, filepath.Join(featureRoot, "components"), "AuditIntegrityPanel.tsx")
 	css := readUIFile(t, featureRoot, "security.css")
+	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readUIFile(t, legacyRoot, "app.js")
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
@@ -1114,10 +1231,13 @@ func TestSecurityDomainIsOwnedByReactQuery(t *testing.T) {
 			}
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'security'", "RemoteeReactScreens?.unmountSecurity", "RemoteeReactScreens?.refreshSecurity", "window.RemoteeReactScreens?.mountSecurity", "RemoteeReactSecurity?.requestReauthentication"} {
-		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Security compatibility bridge missing %q", marker)
+	for _, marker := range []string{"case 'security': adapter.mountSecurity", "case 'security': adapter.unmountSecurity", "case 'security': await adapter.refreshSecurity"} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("React Security lifecycle missing %q", marker)
 		}
+	}
+	if !strings.Contains(legacy, "RemoteeReactSecurity?.requestReauthentication") {
+		t.Error("legacy compatibility bridge must retain React security re-auth delegation")
 	}
 	for _, forbidden := range []string{"template: '/assets/screens/security.html'", "/assets/security-center.js", "/assets/security-access.css", "loadSecurityCenter", "renderSecuritySessions", "submitSecurityReauth", "closeSecurityReauth", "securitySessions", "securityAuditIntegrity"} {
 		if strings.Contains(legacy, forbidden) || strings.Contains(vite, forbidden) {
@@ -1201,6 +1321,7 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	sharingOverlays := readUIFile(t, filepath.Join(sharingRoot, "components"), "SharingOverlays.tsx")
 	createShare := readUIFile(t, filepath.Join(sharingRoot, "components"), "CreateShareDialog.tsx")
 	shareHistory := readUIFile(t, filepath.Join(sharingRoot, "components"), "ShareHistoryDialog.tsx")
+	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readUIFile(t, legacyRoot, "app.js")
 	vite := readUIFile(t, root, "vite.config.ts")
@@ -1320,9 +1441,14 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 			t.Fatal("React Files and sharing flows must be expressed as TSX components")
 		}
 	}
-	for _, marker := range []string{"reactScreen: 'files'", "RemoteeReactScreens?.unmountFiles", "RemoteeReactScreens?.refreshFiles", "RemoteeReactScreens?.navigateFiles", "syncFilesState"} {
+	for _, marker := range []string{"case 'files': adapter.mountFiles", "case 'files': adapter.unmountFiles", "case 'files': await adapter.refreshFiles"} {
+		if !strings.Contains(lifecycle, marker) {
+			t.Errorf("React Files lifecycle missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"RemoteeReactScreens?.refreshFiles", "RemoteeReactScreens?.navigateFiles", "syncFilesState"} {
 		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy Files route bridge missing %q", marker)
+			t.Errorf("legacy Files compatibility bridge missing %q", marker)
 		}
 	}
 	for _, forbidden := range []string{
@@ -1693,6 +1819,7 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 	privateDrive := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "private-drive", "hooks"), "usePrivateDrive.ts")
 	sharing := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "sharing", "hooks"), "useFileSharing.ts")
 	sharingAPI := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "sharing"), "sharing-api.ts")
+	filesCSS := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files"), "files.css")
 	if strings.Contains(app, "function loadSecurityCenter()") || strings.Contains(app, "function enhanceFilesScreen()") || strings.Contains(app, "RemoteePrivateDrive") {
 		t.Fatal("domain implementations must not move back into app.js")
 	}
@@ -1709,11 +1836,11 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 	if !strings.Contains(sharingAPI, "/api/file-shares") {
 		t.Fatal("typed React sharing API must own /api/file-shares")
 	}
-	if !strings.Contains(app, "/assets/storage-workspace.css") {
-		t.Error("app.js screen manifest missing lazy storage compatibility stylesheet")
+	if !strings.Contains(filesCSS, "@import '../../../legacy/storage-workspace.css';") {
+		t.Error("React Files bundle must import the storage compatibility stylesheet")
 	}
-	if strings.Contains(index, "/assets/storage-workspace.css") {
-		t.Error("index.html must not eagerly load storage compatibility stylesheet")
+	if strings.Contains(app, "/assets/storage-workspace.css") || strings.Contains(index, "/assets/storage-workspace.css") {
+		t.Error("storage compatibility stylesheet must be owned by the React Files bundle")
 	}
 	for _, forbidden := range []string{
 		"/assets/private-drive.js", "/assets/private-drive.css", "/assets/screens/files.html",
@@ -1724,9 +1851,9 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 			t.Errorf("retired domain asset or runtime ownership must not be referenced: %q", forbidden)
 		}
 	}
-	for _, marker := range []string{"function loadScreenStyle", "function loadScreenScript", "ensureScreenStyles(screen)", "ensureScreenScripts(screen)"} {
-		if !strings.Contains(app, marker) {
-			t.Errorf("app.js missing screen asset lifecycle marker %q", marker)
+	for _, forbidden := range []string{"function loadScreenStyle", "function loadScreenScript", "ensureScreenStyles(screen)", "ensureScreenScripts(screen)"} {
+		if strings.Contains(app, forbidden) {
+			t.Errorf("app.js still owns retired screen asset lifecycle %q", forbidden)
 		}
 	}
 }

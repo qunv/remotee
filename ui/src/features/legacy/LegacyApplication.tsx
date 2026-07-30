@@ -20,6 +20,7 @@ import {
   unmountContainers,
 } from '../containers/containers-bridge';
 import { AuthenticatedShell } from '../shell/AuthenticatedShell';
+import type { ScreenLifecycleAdapter } from '../shell/screen-lifecycle';
 import { ApiError, authApi, type RemoteeUser } from '../../lib/api';
 import { requestSecurityReauthentication } from '../security/security-reauth';
 import { FeedbackProvider } from '../feedback/FeedbackProvider';
@@ -29,6 +30,48 @@ const legacyScripts = [
   '/assets/i18n.js',
   '/assets/app.js',
 ] as const;
+
+const reactScreens: ScreenLifecycleAdapter = Object.freeze({
+  mountDashboard,
+  unmountDashboard,
+  refreshDashboard,
+  mountContainers,
+  unmountContainers,
+  refreshContainers,
+  focusContainer,
+  openStack,
+  runContainerAction,
+  mountFiles,
+  unmountFiles,
+  refreshFiles,
+  navigateFiles,
+  previewFile,
+  shareFile,
+  mountChat,
+  unmountChat,
+  refreshChat,
+  openChatConversation,
+  openChatPip,
+  startDirectChat,
+  mountMembers,
+  unmountMembers,
+  refreshMembers,
+  mountProfile,
+  unmountProfile,
+  refreshProfile,
+  mountAccess,
+  unmountAccess,
+  refreshAccess,
+  mountActivity,
+  unmountActivity,
+  refreshActivity,
+  mountSettings,
+  unmountSettings,
+  refreshSettings,
+  mountSecurity,
+  unmountSecurity,
+  refreshSecurity,
+});
 
 function extractLegacySurfaces(source: string): string {
   const documentNode = new DOMParser().parseFromString(source, 'text/html');
@@ -88,59 +131,9 @@ export function LegacyApplication() {
 
   useEffect(() => {
     window.RemoteeReactSecurity = { requestReauthentication: requestSecurityReauthentication };
-    window.RemoteeReactScreens = {
-      mountDashboard,
-      unmountDashboard,
-      refreshDashboard,
-      mountContainers,
-      unmountContainers,
-      refreshContainers,
-      focusContainer,
-      openStack,
-      runContainerAction,
-      mountFiles,
-      unmountFiles,
-      refreshFiles,
-      navigateFiles,
-      previewFile,
-      shareFile,
-      mountChat,
-      unmountChat,
-      refreshChat,
-      openChatConversation,
-      openChatPip,
-      startDirectChat,
-      mountMembers,
-      unmountMembers,
-      refreshMembers,
-      mountProfile,
-      unmountProfile,
-      refreshProfile,
-      mountAccess,
-      unmountAccess,
-      refreshAccess,
-      mountActivity,
-      unmountActivity,
-      refreshActivity,
-      mountSettings,
-      unmountSettings,
-      refreshSettings,
-      mountSecurity,
-      unmountSecurity,
-      refreshSecurity,
-    };
+    window.RemoteeReactScreens = reactScreens;
     return () => {
-      unmountDashboard();
-      unmountContainers();
-      unmountFiles();
-      unmountChat();
-      unmountMembers();
-      unmountProfile();
-      unmountAccess();
-      unmountActivity();
-      unmountSettings();
-      unmountSecurity();
-      delete window.RemoteeReactScreens;
+      if (window.RemoteeReactScreens === reactScreens) delete window.RemoteeReactScreens;
       delete window.RemoteeReactSecurity;
     };
   }, []);
@@ -186,7 +179,7 @@ export function LegacyApplication() {
 
   return (
     <FeedbackProvider>
-      <AuthenticatedShell user={sessionQuery.data.user} />
+      <AuthenticatedShell user={sessionQuery.data.user} screens={reactScreens} />
       <div data-react-legacy-surfaces dangerouslySetInnerHTML={{ __html: legacySurfaces }} />
     </FeedbackProvider>
   );

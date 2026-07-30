@@ -146,12 +146,23 @@ const dashboard = await waitFor(`(() => {
     gauges: root.querySelectorAll('[id^="gauge-"][id$="-value"]').length,
     reactQueryStatus: root.querySelector('.react-dashboard-toolbar .muted')?.textContent || '',
     legacyDashboardRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/screens/dashboard.html')),
+    legacyStorageCssRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/storage-workspace.css')),
+    navigationAdapter: Boolean(window.RemoteeNavigation),
+    route: window.RemoteeNavigation?.getRoute?.().screen || '',
+    activeCount: document.querySelectorAll('.nav-item.active').length,
+    activeScreen: document.querySelector('.nav-item.active')?.dataset.screen || '',
+    ariaCurrent: document.querySelector('.nav-item[data-screen="dashboard"]')?.getAttribute('aria-current') || '',
     title: document.querySelector('#page-title')?.textContent || ''
   };
 })()`, 'dashboard shell');
-if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.legacyContainsShell || !dashboard.dashboardMounted || dashboard.gauges !== 4 || dashboard.legacyDashboardRequested || !dashboard.reactQueryStatus.includes('React Query')) {
+if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.legacyContainsShell || !dashboard.dashboardMounted || dashboard.gauges !== 4 || dashboard.legacyDashboardRequested || dashboard.legacyStorageCssRequested || !dashboard.reactQueryStatus.includes('React Query') || !dashboard.navigationAdapter || dashboard.route !== 'dashboard' || dashboard.activeCount !== 1 || dashboard.activeScreen !== 'dashboard' || dashboard.ariaCurrent !== 'page' || !dashboard.title) {
   throw new Error(`Dashboard shell invalid: ${JSON.stringify(dashboard)}`);
 }
+await evaluate(`(() => {
+  window.__remoteeNavigationEvents=[];
+  window.addEventListener('remotee-navigation-change',(event)=>window.__remoteeNavigationEvents.push(event.detail?.screen||''));
+  return true;
+})()`);
 
 const preferences = await waitFor(`(() => {
   if(!window.RemoteePreferences)return null;
@@ -189,10 +200,16 @@ const containers = await waitFor(`(() => {
     containers: Number(page.querySelector('#container-count')?.textContent || 0),
     images: Number(page.querySelector('#image-count')?.textContent || 0),
     legacyContainersRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/screens/containers.html')),
-    legacyDockerCssRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/docker-operations.css'))
+    legacyDockerCssRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/docker-operations.css')),
+    route: window.RemoteeNavigation?.getRoute?.().screen || '',
+    activeCount: document.querySelectorAll('.nav-item.active').length,
+    activeScreen: document.querySelector('.nav-item.active')?.dataset.screen || '',
+    ariaCurrent: document.querySelector('[data-screen="containers"]')?.getAttribute('aria-current') || '',
+    title: document.querySelector('#page-title')?.textContent || '',
+    navigationEvents: [...(window.__remoteeNavigationEvents||[])]
   };
 })()`, 'React Containers screen');
-if (!containers.mounted || containers.tabs !== 3 || containers.legacyContainersRequested || containers.legacyDockerCssRequested) {
+if (!containers.mounted || containers.tabs !== 3 || containers.legacyContainersRequested || containers.legacyDockerCssRequested || containers.route !== 'containers' || containers.activeCount !== 1 || containers.activeScreen !== 'containers' || containers.ariaCurrent !== 'page' || !containers.title.includes('Docker') || JSON.stringify(containers.navigationEvents) !== JSON.stringify(['containers'])) {
   throw new Error(`Containers screen invalid: ${JSON.stringify(containers)}`);
 }
 const notificationHealthPolling = await waitFor(`window.__notificationHealthRequests.some((url)=>/\\/api\\/dashboard(?:\\?|$)/.test(url))
@@ -231,9 +248,30 @@ await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape
 await waitFor(`!document.querySelector('#stack-editor-form')`, 'stack editor Escape close');
 
 await evaluate(`history.back(); true`);
-await waitFor(`location.pathname === '/dashboard'
-  && document.querySelector('#screen-root')?.getAttribute('aria-busy') === 'false'
-  && Boolean(document.querySelector('[data-react-dashboard="true"]'))`, 'browser Back navigation');
+const back = await waitFor(`(() => {
+  if(location.pathname!=='/dashboard'||document.querySelector('#screen-root')?.getAttribute('aria-busy')!=='false'||!document.querySelector('[data-react-dashboard="true"]'))return null;
+  const events=[...(window.__remoteeNavigationEvents||[])];
+  const result={route:window.RemoteeNavigation?.getRoute?.().screen||'',activeCount:document.querySelectorAll('.nav-item.active').length,activeScreen:document.querySelector('.nav-item.active')?.dataset.screen||'',ariaCurrent:document.querySelector('.nav-item[data-screen="dashboard"]')?.getAttribute('aria-current')||'',title:document.querySelector('#page-title')?.textContent||'',events};
+  return events.length===2?result:null;
+})()`, 'browser Back navigation');
+if(back.route!=='dashboard'||back.activeCount!==1||back.activeScreen!=='dashboard'||back.ariaCurrent!=='page'||!back.title||JSON.stringify(back.events)!==JSON.stringify(['containers','dashboard']))throw new Error(`Back navigation invalid: ${JSON.stringify(back)}`);
+
+await evaluate(`history.forward(); true`);
+const forward = await waitFor(`(() => {
+  if(location.pathname!=='/containers'||document.querySelector('#screen-root')?.getAttribute('aria-busy')!=='false'||!document.querySelector('[data-react-containers="true"]'))return null;
+  const events=[...(window.__remoteeNavigationEvents||[])];
+  const result={route:window.RemoteeNavigation?.getRoute?.().screen||'',activeCount:document.querySelectorAll('.nav-item.active').length,activeScreen:document.querySelector('.nav-item.active')?.dataset.screen||'',ariaCurrent:document.querySelector('[data-screen="containers"]')?.getAttribute('aria-current')||'',title:document.querySelector('#page-title')?.textContent||'',events};
+  return events.length===3?result:null;
+})()`, 'browser Forward navigation');
+if(forward.route!=='containers'||forward.activeCount!==1||forward.activeScreen!=='containers'||forward.ariaCurrent!=='page'||!forward.title.includes('Docker')||JSON.stringify(forward.events)!==JSON.stringify(['containers','dashboard','containers']))throw new Error(`Forward navigation invalid: ${JSON.stringify(forward)}`);
+
+await evaluate(`history.back(); true`);
+const backAgain = await waitFor(`(() => {
+  if(location.pathname!=='/dashboard'||document.querySelector('#screen-root')?.getAttribute('aria-busy')!=='false'||!document.querySelector('[data-react-dashboard="true"]'))return null;
+  const events=[...(window.__remoteeNavigationEvents||[])];
+  return events.length===4?{route:window.RemoteeNavigation?.getRoute?.().screen||'',activeScreen:document.querySelector('.nav-item.active')?.dataset.screen||'',events}:null;
+})()`, 'browser Back navigation restore');
+if(backAgain.route!=='dashboard'||backAgain.activeScreen!=='dashboard'||JSON.stringify(backAgain.events)!==JSON.stringify(['containers','dashboard','containers','dashboard']))throw new Error(`Back restore invalid: ${JSON.stringify(backAgain)}`);
 
 const friends = await waitFor(`(() => {
   const sidebar=document.querySelector('#friends-sidebar[data-react-friends="true"]');
@@ -499,6 +537,6 @@ const sessionStatus = await evaluate(`fetch('/api/auth/me', {credentials:'same-o
 if (sessionStatus !== 401) throw new Error(`Logout session status is ${sessionStatus}, want 401`);
 if (browserErrors.length) throw new Error(`Browser runtime errors: ${browserErrors.join(' | ')}`);
 
-process.stdout.write(`${JSON.stringify({ dashboard, preferences, containers, notificationHealthPolling, friendsPolling, friends, friendsQuick, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), back: true, themeBefore, themeAfter, themeState, logout: true })}\n`);
+process.stdout.write(`${JSON.stringify({ dashboard, preferences, containers, navigation: {back, forward, backAgain}, notificationHealthPolling, friendsPolling, friends, friendsQuick, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), themeBefore, themeAfter, themeState, logout: true })}\n`);
 socket.close();
 NODE

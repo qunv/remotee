@@ -1,4 +1,4 @@
-const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba' };
+const state = { user: null, screen: 'dashboard', mountedScreen: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba' };
 let redirectingToLogin = false;
 let fileInfoState = null;
 let fileInfoRequestVersion = 0;
@@ -57,28 +57,6 @@ function domainModalIsPresent(id) {
 const tr = (key, params = {}, options = {}) => window.RemoteeI18n?.t(key, params, options) ?? options.defaultValue ?? key;
 const localizeText = (value) => window.RemoteeI18n?.legacy(value) ?? String(value ?? '');
 const currentLocale = () => window.RemoteeI18n?.getLocale?.() || Intl.DateTimeFormat().resolvedOptions().locale;
-const screenDefinitions = {
-  dashboard: {
-    kickerKey: 'screen.dashboard.kicker', titleKey: 'screen.dashboard.title', path: '/dashboard', reactScreen: 'dashboard'
-  },
-  containers: {
-    kickerKey: 'screen.containers.kicker', titleKey: 'screen.containers.title', path: '/containers', reactScreen: 'containers'
-  },
-  files: {
-    kickerKey: 'screen.files.kicker', titleKey: 'screen.files.title', path: '/files', reactScreen: 'files',
-    styles: ['/assets/storage-workspace.css?v=20260730-01']
-  },
-  chat: { kickerKey: 'screen.chat.kicker', titleKey: 'screen.chat.title', path: '/chat', reactScreen: 'chat' },
-  members: { kickerKey: 'screen.members.kicker', titleKey: 'screen.members.title', path: '/members', reactScreen: 'members' },
-  users: { kickerKey: 'screen.users.kicker', titleKey: 'screen.users.title', path: '/users', reactScreen: 'access' },
-  activity: { kickerKey: 'screen.activity.kicker', titleKey: 'screen.activity.title', path: '/activity', reactScreen: 'activity' },
-  profile: { kickerKey: 'screen.profile.kicker', titleKey: 'screen.profile.title', path: '/profile', reactScreen: 'profile' },
-  settings: { kickerKey: 'screen.settings.kicker', titleKey: 'screen.settings.title', path: '/settings', reactScreen: 'settings' },
-  security: { kickerKey: 'screen.security.kicker', titleKey: 'screen.security.title', path: '/security', reactScreen: 'security' }
-};
-const screenTemplates = new Map();
-const screenStylePromises = new Map();
-const screenScriptPromises = new Map();
 const transferStateStorageKey = 'remotee-transfer-state';
 const fileViewStorageKey = 'remotee-file-view';
 const transferStateMaxAgeMs = 30 * 60 * 1000;
@@ -324,7 +302,6 @@ function showLogin() {
   stopFileVolumePolling();
   state.user = null;
   state.mountedScreen = null;
-  state.screenVersion += 1;
   const currentPath = `${window.location.pathname}${window.location.search}`;
   const next = /^\/(?:dashboard|containers|files|chat|members|users|activity|profile|settings|security)(?:\?|$)/.test(currentPath)
     ? `?next=${encodeURIComponent(currentPath)}`
@@ -337,15 +314,49 @@ function applyRoleVisibility() {
   $$('.admin-only').forEach((item) => item.classList.toggle('hidden', !isAdmin));
 }
 
+function syncLegacyRoute(route) {
+  if (!route) return;
+  state.screen = route.screen || 'dashboard';
+  state.mountedScreen = state.screen;
+  if (state.screen === 'files') {
+    state.filePath = normalizeFilePath(route.filePath || '');
+    state.fileVolumeId = route.fileVolumeId || 'samba';
+  }
+}
+
+async function beforeUnmountLegacyScreen(screen) {
+  stopFileVolumePolling();
+  if (screen === 'files') {
+    closeFileActionMenu();
+    await closeTextEditor(true);
+    closeImageViewer();
+    await closeVideoViewer();
+    closeFileMovePicker();
+    closeFileInfoModal();
+    document.body.classList.remove('private-drive-dialog-open');
+  }
+  document.querySelectorAll('#screen-root [data-modal-host]').forEach((host) => {
+    window.RemoteeModalHost?.closeHost?.(host, { restoreFocus: false });
+  });
+  state.mountedScreen = null;
+}
+
+async function handleLegacyLocationChange(route) {
+  syncLegacyRoute(route);
+  if (route?.screen !== 'files') return;
+  const legacyFileBrowser = !document.querySelector('[data-react-files="true"]') || route.fileVolumeId === 'client';
+  if (legacyFileBrowser) await openDirectory(route.filePath || '', { history: 'none' });
+}
+
 async function showApp(user) {
   state.user = user;
 
   $('#boot-screen')?.classList.add('hidden');
-  $('#app-shell').classList.remove('hidden');
+  $('#app-shell')?.classList.remove('hidden');
   syncWorkspaceContext();
   window.RemoteeFriends?.closePanels?.();
-  $('#sidebar-name').textContent = user.displayName;
-  $('#sidebar-role').textContent = roleLabel(user.role);
+  if ($('#sidebar-name')) $('#sidebar-name').textContent = user.displayName;
+  if ($('#sidebar-role')) $('#sidebar-role').textContent = roleLabel(user.role);
   syncCurrentUserAvatar();
   applyRoleVisibility();
   const returnPath = new URLSearchParams(window.location.search).get('next') || '';
@@ -353,41 +364,12 @@ async function showApp(user) {
     window.location.replace(returnPath);
     return;
   }
-  const requestedScreen = screenFromPath(window.location.pathname);
-  const screen = requestedScreen && canOpenScreen(requestedScreen) ? requestedScreen : 'dashboard';
-  const isCanonicalPath = window.location.pathname === screenDefinitions[screen].path;
-  const navigationOptions = { history: requestedScreen === screen && isCanonicalPath ? 'none' : 'replace' };
-  if (screen === 'profile') navigationOptions.profileId = profileIdFromLocation() || user.id;
-  if (screen === 'files') {
-    navigationOptions.filePath = filePathFromLocation();
-    navigationOptions.fileVolumeId = fileVolumeFromLocation();
-  }
-  await navigate(screen, navigationOptions);
-}
-
-function screenFromPath(pathname) {
-  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  if (normalizedPath === '/') return 'dashboard';
-  return Object.keys(screenDefinitions).find((screen) => screenDefinitions[screen].path === normalizedPath) || null;
-}
-
-function profileIdFromLocation() {
-  const value = Number(new URLSearchParams(window.location.search).get('id'));
-  return Number.isSafeInteger(value) && value > 0 ? value : null;
+  syncLegacyRoute(window.RemoteeNavigation?.getRoute?.());
+  mountFileViewerControls();
 }
 
 function normalizeFilePath(path = '') {
   return String(path || '').replace(/^\/+|\/+$/g, '');
-}
-
-function filePathFromLocation() {
-  const value = new URLSearchParams(window.location.search).get('path');
-  return normalizeFilePath(value || '');
-}
-
-function fileVolumeFromLocation() {
-  const value = new URLSearchParams(window.location.search).get('volume') || 'samba';
-  return /^[A-Za-z0-9-]{1,80}$/.test(value) ? value : 'samba';
 }
 
 function fileLocation(path = '', volumeId = state.fileVolumeId) {
@@ -412,227 +394,23 @@ function updateFileLocation(path, historyMode = 'push') {
 }
 
 function canOpenScreen(screen) {
-  return Boolean(state.user && screenDefinitions[screen] && (!['users', 'activity'].includes(screen) || state.user.role === 'admin'));
+  return Boolean(window.RemoteeNavigation?.canOpenScreen?.(screen));
 }
 
 function isMounted(screen) {
   return state.screen === screen && state.mountedScreen === screen;
 }
 
-function hydrateScreen(screen) {
-  if (!state.user) return;
-  if (screen === 'files') mountFileViewerControls();
-}
-
-function loadScreenStyle(href) {
-  if (screenStylePromises.has(href)) return screenStylePromises.get(href);
-  const promise = new Promise((resolve, reject) => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = href;
-    link.dataset.screenAsset = 'style';
-    link.addEventListener('load', () => resolve(link), { once: true });
-    link.addEventListener('error', () => reject(new Error(`Không thể tải stylesheet ${href}.`)), { once: true });
-    document.head.append(link);
-  }).catch((error) => {
-    screenStylePromises.delete(href);
-    throw error;
-  });
-  screenStylePromises.set(href, promise);
-  return promise;
-}
-
-function loadScreenScript(src) {
-  if (screenScriptPromises.has(src)) return screenScriptPromises.get(src);
-  const promise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = src;
-    script.async = false;
-    script.dataset.screenAsset = 'script';
-    script.addEventListener('load', () => resolve(script), { once: true });
-    script.addEventListener('error', () => reject(new Error(`Không thể tải module giao diện ${src}.`)), { once: true });
-    document.head.append(script);
-  }).catch((error) => {
-    screenScriptPromises.delete(src);
-    throw error;
-  });
-  screenScriptPromises.set(src, promise);
-  return promise;
-}
-
-async function ensureScreenStyles(screen) {
-  await Promise.all((screenDefinitions[screen].styles || []).map(loadScreenStyle));
-}
-
-async function ensureScreenScripts(screen) {
-  for (const src of screenDefinitions[screen].scripts || []) await loadScreenScript(src);
-}
-
-async function unmountScreen(screen) {
-  if (!screen) return;
-  if (screen === 'dashboard') window.RemoteeReactScreens?.unmountDashboard?.();
-  if (screen === 'containers') window.RemoteeReactScreens?.unmountContainers?.();
-  if (screen === 'chat') window.RemoteeReactScreens?.unmountChat?.();
-  if (screen === 'members') window.RemoteeReactScreens?.unmountMembers?.();
-  if (screen === 'profile') window.RemoteeReactScreens?.unmountProfile?.();
-  if (screen === 'users') window.RemoteeReactScreens?.unmountAccess?.();
-  if (screen === 'activity') window.RemoteeReactScreens?.unmountActivity?.();
-  if (screen === 'settings') window.RemoteeReactScreens?.unmountSettings?.();
-  if (screen === 'security') window.RemoteeReactScreens?.unmountSecurity?.();
-  if (screen === 'files') {
-    window.RemoteeReactScreens?.unmountFiles?.();
-    closeFileActionMenu();
-    await closeTextEditor(true);
-    closeImageViewer();
-    await closeVideoViewer();
-    closeFileMovePicker();
-    closeFileInfoModal();
-    document.body.classList.remove('private-drive-dialog-open');
-  }
-  document.querySelectorAll('#screen-root [data-modal-host]').forEach((host) => {
-    window.RemoteeModalHost?.closeHost?.(host, { restoreFocus: false });
-  });
-}
-
-async function getScreenTemplate(screen) {
-  if (screenTemplates.has(screen)) return screenTemplates.get(screen);
-  const response = await fetch(screenDefinitions[screen].template, { credentials: 'same-origin', cache: 'no-store' });
-  if (!response.ok) throw new Error('Không thể tải màn hình được chọn.');
-  const template = await response.text();
-  screenTemplates.set(screen, template);
-  return template;
-}
-
 async function navigate(screen, options = {}) {
-  if (!canOpenScreen(screen)) return;
-  await unmountScreen(state.mountedScreen);
-  stopFileVolumePolling();
-  const historyMode = options.history || 'push';
-  const requestedProfileId = screen === 'profile' ? Number(options.profileId) || Number(state.user.id) : null;
-  const requestedFilePath = screen === 'files' ? normalizeFilePath(options.filePath || '') : null;
-  const requestedFileVolumeId = screen === 'files' ? String(options.fileVolumeId || state.fileVolumeId || 'samba') : null;
-  const targetPath = screen === 'profile' && requestedProfileId !== Number(state.user.id)
-    ? `${screenDefinitions[screen].path}?id=${encodeURIComponent(requestedProfileId)}`
-    : screen === 'files' ? fileLocation(requestedFilePath, requestedFileVolumeId) : screenDefinitions[screen].path;
-  const historyState = { screen, profileId: requestedProfileId, filePath: requestedFilePath, fileVolumeId: requestedFileVolumeId };
-  const currentPath = `${window.location.pathname}${window.location.search}`;
-  if (historyMode === 'replace') window.history.replaceState(historyState, '', targetPath);
-  if (historyMode === 'push' && currentPath !== targetPath) window.history.pushState(historyState, '', targetPath);
-  state.screen = screen;
-  state.profileId = requestedProfileId;
-  window.dispatchEvent(new CustomEvent('remotee-navigation-change', { detail: { screen } }));
-  if (screen === 'files') {
-    state.filePath = requestedFilePath;
-    state.fileVolumeId = requestedFileVolumeId;
-  }
-  state.mountedScreen = null;
-  const version = ++state.screenVersion;
-  $('#page-kicker').textContent = tr(screenDefinitions[screen].kickerKey);
-  $('#page-title').textContent = tr(screenDefinitions[screen].titleKey);
-  $$('.nav-item[data-screen]').forEach((item) => {
-    const isActive = item.dataset.screen === screen;
-    item.classList.toggle('active', isActive);
-    if (isActive) item.setAttribute('aria-current', 'page');
-    else item.removeAttribute('aria-current');
-  });
-  const screenRoot = $('#screen-root');
-  screenRoot.setAttribute('aria-busy', 'true');
-  screenRoot.innerHTML = `<div class="screen-loading">${escapeHtml(tr('screen.loading'))}</div>`;
-  try {
-    if (screenDefinitions[screen].reactScreen) {
-      await Promise.all([ensureScreenStyles(screen), ensureScreenScripts(screen)]);
-      if (version !== state.screenVersion || state.screen !== screen) return;
-      const mountReactScreen = screenDefinitions[screen].reactScreen === 'dashboard'
-        ? window.RemoteeReactScreens?.mountDashboard
-        : screenDefinitions[screen].reactScreen === 'containers'
-          ? window.RemoteeReactScreens?.mountContainers
-          : screenDefinitions[screen].reactScreen === 'files'
-            ? window.RemoteeReactScreens?.mountFiles
-            : screenDefinitions[screen].reactScreen === 'chat'
-              ? window.RemoteeReactScreens?.mountChat
-              : screenDefinitions[screen].reactScreen === 'members'
-                ? window.RemoteeReactScreens?.mountMembers
-                : screenDefinitions[screen].reactScreen === 'profile'
-                  ? (container, user) => window.RemoteeReactScreens?.mountProfile?.(container, user, Number(state.profileId) || Number(user.id))
-                  : screenDefinitions[screen].reactScreen === 'access'
-                    ? window.RemoteeReactScreens?.mountAccess
-                    : screenDefinitions[screen].reactScreen === 'activity'
-                      ? window.RemoteeReactScreens?.mountActivity
-                      : screenDefinitions[screen].reactScreen === 'settings'
-                        ? window.RemoteeReactScreens?.mountSettings
-                        : screenDefinitions[screen].reactScreen === 'security'
-                          ? window.RemoteeReactScreens?.mountSecurity
-                          : null;
-      if (!mountReactScreen) throw new Error('React screen bridge chưa sẵn sàng.');
-      screenRoot.innerHTML = '';
-      state.mountedScreen = screen;
-      screenRoot.setAttribute('aria-busy', 'false');
-      applyRoleVisibility();
-      mountReactScreen(screenRoot, state.user);
-      return;
-    }
-    const [template] = await Promise.all([getScreenTemplate(screen), ensureScreenStyles(screen)]);
-    if (version !== state.screenVersion || state.screen !== screen) return;
-    $('#screen-root').innerHTML = template;
-    await ensureScreenScripts(screen);
-    if (version !== state.screenVersion || state.screen !== screen) return;
-    state.mountedScreen = screen;
-    $('#screen-root').setAttribute('aria-busy', 'false');
-    applyRoleVisibility();
-    hydrateScreen(screen);
-    await refreshScreen();
-  } catch (error) {
-    if (version !== state.screenVersion) return;
-    $('#screen-root').setAttribute('aria-busy', 'false');
-    $('#screen-root').innerHTML = `<div class="notice">${escapeHtml(error.message)}</div>`;
-  }
+  return window.RemoteeNavigation?.navigate?.(screen, options) ?? false;
 }
 
 async function refreshScreen() {
-  if (!state.user || !state.mountedScreen) return;
-  const screen = state.screen;
   try {
-    if (screen === 'dashboard') {
-      await window.RemoteeReactScreens?.refreshDashboard?.();
-      return;
-    }
-    if (screen === 'containers') {
-      await window.RemoteeReactScreens?.refreshContainers?.();
-      return;
-    }
-    if (screen === 'files') {
-      await window.RemoteeReactScreens?.refreshFiles?.();
-      return;
-    }
-    if (screen === 'chat') {
-      await window.RemoteeReactScreens?.refreshChat?.();
-      return;
-    }
-    if (screen === 'users') {
-      await window.RemoteeReactScreens?.refreshAccess?.();
-      return;
-    }
-    if (screen === 'members') {
-      await window.RemoteeReactScreens?.refreshMembers?.();
-      return;
-    }
-    if (screen === 'profile') {
-      await window.RemoteeReactScreens?.refreshProfile?.();
-      return;
-    }
-    if (screen === 'activity') {
-      await window.RemoteeReactScreens?.refreshActivity?.();
-      return;
-    }
-    if (screen === 'settings') {
-      await window.RemoteeReactScreens?.refreshSettings?.();
-      return;
-    }
-    if (screen === 'security') {
-      await window.RemoteeReactScreens?.refreshSecurity?.();
-      return;
-    }
-  } catch (error) { toast(error.message); }
+    await window.RemoteeNavigation?.refresh?.();
+  } catch (error) {
+    toast(error.message);
+  }
 }
 
 function selectionIntersectsElement(element) {
@@ -1963,7 +1741,7 @@ function renderFiles() {
 
 async function loadFiles(path = state.filePath, options = {}) {
   const requestedPath = normalizeFilePath(path);
-  if (isMounted('files') && screenDefinitions.files.reactScreen === 'files') {
+  if (isMounted('files') && document.querySelector('[data-react-files="true"]')) {
     if (!options.append && requestedPath !== normalizeFilePath(state.filePath)) {
       state.filePath = requestedPath;
       window.RemoteeReactScreens?.navigateFiles?.(state.fileVolumeId || 'samba', requestedPath);
@@ -3206,12 +2984,6 @@ document.addEventListener('click', async (event) => {
   if (openStorageActions && !event.target.closest('.storage-more-actions')) openStorageActions.open = false;
   const dashboardStack = event.target.closest('[data-dashboard-stack-id]');
   if (dashboardStack) { event.preventDefault(); await openDashboardStack(Number(dashboardStack.dataset.dashboardStackId)); return; }
-  const nav = event.target.closest('[data-screen]');
-  if (nav) {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    navigate(nav.dataset.screen);
-  }
   if (isMounted('files')) {
   const legacyFileBrowser = !document.querySelector('[data-react-files="true"]') || isClientFileVolume();
   if (legacyFileBrowser) {
@@ -3490,7 +3262,8 @@ function mountFileViewerControls() {
   const fileImagePreview = $('#file-image-preview');
   const fileImageStage = $('#file-image-stage');
   const fileVideoPlayer = $('#file-video-player');
-  if (!fileImagePreview || !fileImageStage || !fileVideoPlayer) return;
+  if (!fileImagePreview || !fileImageStage || !fileVideoPlayer || fileVideoPlayer.dataset.legacyViewerMounted === 'true') return;
+  fileVideoPlayer.dataset.legacyViewerMounted = 'true';
 
   fileImagePreview.addEventListener('load', () => {
     fileImageStage.classList.remove('is-loading');
@@ -3607,44 +3380,20 @@ window.addEventListener('beforeunload', (event) => {
   }, 0);
 });
 window.addEventListener('pagehide', () => void persistVideoProgress({ force: true, keepalive: true }));
-window.addEventListener('popstate', () => {
-  if (!state.user) return;
-  const requestedScreen = screenFromPath(window.location.pathname);
-  if (requestedScreen && canOpenScreen(requestedScreen)) {
-    const filePath = requestedScreen === 'files' ? filePathFromLocation() : '';
-    if (requestedScreen === 'files' && isMounted('files')) {
-      openDirectory(filePath, { history: 'none' });
-      return;
-    }
-    const options = { history: 'none' };
-    if (requestedScreen === 'profile') options.profileId = profileIdFromLocation() || state.user.id;
-    if (requestedScreen === 'files') options.filePath = filePath;
-    navigate(requestedScreen, options);
-    return;
-  }
-  navigate('dashboard', { history: 'replace' });
-});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) void persistVideoProgress({ force: true });
 });
 
 document.addEventListener('remotee-language-change', () => {
-  const definition = screenDefinitions[state.screen];
-  if (definition) {
-    $('#page-kicker').textContent = tr(definition.kickerKey);
-    $('#page-title').textContent = tr(definition.titleKey);
-  }
   if (state.user) syncWorkspaceContext();
-  if (isMounted('settings')) void window.RemoteeReactScreens?.refreshSettings?.();
-  if (isMounted('dashboard')) void window.RemoteeReactScreens?.refreshDashboard?.();
-  if (isMounted('containers')) void window.RemoteeReactScreens?.refreshContainers?.();
-  if (isMounted('security')) void window.RemoteeReactScreens?.refreshSecurity?.();
-  if (isMounted('activity')) void window.RemoteeReactScreens?.refreshActivity?.();
-  if (isMounted('files')) void window.RemoteeReactScreens?.refreshFiles?.();
-  if (isMounted('members')) void window.RemoteeReactScreens?.refreshMembers?.();
-  if (isMounted('profile')) void window.RemoteeReactScreens?.refreshProfile?.();
-  if (isMounted('users')) void window.RemoteeReactScreens?.refreshAccess?.();
 });
+
+window.RemoteeLegacyScreenAdapter = Object.freeze({
+  beforeUnmount: beforeUnmountLegacyScreen,
+  syncRoute: syncLegacyRoute,
+  handleLocationChange: handleLegacyLocationChange
+});
+
 window.RemoteeCommandBridge = {
   api,
   toast,

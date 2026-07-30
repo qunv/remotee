@@ -82,6 +82,33 @@ interface RemoteeReactSecurity {
   requestReauthentication: () => Promise<void>;
 }
 
+interface RemoteeScreenRoute {
+  screen: 'dashboard' | 'activity' | 'containers' | 'files' | 'security' | 'users' | 'chat' | 'members' | 'profile' | 'settings';
+  profileId: number | null;
+  filePath: string;
+  fileVolumeId: string;
+}
+
+interface RemoteeNavigationOptions {
+  history?: 'push' | 'replace' | 'none';
+  profileId?: number;
+  filePath?: string;
+  fileVolumeId?: string;
+}
+
+interface RemoteeNavigationApi {
+  canOpenScreen: (screen: string) => boolean;
+  navigate: (screen: string, options?: RemoteeNavigationOptions) => Promise<boolean>;
+  refresh: () => Promise<void>;
+  getRoute: () => RemoteeScreenRoute;
+}
+
+interface RemoteeLegacyScreenAdapter {
+  beforeUnmount?: (screen: RemoteeScreenRoute['screen']) => Promise<void> | void;
+  syncRoute?: (route: RemoteeScreenRoute) => void;
+  handleLocationChange?: (route: RemoteeScreenRoute) => Promise<void> | void;
+}
+
 interface RemoteeFeedbackToastOptions {
   duration?: number;
   title?: string;
@@ -204,6 +231,8 @@ declare global {
     RemoteeLegacyBootstrap?: (user?: RemoteeScreenUser) => Promise<void>;
     RemoteeReactScreens?: RemoteeReactScreens;
     RemoteeReactSecurity?: RemoteeReactSecurity;
+    RemoteeNavigation?: RemoteeNavigationApi;
+    RemoteeLegacyScreenAdapter?: RemoteeLegacyScreenAdapter;
     RemoteeUIFeedback?: RemoteeFeedbackApi;
     RemoteeModalHost?: RemoteeModalHostApi;
     systemToast?: RemoteeFeedbackApi['toast'];

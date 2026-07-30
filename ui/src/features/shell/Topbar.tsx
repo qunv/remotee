@@ -8,6 +8,8 @@ import { screenHeadings } from './navigation';
 
 export function Topbar({ activeScreen, onOpenCommandPalette }: { activeScreen: ScreenName; onOpenCommandPalette: () => void }) {
   const heading = screenHeadings[activeScreen];
+  const kicker = window.RemoteeI18n?.t?.(heading.kickerKey, {}, { defaultValue: heading.kicker }) ?? heading.kicker;
+  const title = window.RemoteeI18n?.t?.(heading.titleKey, {}, { defaultValue: heading.title }) ?? heading.title;
   const uiPreferences = useUiPreferences();
   const dark = uiPreferences.resolvedTheme === 'dark';
   const hostname = window.location.hostname || 'remotee-server';
@@ -24,7 +26,7 @@ export function Topbar({ activeScreen, onOpenCommandPalette }: { activeScreen: S
           </span>
         </div>
         <span className="topbar-divider" aria-hidden="true" />
-        <div className="topbar-title"><p id="page-kicker" className="eyebrow">{heading.kicker}</p><h2 id="page-title">{heading.title}</h2></div>
+        <div className="topbar-title"><p id="page-kicker" className="eyebrow">{kicker}</p><h2 id="page-title">{title}</h2></div>
       </div>
 
       <button id="command-palette-trigger" className="command-palette-trigger" type="button" aria-haspopup="dialog" aria-controls="command-palette-backdrop" onClick={() => onOpenCommandPalette()}>

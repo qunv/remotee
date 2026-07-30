@@ -1,3 +1,5 @@
+@import '../../../legacy/storage-workspace.css';
+
 .react-files-page { display:grid; gap:15px; min-width:0; }
 .react-files-page .storage-header { min-height:64px; }
 .react-files-toolbar .ui-search-field { width:min(330px,32vw); }

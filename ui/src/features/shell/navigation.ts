@@ -10,8 +10,24 @@ import {
   UserCircle,
   Users,
 } from 'lucide-react';
+import type { RemoteeUser } from '../../lib/api';
 
 export type ScreenName = 'dashboard' | 'activity' | 'containers' | 'files' | 'security' | 'users' | 'chat' | 'members' | 'profile' | 'settings';
+export type NavigationHistoryMode = 'push' | 'replace' | 'none';
+
+export type ScreenRoute = {
+  screen: ScreenName;
+  profileId: number | null;
+  filePath: string;
+  fileVolumeId: string;
+};
+
+export type NavigationOptions = {
+  history?: NavigationHistoryMode;
+  profileId?: number;
+  filePath?: string;
+  fileVolumeId?: string;
+};
 
 export type NavigationItem = {
   screen: ScreenName;
@@ -74,24 +90,95 @@ export const accountNavigation: NavigationItem[] = [
   { screen: 'settings', href: '/settings', label: 'Cài đặt', translationKey: 'nav.settings', icon: Settings },
 ];
 
-export const screenHeadings: Record<ScreenName, { kicker: string; title: string }> = {
-  dashboard: { kicker: 'OVERVIEW', title: 'Tổng quan' },
-  activity: { kicker: 'ACTIVITY', title: 'Hoạt động' },
-  containers: { kicker: 'INFRASTRUCTURE', title: 'Docker' },
-  files: { kicker: 'STORAGE', title: 'Storage' },
-  security: { kicker: 'SECURITY', title: 'Security' },
-  users: { kicker: 'ACCESS', title: 'Access' },
-  chat: { kicker: 'COLLABORATION', title: 'Nhắn tin' },
-  members: { kicker: 'COLLABORATION', title: 'Thành viên' },
-  profile: { kicker: 'ACCOUNT', title: 'Hồ sơ' },
-  settings: { kicker: 'PREFERENCES', title: 'Cài đặt' },
+export const screenHeadings: Record<ScreenName, { kicker: string; kickerKey: string; title: string; titleKey: string }> = {
+  dashboard: { kicker: 'OVERVIEW', kickerKey: 'screen.dashboard.kicker', title: 'Tổng quan', titleKey: 'screen.dashboard.title' },
+  activity: { kicker: 'ACTIVITY', kickerKey: 'screen.activity.kicker', title: 'Hoạt động', titleKey: 'screen.activity.title' },
+  containers: { kicker: 'INFRASTRUCTURE', kickerKey: 'screen.containers.kicker', title: 'Docker', titleKey: 'screen.containers.title' },
+  files: { kicker: 'STORAGE', kickerKey: 'screen.files.kicker', title: 'Storage', titleKey: 'screen.files.title' },
+  security: { kicker: 'SECURITY', kickerKey: 'screen.security.kicker', title: 'Security', titleKey: 'screen.security.title' },
+  users: { kicker: 'ACCESS', kickerKey: 'screen.users.kicker', title: 'Access', titleKey: 'screen.users.title' },
+  chat: { kicker: 'COLLABORATION', kickerKey: 'screen.chat.kicker', title: 'Nhắn tin', titleKey: 'screen.chat.title' },
+  members: { kicker: 'COLLABORATION', kickerKey: 'screen.members.kicker', title: 'Thành viên', titleKey: 'screen.members.title' },
+  profile: { kicker: 'ACCOUNT', kickerKey: 'screen.profile.kicker', title: 'Hồ sơ', titleKey: 'screen.profile.title' },
+  settings: { kicker: 'PREFERENCES', kickerKey: 'screen.settings.kicker', title: 'Cài đặt', titleKey: 'screen.settings.title' },
 };
 
+const navigationItems = navigationGroups.flatMap((group) => group.items).concat(accountNavigation);
+const screenPaths = Object.freeze(Object.fromEntries(navigationItems.map((item) => [item.screen, item.href])) as Record<ScreenName, string>);
+const screenNames = new Set<ScreenName>(navigationItems.map((item) => item.screen));
+const adminOnlyScreens = new Set<ScreenName>(navigationItems.filter((item) => item.adminOnly).map((item) => item.screen));
+
+export function isScreenName(value: unknown): value is ScreenName {
+  return typeof value === 'string' && screenNames.has(value as ScreenName);
+}
+
+export function canOpenScreen(user: RemoteeUser, screen: ScreenName): boolean {
+  return !adminOnlyScreens.has(screen) || user.role === 'admin';
+}
+
+export function normalizeFilePath(path = ''): string {
+  return String(path || '').replace(/^\/+|\/+$/g, '');
+}
+
+export function screenFromPathname(pathname: string): ScreenName | null {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (normalized === '/') return 'dashboard';
+  return navigationItems.find((item) => item.href === normalized)?.screen ?? null;
+}
+
+export function routeFromLocation(user: RemoteeUser, location: Pick<Location, 'pathname' | 'search'> = window.location): ScreenRoute {
+  const requested = screenFromPathname(location.pathname);
+  const screen = requested && canOpenScreen(user, requested) ? requested : 'dashboard';
+  const search = new URLSearchParams(location.search);
+  const profileValue = Number(search.get('id'));
+  const profileId = screen === 'profile' && Number.isSafeInteger(profileValue) && profileValue > 0 ? profileValue : user.id;
+  const volumeValue = search.get('volume') || 'samba';
+  const fileVolumeId = screen === 'files' && /^[A-Za-z0-9-]{1,80}$/.test(volumeValue) ? volumeValue : 'samba';
+  return {
+    screen,
+    profileId: screen === 'profile' ? profileId : null,
+    filePath: screen === 'files' ? normalizeFilePath(search.get('path') || '') : '',
+    fileVolumeId,
+  };
+}
+
+export function routeForScreen(user: RemoteeUser, screen: ScreenName, options: NavigationOptions = {}): ScreenRoute | null {
+  if (!canOpenScreen(user, screen)) return null;
+  const profileId = Number(options.profileId);
+  const volume = String(options.fileVolumeId || 'samba');
+  return {
+    screen,
+    profileId: screen === 'profile' && Number.isSafeInteger(profileId) && profileId > 0 ? profileId : screen === 'profile' ? user.id : null,
+    filePath: screen === 'files' ? normalizeFilePath(options.filePath || '') : '',
+    fileVolumeId: screen === 'files' && /^[A-Za-z0-9-]{1,80}$/.test(volume) ? volume : 'samba',
+  };
+}
+
+export function pathForRoute(user: RemoteeUser, route: ScreenRoute): string {
+  if (route.screen === 'profile' && route.profileId && route.profileId !== user.id) {
+    return `${screenPaths.profile}?id=${encodeURIComponent(route.profileId)}`;
+  }
+  if (route.screen === 'files') {
+    const search = new URLSearchParams();
+    if (route.fileVolumeId !== 'samba') search.set('volume', route.fileVolumeId);
+    if (route.filePath) search.set('path', route.filePath);
+    return `${screenPaths.files}${search.size ? `?${search}` : ''}`;
+  }
+  return screenPaths[route.screen];
+}
+
+export function historyStateForRoute(route: ScreenRoute): ScreenRoute {
+  return { ...route };
+}
+
+export function routesEqual(left: ScreenRoute | null, right: ScreenRoute): boolean {
+  return Boolean(left
+    && left.screen === right.screen
+    && left.profileId === right.profileId
+    && left.filePath === right.filePath
+    && left.fileVolumeId === right.fileVolumeId);
+}
+
 export function screenFromLocation(): ScreenName {
-  const normalized = window.location.pathname.replace(/\/+$/, '') || '/';
-  const match = navigationGroups
-    .flatMap((group) => group.items)
-    .concat(accountNavigation)
-    .find((item) => item.href === normalized);
-  return match?.screen ?? 'dashboard';
+  return screenFromPathname(window.location.pathname) ?? 'dashboard';
 }
