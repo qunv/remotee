@@ -3,6 +3,7 @@ import { FolderOpen, LoaderCircle } from 'lucide-react';
 import type { FileItem } from '../files-api';
 import { filesApi } from '../files-api';
 import type { FileViewMode } from '../files-model';
+import type { PrivateDriveFileActions } from '../private-drive/private-drive-types';
 import { fileTypeLabel, formatBytes, formatDate, previewKind } from '../files-model';
 import { FileActions } from './FileActions';
 import { FileIcon } from './FileIcon';
@@ -15,6 +16,7 @@ interface Props {
   view: FileViewMode;
   canModify: boolean;
   canShare: boolean;
+  privateDriveActions?: PrivateDriveFileActions;
   loading: boolean;
   hasMore: boolean;
   loadingMore: boolean;
@@ -73,7 +75,7 @@ function dragAttributes(item: FileItem, props: Props): HTMLAttributes<HTMLElemen
 }
 
 function actions(item: FileItem, props: Props) {
-  return <FileActions item={item} volume={props.volume} canModify={props.canModify} canShare={props.canShare} onInfo={props.onInfo} onPreview={props.onPreview} onEdit={props.onEdit} onArchive={props.onArchive} onRename={props.onRename} onCopy={props.onCopy} onCut={props.onCut} onMove={props.onMove} onDelete={props.onDelete} />;
+  return <FileActions item={item} volume={props.volume} canModify={props.canModify} canShare={props.canShare} privateDriveActions={props.privateDriveActions} onInfo={props.onInfo} onPreview={props.onPreview} onEdit={props.onEdit} onArchive={props.onArchive} onRename={props.onRename} onCopy={props.onCopy} onCut={props.onCut} onMove={props.onMove} onDelete={props.onDelete} />;
 }
 
 function FileTable(props: Props) {

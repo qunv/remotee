@@ -20,7 +20,6 @@ export function mountFiles(container: HTMLElement, user: RemoteeUser): void {
     filesRoot = createRoot(container);
   }
   filesRoot?.render(<QueryClientProvider client={queryClient}><FilesPage user={user} /></QueryClientProvider>);
-  window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.RemoteeCommandBridge?.mountFilesCompatibility?.()));
 }
 
 export function unmountFiles(): void {

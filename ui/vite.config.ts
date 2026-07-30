@@ -56,7 +56,7 @@ function legacyCompatibilityPlugin(): Plugin {
       const rootAssets = [
         'storage-workspace.css', 'app.js', 'command-palette.js',
         'i18n-catalog.js', 'i18n.js', 'login.css',
-        'login.js', 'motion.css', 'private-drive.css', 'private-drive.js', 'quality.css',
+        'login.js', 'motion.css', 'quality.css',
         'shell.css', 'styles.css', 'tokens.css',
         'ui-feedback.js',
       ];

@@ -112,22 +112,23 @@ func TestDomainOverlaysUseSharedModalHosts(t *testing.T) {
 	}
 }
 
-func TestLazyDomainScriptsExposeExplicitLifecycle(t *testing.T) {
-	root := uiRootForTest(t)
-	app := readUIFile(t, root, "app.js")
-	privateDrive := readUIFile(t, root, "private-drive.js")
-	for _, marker := range []string{"RemoteePrivateDrive?.mount?.()", "RemoteePrivateDrive?.unmount?.()"} {
-		if !strings.Contains(app, marker) {
-			t.Errorf("app.js missing Private Drive lifecycle call %q", marker)
+func TestPrivateDriveRuntimeIsRetiredFromLegacy(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	reactRoot := reactUIRoot(t)
+	app := readUIFile(t, legacyRoot, "app.js")
+	vite := readUIFile(t, reactRoot, "vite.config.ts")
+	for _, forbidden := range []string{"/assets/private-drive.js", "/assets/private-drive.css", "RemoteePrivateDrive", "mountFilesCompatibility"} {
+		if strings.Contains(app, forbidden) || strings.Contains(vite, forbidden) {
+			t.Errorf("legacy Private Drive ownership still contains %q", forbidden)
 		}
 	}
-	for _, marker := range []string{"function mountPrivateDrive", "function unmountPrivateDrive", "driveEventController?.abort()", "new AbortController()"} {
-		if !strings.Contains(privateDrive, marker) {
-			t.Errorf("private-drive.js missing bounded lifecycle marker %q", marker)
+	for _, active := range []string{filepath.Join(legacyRoot, "private-drive.js"), filepath.Join(legacyRoot, "private-drive.css")} {
+		if _, err := os.Stat(active); !os.IsNotExist(err) {
+			t.Fatalf("legacy Private Drive asset must be retired: %s", active)
 		}
 	}
-	if strings.Contains(privateDrive, "\n  mountPrivateDrive();\n") {
-		t.Error("private-drive.js must not self-mount in addition to the screen lifecycle")
+	if _, err := os.Stat(filepath.Join(legacyRoot, "retired", "private-drive.js")); err != nil {
+		t.Fatal("retired Private Drive runtime must remain available for migration history")
 	}
 }
 
@@ -885,6 +886,7 @@ func TestFirstLoginSettingsDefaultsDoNotRequireDangerousMutation(t *testing.T) {
 func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	root := reactUIRoot(t)
 	featureRoot := filepath.Join(root, "src", "features", "files")
+	privateDriveRoot := filepath.Join(featureRoot, "private-drive")
 	page := readUIFile(t, featureRoot, "FilesPage.tsx")
 	workspace := readUIFile(t, filepath.Join(featureRoot, "components"), "FilesWorkspace.tsx")
 	overlays := readUIFile(t, filepath.Join(featureRoot, "components"), "FilesOverlays.tsx")
@@ -894,13 +896,24 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	bridge := readUIFile(t, featureRoot, "files-bridge.tsx")
 	browser := readUIFile(t, filepath.Join(featureRoot, "components"), "FileBrowser.tsx")
 	actions := readUIFile(t, filepath.Join(featureRoot, "components"), "FileActions.tsx")
+	info := readUIFile(t, filepath.Join(featureRoot, "components"), "FileInfoModal.tsx")
 	preview := readUIFile(t, filepath.Join(featureRoot, "components"), "FilePreviewModal.tsx")
-	commandbar := readUIFile(t, filepath.Join(featureRoot, "components"), "PrivateDriveCommandbar.tsx")
+	commandbar := readUIFile(t, filepath.Join(privateDriveRoot, "components"), "PrivateDriveCommandbar.tsx")
+	privateDriveAPI := readUIFile(t, privateDriveRoot, "private-drive-api.ts")
+	privateDriveHook := readUIFile(t, filepath.Join(privateDriveRoot, "hooks"), "usePrivateDrive.ts")
+	privateDriveOverlays := readUIFile(t, filepath.Join(privateDriveRoot, "components"), "PrivateDriveOverlays.tsx")
+	privateDriveViews := readUIFile(t, filepath.Join(privateDriveRoot, "components"), "PrivateDriveViewDialog.tsx")
+	privateDriveInspector := readUIFile(t, filepath.Join(privateDriveRoot, "components"), "PrivateDriveInspectorDialog.tsx")
+	fileRequestDialog := readUIFile(t, filepath.Join(privateDriveRoot, "components"), "FileRequestDialog.tsx")
+	shareSettingsDialog := readUIFile(t, filepath.Join(privateDriveRoot, "components"), "ShareSettingsDialog.tsx")
+	privateDriveCompatibility := readUIFile(t, privateDriveRoot, "private-drive-compat.ts")
+	privateDriveCSS := readUIFile(t, privateDriveRoot, "private-drive.css")
 	compatibility := readUIFile(t, filepath.Join(featureRoot, "components"), "LegacyFileWorkflows.tsx")
 	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+	vite := readUIFile(t, root, "vite.config.ts")
 
-	composition := strings.Join([]string{page, workspace, overlays, workspaceData, filesBridgeHook}, "\n")
-	for _, marker := range []string{"useInfiniteQuery", "data-react-files=\"true\"", "FileBrowser", "FileInfoModal", "FilePreviewModal", "LegacyFileWorkflows", "syncFilesState"} {
+	composition := strings.Join([]string{page, workspace, overlays, workspaceData, filesBridgeHook, privateDriveOverlays}, "\n")
+	for _, marker := range []string{"useInfiniteQuery", "data-react-files=\"true\"", "FileBrowser", "FileInfoModal", "FilePreviewModal", "LegacyFileWorkflows", "PrivateDriveOverlays", "syncFilesState"} {
 		if !strings.Contains(composition, marker) {
 			t.Errorf("React Files composition missing %q", marker)
 		}
@@ -920,9 +933,14 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("React Files browser missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"data-react-file-info", "data-react-file-preview", "data-file-share", "data-react-file-delete"} {
+	for _, marker := range []string{"data-react-file-info", "data-react-file-preview", "data-file-share", "data-react-file-delete", "data-react-private-drive-checksum", "data-react-private-drive-star", "data-react-private-drive-tags", "data-react-private-drive-inspector"} {
 		if !strings.Contains(actions, marker) {
 			t.Errorf("React Files actions missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"data-drive-share-settings", "data-drive-share-qr"} {
+		if !strings.Contains(info, marker) {
+			t.Errorf("React File inspector missing Private Drive sharing action %q", marker)
 		}
 	}
 	for _, marker := range []string{"function TextPreview", "function ImagePreview", "function VideoPreview", "function DocumentPreview"} {
@@ -930,9 +948,36 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("React Files preview missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"private-drive-commandbar", "data-drive-view", "private-drive-search-form"} {
+	for _, marker := range []string{"private-drive-commandbar", "data-react-private-drive-commandbar", "data-private-drive-view", "onSearch"} {
 		if !strings.Contains(commandbar, marker) {
 			t.Errorf("React Private Drive commandbar missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/drive/search", "/api/drive/recent", "/api/drive/tags", "/api/drive/metadata", "/api/drive/star", "/api/drive/trash", "/api/drive/versions", "/api/drive/checksum", "/api/drive/duplicates", "/api/drive/directories", "/api/drive/file-requests", "/api/drive/share-options", "/api/drive/share-qr"} {
+		if !strings.Contains(privateDriveAPI, endpoint) {
+			t.Errorf("typed Private Drive API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"useMutation", "privateDriveKeys.root", "installPrivateDriveCompatibility", "fileActions", "invalidateQueries"} {
+		if !strings.Contains(privateDriveHook, marker) {
+			t.Errorf("Private Drive controller missing %q", marker)
+		}
+	}
+	for file, source := range map[string]string{
+		"PrivateDriveViewDialog":      privateDriveViews,
+		"PrivateDriveInspectorDialog": privateDriveInspector,
+		"FileRequestDialog":           fileRequestDialog,
+		"ShareSettingsDialog":         shareSettingsDialog,
+	} {
+		for _, marker := range []string{"useQuery", "useMutation", "PrivateDriveDialog"} {
+			if !strings.Contains(source, marker) {
+				t.Errorf("%s missing %q", file, marker)
+			}
+		}
+	}
+	for _, marker := range []string{"resetPrivateDriveShareOptions", "savePrivateDriveShareOptions", "openPrivateDrivePreview", "privateDriveApi.saveShareOptions"} {
+		if !strings.Contains(privateDriveCompatibility, marker) {
+			t.Errorf("Private Drive compatibility bridge missing %q", marker)
 		}
 	}
 	if !strings.Contains(compatibility, "dangerouslySetInnerHTML") || !strings.Contains(compatibility, "extractWorkflowMarkup") {
@@ -948,16 +993,21 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Files compatibility component still retains migrated overlay %q", removed)
 		}
 	}
-	if strings.Contains(page, "dangerouslySetInnerHTML") || strings.Contains(workspace, "dangerouslySetInnerHTML") || strings.Contains(overlays, "dangerouslySetInnerHTML") || strings.Contains(browser, "dangerouslySetInnerHTML") || strings.Contains(preview, "dangerouslySetInnerHTML") {
-		t.Fatal("React Files browser and preview must be expressed as TSX components")
+	if strings.Contains(page, "dangerouslySetInnerHTML") || strings.Contains(workspace, "dangerouslySetInnerHTML") || strings.Contains(overlays, "dangerouslySetInnerHTML") || strings.Contains(browser, "dangerouslySetInnerHTML") || strings.Contains(preview, "dangerouslySetInnerHTML") || strings.Contains(privateDriveOverlays, "dangerouslySetInnerHTML") {
+		t.Fatal("React Files browser, Private Drive and previews must be expressed as TSX components")
 	}
-	for _, marker := range []string{"reactScreen: 'files'", "RemoteeReactScreens?.unmountFiles", "RemoteeReactScreens?.refreshFiles", "RemoteeReactScreens?.navigateFiles", "mountFilesCompatibility", "syncFilesState"} {
+	for _, marker := range []string{"reactScreen: 'files'", "RemoteeReactScreens?.unmountFiles", "RemoteeReactScreens?.refreshFiles", "RemoteeReactScreens?.navigateFiles", "syncFilesState"} {
 		if !strings.Contains(legacy, marker) {
 			t.Errorf("legacy Files bridge missing %q", marker)
 		}
 	}
-	if strings.Contains(legacy, "template: '/assets/screens/files.html'") {
-		t.Fatal("Files route must not fetch the legacy screen template")
+	for _, forbidden := range []string{"template: '/assets/screens/files.html'", "/assets/private-drive.js", "/assets/private-drive.css", "RemoteePrivateDrive", "mountFilesCompatibility"} {
+		if strings.Contains(legacy, forbidden) || strings.Contains(vite, forbidden) {
+			t.Errorf("legacy Files ownership still contains %q", forbidden)
+		}
+	}
+	if !strings.Contains(privateDriveCSS, "@media") || !strings.Contains(privateDriveCSS, ".react-private-drive-dialog") {
+		t.Fatal("React Private Drive CSS must define responsive dialog behavior")
 	}
 }
 
@@ -1139,7 +1189,7 @@ func TestUserFacingStorageBrandDoesNotExposeSamba(t *testing.T) {
 		}
 	}
 
-	for _, name := range []string{"index.html", "login.html", "app.js", "private-drive.js", "i18n-catalog.js"} {
+	for _, name := range []string{"index.html", "login.html", "app.js", "i18n-catalog.js"} {
 		check(root, name)
 	}
 	entries, err := os.ReadDir(filepath.Join(root, "screens"))
@@ -1302,36 +1352,28 @@ func TestLoginDocumentIsIsolatedFromAuthenticatedUI(t *testing.T) {
 }
 
 func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
-	root := uiRootForTest(t)
-	app := readUIFile(t, root, "app.js")
-	index := readUIFile(t, root, "index.html")
-	privateDrive := readUIFile(t, root, "private-drive.js")
-	if strings.Contains(app, "function loadSecurityCenter()") || strings.Contains(app, "function enhanceFilesScreen()") {
+	legacyRoot := uiRootForTest(t)
+	reactRoot := reactUIRoot(t)
+	app := readUIFile(t, legacyRoot, "app.js")
+	index := readUIFile(t, legacyRoot, "index.html")
+	privateDrive := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "private-drive", "hooks"), "usePrivateDrive.ts")
+	if strings.Contains(app, "function loadSecurityCenter()") || strings.Contains(app, "function enhanceFilesScreen()") || strings.Contains(app, "RemoteePrivateDrive") {
 		t.Fatal("domain implementations must not move back into app.js")
 	}
-	for name, contract := range map[string]struct {
-		source string
-		marker string
-	}{
-		"private-drive.js": {privateDrive, "function enhanceFilesScreen()"},
-	} {
-		if !strings.Contains(contract.source, contract.marker) {
-			t.Fatalf("%s missing domain entry point %q", name, contract.marker)
+	for _, marker := range []string{"privateDriveKeys.root", "installPrivateDriveCompatibility", "fileActions"} {
+		if !strings.Contains(privateDrive, marker) {
+			t.Fatalf("React Private Drive entry point missing %q", marker)
 		}
 	}
-	for _, asset := range []string{
-		"/assets/private-drive.js", "/assets/storage-workspace.css", "/assets/private-drive.css",
-	} {
-		if !strings.Contains(app, asset) {
-			t.Errorf("app.js screen manifest missing lazy asset %q", asset)
-		}
-		if strings.Contains(index, asset) {
-			t.Errorf("index.html must not eagerly load domain asset %q", asset)
-		}
+	if !strings.Contains(app, "/assets/storage-workspace.css") {
+		t.Error("app.js screen manifest missing lazy storage compatibility stylesheet")
 	}
-	for _, forbidden := range []string{"/assets/security-center.js", "/assets/security-access.css", "/assets/screens/security.html"} {
+	if strings.Contains(index, "/assets/storage-workspace.css") {
+		t.Error("index.html must not eagerly load storage compatibility stylesheet")
+	}
+	for _, forbidden := range []string{"/assets/private-drive.js", "/assets/private-drive.css", "/assets/security-center.js", "/assets/security-access.css", "/assets/screens/security.html"} {
 		if strings.Contains(app, forbidden) || strings.Contains(index, forbidden) {
-			t.Errorf("retired Security asset must not be referenced: %q", forbidden)
+			t.Errorf("retired domain asset must not be referenced: %q", forbidden)
 		}
 	}
 	for _, marker := range []string{"function loadScreenStyle", "function loadScreenScript", "ensureScreenStyles(screen)", "ensureScreenScripts(screen)"} {

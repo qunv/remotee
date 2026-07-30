@@ -94,7 +94,6 @@ interface RemoteeCommandBridge {
   reportDashboardDocker?: (docker: unknown) => void;
   reportDashboardMetrics?: (metrics: unknown) => void;
   reportDashboardMetricsError?: (message: string) => void;
-  mountFilesCompatibility?: () => void;
   previewFile?: (path: string, volume?: string) => Promise<boolean>;
   syncFilesState?: (snapshot: {
     items: Array<{ name: string; path: string; directory: boolean; size: number; modifiedAt: string; type?: string }>;
@@ -121,6 +120,9 @@ declare global {
     RemoteeReactScreens?: RemoteeReactScreens;
     RemoteeReactSecurity?: RemoteeReactSecurity;
     RemoteeCommandBridge?: RemoteeCommandBridge;
+    resetPrivateDriveShareOptions?: (file?: { name?: string; directory?: boolean }) => void;
+    savePrivateDriveShareOptions?: (token: string) => Promise<void>;
+    openPrivateDrivePreview?: (kind: string, path: string) => void;
   }
 }
 

@@ -65,7 +65,7 @@ const root = await waitFor(`(() => {
     privateDriveScriptRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/private-drive.js'))
   };
 })()`, 'React Files root');
-if (!root.commandbar || !root.workflows || root.legacyTemplateRequested || !root.privateDriveScriptRequested) {
+if (!root.commandbar || !root.workflows || root.legacyTemplateRequested || root.privateDriveScriptRequested) {
   throw new Error(`invalid Files root ${JSON.stringify(root)}`);
 }
 
@@ -102,10 +102,10 @@ await waitFor(`Boolean(document.querySelector('#react-file-mutation-modal'))`, '
 await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
 await waitFor(`!document.querySelector('#react-file-mutation-modal')`, 'React modal close');
 
-await evaluate(`document.querySelector('[data-drive-view="recent"]').click(); true`);
-await waitFor(`!document.querySelector('#private-drive-modal')?.classList.contains('hidden')`, 'Private Drive recent modal');
-await evaluate(`document.querySelector('[data-close-private-drive]').click(); true`);
-await waitFor(`document.querySelector('#private-drive-modal')?.classList.contains('hidden')`, 'Private Drive close');
+await evaluate(`document.querySelector('[data-private-drive-view="recent"]').click(); true`);
+await waitFor(`Boolean(document.querySelector('.react-private-drive-dialog')) && document.querySelector('.react-private-drive-dialog')?.textContent.includes('File gần đây')`, 'React Private Drive recent dialog');
+await evaluate(`document.querySelector('.react-private-drive-dialog button[aria-label="Đóng"]').click(); true`);
+await waitFor(`!document.querySelector('.react-private-drive-dialog')`, 'React Private Drive close');
 
 await evaluate(`history.back(); true`);
 await waitFor(`!location.search.includes('path=react-files-smoke') && Boolean(document.querySelector('[data-file-item-path="react-files-smoke"]'))`, 'browser Back root');

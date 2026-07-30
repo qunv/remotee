@@ -5,22 +5,24 @@ import type { useExternalFileDrop } from '../hooks/useExternalFileDrop';
 import type { useFileNavigation } from '../hooks/useFileNavigation';
 import type { useFilesOperations } from '../hooks/useFilesOperations';
 import type { useFilesWorkspaceData } from '../hooks/useFilesWorkspaceData';
+import type { PrivateDriveController } from '../private-drive/hooks/usePrivateDrive';
+import { PrivateDriveCommandbar } from '../private-drive/components/PrivateDriveCommandbar';
 import { FileBreadcrumbs } from './FileBreadcrumbs';
 import { FileBrowser } from './FileBrowser';
 import { FilesToolbar } from './FilesToolbar';
 import { LegacyFileWorkflows } from './LegacyFileWorkflows';
-import { PrivateDriveCommandbar } from './PrivateDriveCommandbar';
 
 type Navigation = ReturnType<typeof useFileNavigation>;
 type WorkspaceData = ReturnType<typeof useFilesWorkspaceData>;
 type Operations = ReturnType<typeof useFilesOperations>;
 type DropHandlers = ReturnType<typeof useExternalFileDrop>;
 
-export function FilesWorkspace({ navigation, data, operations, drop, onPreview, onInfo, clientVolume, clientDriveSupported, clientDriveConnected, onConnectClientDrive }: {
+export function FilesWorkspace({ navigation, data, operations, drop, privateDrive, onPreview, onInfo, clientVolume, clientDriveSupported, clientDriveConnected, onConnectClientDrive }: {
   navigation: Navigation;
   data: WorkspaceData;
   operations: Operations;
   drop: DropHandlers;
+  privateDrive: PrivateDriveController;
   onPreview: (item: FileItem) => void;
   onInfo: (item: FileItem) => void;
   clientVolume?: StorageVolume | null;
@@ -70,7 +72,7 @@ export function FilesWorkspace({ navigation, data, operations, drop, onPreview, 
       onConnectClientDrive={onConnectClientDrive}
     />
 
-    <PrivateDriveCommandbar />
+    {navigation.volume === 'samba' ? <PrivateDriveCommandbar activeView={privateDrive.activeView} onView={privateDrive.selectView} onSearch={privateDrive.openSearch} onLinks={() => document.querySelector<HTMLButtonElement>('#file-share-history-button')?.click()} /> : null}
     <div className="files-workspace">
       <LegacyFileWorkflows />
       {!data.serverSearch ? <FileBreadcrumbs root={data.listing?.root || data.root} path={navigation.path} onOpen={navigation.open} /> : null}
@@ -81,6 +83,7 @@ export function FilesWorkspace({ navigation, data, operations, drop, onPreview, 
         view={data.view}
         canModify={data.canModify}
         canShare={data.canShare}
+        privateDriveActions={navigation.volume === 'samba' ? privateDrive.fileActions : undefined}
         loading={data.loading}
         hasMore={data.hasMore}
         loadingMore={data.loadingMore}

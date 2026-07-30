@@ -80,8 +80,7 @@ const screenDefinitions = {
   },
   files: {
     kickerKey: 'screen.files.kicker', titleKey: 'screen.files.title', path: '/files', reactScreen: 'files',
-    styles: ['/assets/storage-workspace.css?v=20260730-01', '/assets/private-drive.css?v=20260727-02'],
-    scripts: ['/assets/private-drive.js?v=20260727-03']
+    styles: ['/assets/storage-workspace.css?v=20260730-01']
   },
   chat: { kickerKey: 'screen.chat.kicker', titleKey: 'screen.chat.title', path: '/chat', reactScreen: 'chat' },
   members: { kickerKey: 'screen.members.kicker', titleKey: 'screen.members.title', path: '/members', reactScreen: 'members' },
@@ -1163,10 +1162,7 @@ function isMounted(screen) {
 
 function hydrateScreen(screen) {
   if (!state.user) return;
-  if (screen === 'files') {
-    mountFileViewerControls();
-    window.RemoteePrivateDrive?.mount?.();
-  }
+  if (screen === 'files') mountFileViewerControls();
 }
 
 function loadScreenStyle(href) {
@@ -1234,7 +1230,6 @@ async function unmountScreen(screen) {
     closeFileInfoModal();
     closeFileShareHistory();
     closeShareModal();
-    window.RemoteePrivateDrive?.unmount?.();
     document.body.classList.remove('private-drive-dialog-open');
   }
   document.querySelectorAll('#screen-root [data-modal-host]').forEach((host) => {
@@ -4993,9 +4988,6 @@ window.RemoteeCommandBridge = {
     markWorkspaceUpdated(new Date(Number(metrics?.sampledAt) || Date.now()));
   },
   reportDashboardMetricsError: (message) => monitorMetricsConnectionFailure(message),
-  mountFilesCompatibility: () => {
-    window.RemoteePrivateDrive?.mount?.();
-  },
   syncFilesState: (snapshot = {}) => {
     state.files = Array.isArray(snapshot.items) ? snapshot.items : [];
     state.fileVolumes = Array.isArray(snapshot.volumes) ? snapshot.volumes : [];
