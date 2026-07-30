@@ -7,21 +7,12 @@
   const languageStorageKey = 'remotee-language';
   const supportedLanguages = catalog.supportedLocales;
   const translatedAttributes = Object.freeze(['placeholder', 'title', 'aria-label']);
-  const observedAttributes = Object.freeze([
-    ...translatedAttributes,
-    'data-i18n', 'data-i18n-attrs', 'data-i18n-params', 'data-i18n-count'
-  ]);
   const originalText = new WeakMap();
   const originalAttributes = new WeakMap();
   const pluralRules = new Map();
   const formatterCache = new Map();
   let currentLanguage = detectInitialLanguage();
   let translating = false;
-  let observer = null;
-  let mutationFrame = 0;
-  const pendingMutationRoots = new Set();
-  const pendingMutationElements = new Set();
-  const pendingMutationText = new Set();
 
   const legacyDynamicPatterns = Object.freeze([
     [/^(\d+) mới$/u, '$1 new'],
@@ -213,10 +204,16 @@
     const current = node.nodeValue || '';
     let source = originalText.get(node);
     if (currentLanguage === 'vi') {
-      if (source !== undefined && current !== source) node.nodeValue = source;
+      if (source === undefined) {
+        originalText.set(node, current);
+        return;
+      }
+      if (current === source) return;
+      if (translateLegacy(source, 'en') === current) node.nodeValue = source;
+      else originalText.set(node, current);
       return;
     }
-    if (source === undefined || translateLegacy(source, 'en') !== current) {
+    if (source === undefined || (current !== source && translateLegacy(source, 'en') !== current)) {
       source = current;
       originalText.set(node, source);
     }
@@ -246,8 +243,17 @@
       if (keyed.has(name) || !element.hasAttribute(name)) continue;
       const current = element.getAttribute(name) || '';
       if (currentLanguage === 'vi') {
-        const source = values?.get(name);
-        if (source !== undefined && source !== current) element.setAttribute(name, source);
+        let sources = values;
+        if (!sources) {
+          sources = new Map();
+          originalAttributes.set(element, sources);
+        }
+        const source = sources.get(name);
+        if (source === undefined) sources.set(name, current);
+        else if (source !== current) {
+          if (translateLegacy(source, 'en') === current) element.setAttribute(name, source);
+          else sources.set(name, current);
+        }
         continue;
       }
       const source = attributeSource(element, name, current);
@@ -291,14 +297,19 @@
     }
   }
 
+  function syncDocumentLanguage() {
+    document.documentElement.lang = currentLanguage;
+    document.documentElement.dataset.language = currentLanguage;
+  }
+
   function setLanguage(language, options = {}) {
     const next = normalizeLanguage(language);
     const changed = next !== currentLanguage;
     currentLanguage = next;
+    syncDocumentLanguage();
     if (options.persist !== false) {
       try { window.localStorage.setItem(languageStorageKey, next); } catch (_) { /* Optional cache. */ }
     }
-    translate(document);
     if (changed && options.dispatch !== false) {
       document.dispatchEvent(new CustomEvent('remotee-language-change', {
         detail: { language: next, locale: localeTag(next) }
@@ -307,69 +318,10 @@
     return next;
   }
 
-  function flushMutationTranslations() {
-    mutationFrame = 0;
-    if (translating) {
-      scheduleMutationTranslation();
-      return;
-    }
-    const roots = [...pendingMutationRoots].filter((root) => root.isConnected);
-    const topLevelRoots = roots.filter((root) => !roots.some((candidate) => candidate !== root && candidate.contains(root)));
-    pendingMutationRoots.clear();
-    topLevelRoots.forEach((root) => translate(root));
-
-    [...pendingMutationElements].forEach((element) => {
-      if (!element.isConnected || topLevelRoots.some((root) => root.contains(element))) return;
-      applyKeyedElement(element);
-      translateLegacyAttributes(element);
-    });
-    pendingMutationElements.clear();
-
-    [...pendingMutationText].forEach((node) => {
-      if (!node.isConnected || topLevelRoots.some((root) => root.contains(node))) return;
-      translateTextNode(node);
-    });
-    pendingMutationText.clear();
-  }
-
-  function scheduleMutationTranslation() {
-    if (!mutationFrame) mutationFrame = window.requestAnimationFrame(flushMutationTranslations);
-  }
-
-  function startObserver() {
-    if (observer || !document.documentElement) return;
-    observer = new MutationObserver((mutations) => {
-      if (translating) return;
-      for (const mutation of mutations) {
-        if (mutation.type === 'characterData') {
-          pendingMutationText.add(mutation.target);
-          continue;
-        }
-        if (mutation.type === 'attributes') {
-          pendingMutationElements.add(mutation.target);
-          continue;
-        }
-        mutation.addedNodes.forEach((node) => {
-          if (node.nodeType === Node.TEXT_NODE) pendingMutationText.add(node);
-          else if (node.nodeType === Node.ELEMENT_NODE) pendingMutationRoots.add(node);
-        });
-      }
-      scheduleMutationTranslation();
-    });
-    observer.observe(document.documentElement, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: observedAttributes
-    });
-    translate(document);
-  }
-
   window.RemoteeI18n = Object.freeze({
     supportedLanguages,
     getLanguage: () => currentLanguage,
-    getLocale: () => localeTag(currentLanguage),
+    getLocale: (language = currentLanguage) => localeTag(language),
     setLanguage,
     has: (key, language = currentLanguage) => messageFor(key, language) !== undefined,
     t,
@@ -382,7 +334,8 @@
     compare
   });
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObserver, { once: true });
-  else startObserver();
-  window.dispatchEvent(new CustomEvent('remotee-i18n-ready'));
+  syncDocumentLanguage();
+  window.dispatchEvent(new CustomEvent('remotee-i18n-ready', {
+    detail: { language: currentLanguage, locale: localeTag(currentLanguage) }
+  }));
 })();

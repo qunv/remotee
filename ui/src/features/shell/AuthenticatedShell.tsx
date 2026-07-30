@@ -9,21 +9,25 @@ import { CommandPalette } from '../command-palette/CommandPalette';
 import { NotificationProvider } from '../notifications/NotificationProvider';
 import { FriendsProvider } from '../friends/FriendsProvider';
 import { UiPreferencesProvider } from '../preferences/UiPreferencesProvider';
+import { I18nProvider, useI18n } from '../i18n/I18nProvider';
 import { NavigationProvider, useNavigation } from './NavigationProvider';
 import type { ScreenLifecycleAdapter } from './screen-lifecycle';
 
 export function AuthenticatedShell({ user, screens }: { user: RemoteeUser; screens: ScreenLifecycleAdapter }) {
   return (
     <UiPreferencesProvider user={user}>
-      <NavigationProvider user={user} screens={screens}>
-        <AuthenticatedShellContent user={user} />
-      </NavigationProvider>
+      <I18nProvider>
+        <NavigationProvider user={user} screens={screens}>
+          <AuthenticatedShellContent user={user} />
+        </NavigationProvider>
+      </I18nProvider>
     </UiPreferencesProvider>
   );
 }
 
 function AuthenticatedShellContent({ user }: { user: RemoteeUser }) {
   const { activeScreen, registerScreenHost } = useNavigation();
+  const { t } = useI18n();
   const [palette, setPalette] = useState({ open: false, initialValue: '' });
   const openCommandPalette = useCallback((initialValue = '') => setPalette({ open: true, initialValue }), []);
   const closeCommandPalette = useCallback(() => setPalette((current) => ({ ...current, open: false })), []);
@@ -33,7 +37,7 @@ function AuthenticatedShellContent({ user }: { user: RemoteeUser }) {
       <ChatShellProvider user={user}>
         <FriendsProvider user={user}>
           <div id="app-shell" className="app-shell" data-role={user.role} data-react-shell="true">
-            <a className="skip-link" href="#screen-root" data-i18n="nav.skip">Bỏ qua điều hướng</a>
+            <a className="skip-link" href="#screen-root">{t('nav.skip', {}, { defaultValue: 'Bỏ qua điều hướng' })}</a>
             <Sidebar user={user} activeScreen={activeScreen} />
             <main className="main-content">
               <Topbar activeScreen={activeScreen} onOpenCommandPalette={openCommandPalette} />

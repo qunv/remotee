@@ -101,11 +101,6 @@ export function UiPreferencesProvider({ user, children }: { user: RemoteeUser; c
     return () => media?.removeEventListener?.('change', syncSystemTheme);
   }, [commit]);
 
-  useEffect(() => {
-    const syncI18n = () => applyPreferencesToDocument(preferencesRef.current);
-    window.addEventListener('remotee-i18n-ready', syncI18n);
-    return () => window.removeEventListener('remotee-i18n-ready', syncI18n);
-  }, []);
 
   const refresh = useCallback(() => settingsQuery.refetch(), [settingsQuery.refetch]);
 

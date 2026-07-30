@@ -142,11 +142,19 @@
   $('#login-remember').addEventListener('change', () => {
     if (!$('#login-remember').checked) saveLoginPreference();
   });
-  document.addEventListener('remotee-language-change', () => {
+  const languageSelect = $('[data-language-select]');
+  const translateLogin = () => {
+    window.RemoteeI18n?.translate?.(document);
     if (!submitting) $('#login-submit-label').textContent = tr('auth.signIn');
+  };
+  languageSelect?.addEventListener('change', () => {
+    window.RemoteeI18n?.setLanguage?.(languageSelect.value);
+    translateLogin();
   });
+  document.addEventListener('remotee-language-change', translateLogin);
 
   restoreLoginPreference();
+  translateLogin();
 
   (async function bootstrapLogin() {
     try {

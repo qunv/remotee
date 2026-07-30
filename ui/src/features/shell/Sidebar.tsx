@@ -1,6 +1,7 @@
 import { LogOut } from 'lucide-react';
 import type { RemoteeUser } from '../../lib/api';
 import { useChatShell } from '../chat/ChatShellContext';
+import { useI18n } from '../i18n/I18nProvider';
 import {
   accountNavigation,
   navigationGroups,
@@ -10,20 +11,21 @@ import {
 
 export function Sidebar({ user, activeScreen }: { user: RemoteeUser; activeScreen: ScreenName }) {
   const chat = useChatShell();
+  const { language, t } = useI18n();
   return (
     <aside className="sidebar">
-      <a className="brand brand-home-link" href="/dashboard" data-screen="dashboard" aria-label="Về trang Tổng quan">
+      <a className="brand brand-home-link" href="/dashboard" data-screen="dashboard" aria-label={language === 'en' ? 'Go to Overview' : 'Về trang Tổng quan'}>
         <img className="brand-mark" src="/assets/symbol/favicon.svg" alt="" />
         <span className="brand-product-copy">
           <strong className="brand-product-name">Remotee</strong>
-          <small data-i18n="shell.serverOperations">Server operations</small>
+          <small>{t('shell.serverOperations', {}, { defaultValue: 'Server operations' })}</small>
         </span>
       </a>
 
-      <nav className="navigation" aria-label="Điều hướng chính" data-i18n-attrs="aria-label:nav.main">
+      <nav className="navigation" aria-label={t('nav.main', {}, { defaultValue: 'Điều hướng chính' })}>
         {navigationGroups.map((group) => (
           <section className="nav-group" aria-labelledby={group.id} key={group.id}>
-            <span id={group.id} className="nav-group-label" data-i18n={group.translationKey}>{group.label}</span>
+            <span id={group.id} className="nav-group-label">{t(group.translationKey, {}, { defaultValue: group.label })}</span>
             {group.items
               .filter((item) => !item.adminOnly || user.role === 'admin')
               .map((item) => <NavigationLink item={item} active={activeScreen === item.screen} badgeCount={item.screen === 'chat' ? chat.unreadCount : 0} key={item.screen} />)}
@@ -36,7 +38,7 @@ export function Sidebar({ user, activeScreen }: { user: RemoteeUser; activeScree
           {accountNavigation.map((item) => <NavigationLink item={item} active={activeScreen === item.screen} key={item.screen} />)}
           <button id="logout-button" className="nav-item nav-danger" type="button">
             <span className="nav-icon" aria-hidden="true"><LogOut /></span>
-            <span data-i18n="nav.signOut">Đăng xuất</span>
+            <span>{t('nav.signOut', {}, { defaultValue: 'Đăng xuất' })}</span>
           </button>
         </div>
         <div className="signed-in">
@@ -50,6 +52,7 @@ export function Sidebar({ user, activeScreen }: { user: RemoteeUser; activeScree
 
 function NavigationLink({ item, active, badgeCount = 0 }: { item: NavigationItem; active: boolean; badgeCount?: number }) {
   const Icon = item.icon;
+  const { t } = useI18n();
   return (
     <a
       className={`nav-item${active ? ' active' : ''}${item.adminOnly ? ' admin-only' : ''}`}
@@ -58,7 +61,7 @@ function NavigationLink({ item, active, badgeCount = 0 }: { item: NavigationItem
       aria-current={active ? 'page' : undefined}
     >
       <span className="nav-icon"><Icon aria-hidden="true" /></span>
-      <span data-i18n={item.translationKey}>{item.label}</span>
+      <span>{t(item.translationKey, {}, { defaultValue: item.label })}</span>
       {item.badgeId && badgeCount > 0 ? <b id={item.badgeId} className="nav-badge">{badgeCount > 99 ? '99+' : badgeCount}</b> : null}
     </a>
   );

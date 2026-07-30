@@ -1,9 +1,19 @@
 /// <reference types="vite/client" />
 
 interface RemoteeI18n {
-  getLanguage?: () => string;
-  setLanguage?: (language: string) => void;
-  t?: (key: string, params?: Record<string, unknown>, options?: Record<string, unknown>) => string;
+  supportedLanguages: readonly string[];
+  getLanguage: () => 'vi' | 'en';
+  getLocale: (language?: string) => string;
+  setLanguage: (language: string, options?: { persist?: boolean; dispatch?: boolean }) => 'vi' | 'en';
+  has: (key: string, language?: string) => boolean;
+  t: (key: string, params?: Record<string, unknown>, options?: { count?: number; defaultValue?: string; language?: string }) => string;
+  legacy: (value: unknown, language?: string) => string;
+  translate: (root?: ParentNode | Element | Document) => void;
+  formatDate: (value: unknown, options?: Intl.DateTimeFormatOptions, language?: string) => string;
+  formatNumber: (value: unknown, options?: Intl.NumberFormatOptions, language?: string) => string;
+  formatList: (values: unknown[], options?: Intl.ListFormatOptions, language?: string) => string;
+  formatRelativeTime: (value: unknown, now?: number, language?: string) => string;
+  compare: (left: unknown, right: unknown, options?: Intl.CollatorOptions, language?: string) => number;
 }
 
 interface RemoteeScreenUser {

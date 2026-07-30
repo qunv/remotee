@@ -17,8 +17,9 @@ import {
   User,
 } from 'lucide-react';
 import { commandPaletteKeys } from './command-palette-api';
-import { commandPaletteLanguage, groupCommandResults, type CommandPaletteIcon, type CommandPaletteResult } from './command-palette-model';
+import { groupCommandResults, type CommandPaletteIcon, type CommandPaletteResult } from './command-palette-model';
 import { useCommandPalette } from './hooks/useCommandPalette';
+import { useI18n } from '../i18n/I18nProvider';
 import './command-palette.css';
 
 export function CommandPalette({ open, initialValue, onOpen, onClose }: {
@@ -30,7 +31,7 @@ export function CommandPalette({ open, initialValue, onOpen, onClose }: {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [language, setLanguage] = useState<'vi' | 'en'>(commandPaletteLanguage);
+  const { language } = useI18n();
   const [activeIndex, setActiveIndex] = useState(0);
   const [confirming, setConfirming] = useState<CommandPaletteResult | null>(null);
   const [executing, setExecuting] = useState(false);
@@ -46,15 +47,9 @@ export function CommandPalette({ open, initialValue, onOpen, onClose }: {
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  useEffect(() => {
-    const syncLanguage = () => setLanguage(commandPaletteLanguage());
-    document.addEventListener('remotee-language-change', syncLanguage);
-    return () => document.removeEventListener('remotee-language-change', syncLanguage);
-  }, []);
 
   useEffect(() => {
     if (!open) return;
-    setLanguage(commandPaletteLanguage());
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setQuery(initialValue);
     setDebouncedQuery(initialValue);

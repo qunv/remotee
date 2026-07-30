@@ -25,11 +25,12 @@ import { ApiError, authApi, type RemoteeUser } from '../../lib/api';
 import { requestSecurityReauthentication } from '../security/security-reauth';
 import { FeedbackProvider } from '../feedback/FeedbackProvider';
 
-const legacyScripts = [
+const i18nScripts = [
   '/assets/i18n-catalog.js',
   '/assets/i18n.js',
-  '/assets/app.js',
 ] as const;
+
+const legacyScripts = ['/assets/app.js'] as const;
 
 const reactScreens: ScreenLifecycleAdapter = Object.freeze({
   mountDashboard,
@@ -104,6 +105,11 @@ function loadScript(source: string): Promise<void> {
   });
 }
 
+async function loadI18nRuntime(): Promise<void> {
+  for (const script of i18nScripts) await loadScript(script);
+  if (!window.RemoteeI18n) throw new Error('I18n runtime is unavailable.');
+}
+
 async function loadLegacyRuntime(user: RemoteeUser): Promise<void> {
   if (!window.RemoteeLegacyRuntimeLoaded) {
     for (const script of legacyScripts) await loadScript(script);
@@ -116,6 +122,7 @@ async function loadLegacyRuntime(user: RemoteeUser): Promise<void> {
 
 export function LegacyApplication() {
   const legacySurfaces = useMemo(() => extractLegacySurfaces(legacyDocument), []);
+  const [i18nReady, setI18nReady] = useState(Boolean(window.RemoteeI18n));
   const [runtimeError, setRuntimeError] = useState<Error | null>(null);
   const sessionQuery = useQuery({
     queryKey: ['auth', 'me'],
@@ -139,15 +146,26 @@ export function LegacyApplication() {
   }, []);
 
   useEffect(() => {
-    if (!sessionQuery.data?.user) return;
+    if (!sessionQuery.data?.user || i18nReady) return;
+    let active = true;
+    loadI18nRuntime()
+      .then(() => { if (active) setI18nReady(true); })
+      .catch((error: unknown) => {
+        if (active) setRuntimeError(error instanceof Error ? error : new Error(String(error)));
+      });
+    return () => { active = false; };
+  }, [i18nReady, sessionQuery.data?.user.id]);
+
+  useEffect(() => {
+    if (!sessionQuery.data?.user || !i18nReady) return;
     let active = true;
     loadLegacyRuntime(sessionQuery.data.user).catch((error: unknown) => {
       if (active) setRuntimeError(error instanceof Error ? error : new Error(String(error)));
     });
     return () => { active = false; };
-  }, [sessionQuery.data?.user.id]);
+  }, [i18nReady, sessionQuery.data?.user.id]);
 
-  if (sessionQuery.isPending) {
+  if (sessionQuery.isPending || (sessionQuery.data?.user && !i18nReady && !runtimeError)) {
     return <LoadingState />;
   }
 

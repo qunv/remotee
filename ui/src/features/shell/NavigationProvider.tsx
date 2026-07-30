@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { RemoteeUser } from '../../lib/api';
+import { useI18n } from '../i18n/I18nProvider';
 import {
   canOpenScreen,
   historyStateForRoute,
@@ -27,7 +28,6 @@ import { mountScreen, refreshScreen, unmountScreen, type ScreenLifecycleAdapter 
 interface NavigationContextValue {
   route: ScreenRoute;
   activeScreen: ScreenName;
-  languageRevision: number;
   registerScreenHost: (host: HTMLElement | null) => void;
   navigate: (screen: ScreenName, options?: NavigationOptions) => Promise<boolean>;
   refresh: () => Promise<void>;
@@ -54,11 +54,11 @@ function writeHistory(user: RemoteeUser, route: ScreenRoute, mode: NavigationOpt
   else if (current !== target) window.history.pushState(historyStateForRoute(route), '', target);
 }
 
-function renderLoading(host: HTMLElement): void {
+function renderLoading(host: HTMLElement, label: string): void {
   host.setAttribute('aria-busy', 'true');
   const loading = document.createElement('div');
   loading.className = 'screen-loading';
-  loading.textContent = window.RemoteeI18n?.t?.('screen.loading', {}, { defaultValue: 'Đang tải…' }) ?? 'Đang tải…';
+  loading.textContent = label;
   host.replaceChildren(loading);
 }
 
@@ -71,11 +71,14 @@ function renderError(host: HTMLElement, error: unknown): void {
 }
 
 export function NavigationProvider({ user, screens, children }: { user: RemoteeUser; screens: ScreenLifecycleAdapter; children: ReactNode }) {
+  const { language, t } = useI18n();
   const initialRoute = useMemo(() => routeFromLocation(user), [user]);
   const [route, setRoute] = useState(initialRoute);
   const [screenHost, setScreenHost] = useState<HTMLElement | null>(null);
-  const [languageRevision, setLanguageRevision] = useState(0);
   const routeRef = useRef(initialRoute);
+  const languageRef = useRef(language);
+  const loadingLabelRef = useRef(t('screen.loading', {}, { defaultValue: 'Đang tải…' }));
+  loadingLabelRef.current = t('screen.loading', {}, { defaultValue: 'Đang tải…' });
   const mountedRouteRef = useRef<ScreenRoute | null>(null);
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -115,7 +118,7 @@ export function NavigationProvider({ user, screens, children }: { user: RemoteeU
       mountedRouteRef.current = null;
     }
 
-    renderLoading(screenHost);
+    renderLoading(screenHost, loadingLabelRef.current);
     try {
       mountScreen(screens, screenHost, user, nextRoute);
       mountedRouteRef.current = nextRoute;
@@ -188,13 +191,10 @@ export function NavigationProvider({ user, screens, children }: { user: RemoteeU
   }, [navigate, transition, user]);
 
   useEffect(() => {
-    const handleLanguageChange = () => {
-      setLanguageRevision((current) => current + 1);
-      void refresh();
-    };
-    document.addEventListener('remotee-language-change', handleLanguageChange);
-    return () => document.removeEventListener('remotee-language-change', handleLanguageChange);
-  }, [refresh]);
+    if (languageRef.current === language) return;
+    languageRef.current = language;
+    void refresh();
+  }, [language, refresh]);
 
   useEffect(() => () => {
     const mounted = mountedRouteRef.current;
@@ -205,12 +205,11 @@ export function NavigationProvider({ user, screens, children }: { user: RemoteeU
   const value = useMemo<NavigationContextValue>(() => ({
     route,
     activeScreen: route.screen,
-    languageRevision,
     registerScreenHost,
     navigate,
     refresh,
     canOpen,
-  }), [canOpen, languageRevision, navigate, refresh, registerScreenHost, route]);
+  }), [canOpen, navigate, refresh, registerScreenHost, route]);
 
   return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>;
 }

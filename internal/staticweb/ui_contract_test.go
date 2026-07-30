@@ -76,7 +76,7 @@ func TestCommandPaletteIsOwnedByReactQuery(t *testing.T) {
 	legacyApplication := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "LegacyApplication.tsx")
 	vite := readUIFile(t, reactRoot, "vite.config.ts")
 
-	for _, marker := range []string{"useCommandPalette", `role="dialog"`, `aria-modal="true"`, `data-i18n-ignore="true"`, "commandPaletteLanguage()", "event.ctrlKey || event.metaKey", "setDebouncedQuery", "300", "window.RemoteeCommandPalette", "command-palette-confirm", "previousFocus.current"} {
+	for _, marker := range []string{"useCommandPalette", "useI18n", `role="dialog"`, `aria-modal="true"`, `data-i18n-ignore="true"`, "event.ctrlKey || event.metaKey", "setDebouncedQuery", "300", "window.RemoteeCommandPalette", "command-palette-confirm", "previousFocus.current"} {
 		if !strings.Contains(component, marker) {
 			t.Errorf("React Command Palette missing %q", marker)
 		}
@@ -99,6 +99,11 @@ func TestCommandPaletteIsOwnedByReactQuery(t *testing.T) {
 	for _, marker := range []string{".command-palette-backdrop", "body.command-palette-open", "@media", "prefers-reduced-motion"} {
 		if !strings.Contains(css, marker) {
 			t.Errorf("React Command Palette CSS missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"commandPaletteLanguage()", "remotee-language-change"} {
+		if strings.Contains(component, forbidden) {
+			t.Errorf("React Command Palette still duplicates language state via %q", forbidden)
 		}
 	}
 	for _, forbidden := range []string{"/assets/command-palette.js", `id="command-palette-backdrop"`} {
@@ -178,9 +183,8 @@ func TestUiPreferencesLifecycleIsOwnedByReact(t *testing.T) {
 	settingsHook := readUIFile(t, filepath.Join(reactRoot, "src", "features", "settings", "hooks"), "useSettingsPreferences.ts")
 	notifications := readUIFile(t, filepath.Join(reactRoot, "src", "features", "notifications"), "NotificationProvider.tsx")
 	legacy := readUIFile(t, legacyRoot, "app.js")
-	i18n := readUIFile(t, legacyRoot, "i18n.js")
 
-	for _, marker := range []string{"useSettings", "settingsApi.update", "loadCachedPreferences", "persistCachedPreferences", "applyPreferencesToDocument", "broadcastPreferences", "window.RemoteePreferences", "prefers-color-scheme: dark", "remotee-i18n-ready", "350"} {
+	for _, marker := range []string{"useSettings", "settingsApi.update", "loadCachedPreferences", "persistCachedPreferences", "applyPreferencesToDocument", "broadcastPreferences", "window.RemoteePreferences", "prefers-color-scheme: dark", "350"} {
 		if !strings.Contains(provider, marker) {
 			t.Errorf("React UI Preferences Provider missing %q", marker)
 		}
@@ -190,13 +194,23 @@ func TestUiPreferencesLifecycleIsOwnedByReact(t *testing.T) {
 			t.Errorf("UI Preferences cache missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"root.dataset.theme", "root.dataset.accent", "root.dataset.density", "root.dataset.fontSize", "root.dataset.reduceMotion", "root.dataset.contacts", "--primary", "theme-color", "RemoteeI18n", "RemoteeFriends", "remotee-ui-settings-change"} {
+	for _, marker := range []string{"root.dataset.theme", "root.dataset.accent", "root.dataset.density", "root.dataset.fontSize", "root.dataset.reduceMotion", "root.dataset.contacts", "--primary", "theme-color", "RemoteeFriends", "remotee-ui-settings-change"} {
 		if !strings.Contains(dom, marker) {
 			t.Errorf("UI Preferences DOM owner missing %q", marker)
 		}
 	}
 	if !strings.Contains(shell, "<UiPreferencesProvider") {
 		t.Error("authenticated shell must mount UiPreferencesProvider")
+	}
+	for _, forbidden := range []string{"remotee-i18n-ready"} {
+		if strings.Contains(provider, forbidden) {
+			t.Errorf("UI Preferences Provider still owns i18n readiness via %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{"RemoteeI18n", "root.dataset.language", "root.lang"} {
+		if strings.Contains(dom, forbidden) {
+			t.Errorf("UI Preferences DOM owner still owns language via %q", forbidden)
+		}
 	}
 	for _, marker := range []string{"useUiPreferences", "uiPreferences.toggleTheme", `id="theme-toggle"`, "aria-pressed={dark}"} {
 		if !strings.Contains(topbar, marker) {
@@ -221,8 +235,87 @@ func TestUiPreferencesLifecycleIsOwnedByReact(t *testing.T) {
 			t.Errorf("legacy compatibility bridge missing preferences delegate %q", delegate)
 		}
 	}
-	if !strings.Contains(i18n, "remotee-i18n-ready") {
-		t.Error("legacy i18n adapter must signal readiness to the React preferences owner")
+}
+
+func TestAuthenticatedI18nLifecycleIsOwnedByReact(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	reactRoot := reactUIRoot(t)
+	provider := readUIFile(t, filepath.Join(reactRoot, "src", "features", "i18n"), "I18nProvider.tsx")
+	shell := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "AuthenticatedShell.tsx")
+	sidebar := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "Sidebar.tsx")
+	topbar := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "Topbar.tsx")
+	navigation := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "NavigationProvider.tsx")
+	commandPalette := readUIFile(t, filepath.Join(reactRoot, "src", "features", "command-palette"), "CommandPalette.tsx")
+	legacyApplication := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "LegacyApplication.tsx")
+	preferencesDOM := readUIFile(t, filepath.Join(reactRoot, "src", "features", "preferences"), "preferences-dom.ts")
+	engine := readUIFile(t, legacyRoot, "i18n.js")
+	login := readUIFile(t, legacyRoot, "login.js")
+
+	for _, marker := range []string{
+		"useUiPreferences", "runtime.setLanguage(language, { persist: false })", "#app-shell",
+		"new MutationObserver", "window.queueMicrotask", "runtime.translate", "useI18n",
+	} {
+		if !strings.Contains(provider, marker) {
+			t.Errorf("React i18n provider missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"document.documentElement", "observer.observe(document", "remotee-language-change", "remotee-i18n-ready"} {
+		if strings.Contains(provider, forbidden) {
+			t.Errorf("React i18n provider exceeds authenticated shell ownership via %q", forbidden)
+		}
+	}
+	for _, marker := range []string{"<I18nProvider", "useI18n"} {
+		if !strings.Contains(shell, marker) {
+			t.Errorf("authenticated shell missing React i18n ownership %q", marker)
+		}
+	}
+	for name, source := range map[string]string{"Sidebar": sidebar, "Topbar": topbar} {
+		if !strings.Contains(source, "useI18n") {
+			t.Errorf("%s must consume the React i18n context", name)
+		}
+		for _, forbidden := range []string{"data-i18n=", "data-i18n-attrs"} {
+			if strings.Contains(source, forbidden) {
+				t.Errorf("%s still delegates core shell translation through %q", name, forbidden)
+			}
+		}
+	}
+	for _, marker := range []string{"useI18n", "[language, refresh]"} {
+		if !strings.Contains(navigation, marker) {
+			t.Errorf("React navigation language refresh missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"remotee-language-change", "remotee-i18n-ready"} {
+		if strings.Contains(navigation, forbidden) {
+			t.Errorf("React navigation still duplicates language events via %q", forbidden)
+		}
+	}
+	if !strings.Contains(commandPalette, "useI18n") || strings.Contains(commandPalette, "commandPaletteLanguage()") || strings.Contains(commandPalette, "remotee-language-change") {
+		t.Error("Command Palette must consume React language context without a duplicate event-backed language state")
+	}
+	for _, marker := range []string{"i18nScripts", "loadI18nRuntime", "i18nReady", "/assets/i18n-catalog.js", "/assets/i18n.js", "/assets/app.js"} {
+		if !strings.Contains(legacyApplication, marker) {
+			t.Errorf("authenticated bootstrap missing i18n sequencing %q", marker)
+		}
+	}
+	for _, marker := range []string{"function translate(root = document)", "function syncDocumentLanguage", "remotee-language-change", "remotee-i18n-ready"} {
+		if !strings.Contains(engine, marker) {
+			t.Errorf("legacy i18n compatibility engine missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"new MutationObserver", "pendingMutation", "requestAnimationFrame(flushMutationTranslations)", "translate(document)", "startObserver", "observer.observe(document.documentElement"} {
+		if strings.Contains(engine, forbidden) {
+			t.Errorf("legacy i18n engine still owns global translation lifecycle %q", forbidden)
+		}
+	}
+	for _, marker := range []string{"data-language-select", "RemoteeI18n?.translate?.(document)", "RemoteeI18n?.setLanguage", "remotee-language-change"} {
+		if !strings.Contains(login, marker) {
+			t.Errorf("legacy login explicit translation boundary missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"RemoteeI18n", "root.dataset.language", "root.lang"} {
+		if strings.Contains(preferencesDOM, forbidden) {
+			t.Errorf("preferences DOM still owns language lifecycle %q", forbidden)
+		}
 	}
 }
 
@@ -1617,9 +1710,14 @@ func mapsKeys(values map[string]map[string]any) []string {
 func TestI18nEngineProvidesKeyedTranslationAndLocaleFormatting(t *testing.T) {
 	root := uiRootForTest(t)
 	engine := readUIFile(t, root, "i18n.js")
-	for _, marker := range []string{"function t(key", "Intl.PluralRules", "data-i18n-attrs", "formatRelativeTime", "Intl.Collator", "remotee-language-change", "pendingMutationRoots", "requestAnimationFrame(flushMutationTranslations)"} {
+	for _, marker := range []string{"function t(key", "Intl.PluralRules", "data-i18n-attrs", "function translate(root = document)", "function syncDocumentLanguage", "formatRelativeTime", "Intl.Collator", "remotee-language-change", "remotee-i18n-ready"} {
 		if !strings.Contains(engine, marker) {
 			t.Fatalf("i18n.js missing keyed i18n contract %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"new MutationObserver", "pendingMutation", "requestAnimationFrame(flushMutationTranslations)", "translate(document)", "startObserver", "observer.observe(document.documentElement"} {
+		if strings.Contains(engine, forbidden) {
+			t.Fatalf("i18n.js still owns global mutation translation lifecycle %q", forbidden)
 		}
 	}
 }

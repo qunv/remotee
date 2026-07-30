@@ -176,6 +176,72 @@ if (!preferences.adapter || preferences.current.accent !== preferences.accent ||
   throw new Error(`Preferences ownership invalid: ${JSON.stringify(preferences)}`);
 }
 
+const i18nOriginalLanguage = await evaluate(`(() => {
+  const current=window.RemoteePreferences?.get?.();
+  if(!current)return null;
+  window.__remoteeSmokeOriginalLanguage=current.language;
+  window.RemoteePreferences.preview({...current,language:'vi'},false,'smoke-i18n-baseline');
+  return current.language;
+})()`);
+if (!i18nOriginalLanguage) throw new Error('React i18n preferences adapter is unavailable.');
+await waitFor(`window.RemoteePreferences?.get?.().language==='vi'
+  && document.documentElement.lang==='vi'
+  && document.documentElement.dataset.language==='vi'`, 'Vietnamese i18n baseline');
+await evaluate(`(() => {
+  const current=window.RemoteePreferences.get();
+  window.RemoteePreferences.preview({...current,language:'en'},false,'smoke-i18n-english');
+  return true;
+})()`);
+const i18nEnglish = await waitFor(`(() => {
+  const runtime=window.RemoteeI18n;
+  const current=window.RemoteePreferences?.get?.();
+  if(!runtime||current?.language!=='en'||document.documentElement.lang!=='en'||document.documentElement.dataset.language!=='en')return null;
+  const title=document.querySelector('#page-title')?.textContent||'';
+  const navigation=document.querySelector('.nav-item[data-screen="dashboard"] span:not(.nav-icon)')?.textContent||'';
+  const command=document.querySelector('#command-palette-trigger .command-palette-trigger-text')?.textContent||'';
+  const expectedTitle=runtime.t('screen.dashboard.title',{}, {language:'en'});
+  const expectedNavigation=runtime.t('nav.overview',{}, {language:'en'});
+  const expectedCommand=runtime.t('shell.commandPlaceholder',{}, {language:'en'});
+  if(title!==expectedTitle||navigation!==expectedNavigation||command!==expectedCommand)return null;
+  return {language:current.language,locale:runtime.getLocale('en'),title,navigation,command};
+})()`, 'React English language render');
+await evaluate(`(() => {
+  const inside=document.createElement('span');
+  inside.id='i18n-shell-boundary-probe';
+  inside.textContent='Đăng xuất';
+  document.querySelector('#app-shell').append(inside);
+  const outside=document.createElement('span');
+  outside.id='i18n-global-boundary-probe';
+  outside.textContent='Đăng xuất';
+  document.body.append(outside);
+  return true;
+})()`);
+const i18nBoundary = await waitFor(`(() => {
+  const expected=window.RemoteeI18n?.legacy?.('Đăng xuất','en');
+  const inside=document.querySelector('#i18n-shell-boundary-probe')?.textContent||'';
+  const outside=document.querySelector('#i18n-global-boundary-probe')?.textContent||'';
+  if(!expected||inside!==expected)return null;
+  return {inside,outside,expected,scoped:outside==='Đăng xuất'};
+})()`, 'scoped React i18n compatibility boundary');
+if (!i18nBoundary.scoped) throw new Error(`I18n boundary escaped #app-shell: ${JSON.stringify(i18nBoundary)}`);
+await evaluate(`(() => {
+  document.querySelector('#i18n-shell-boundary-probe')?.remove();
+  document.querySelector('#i18n-global-boundary-probe')?.remove();
+  const current=window.RemoteePreferences.get();
+  window.RemoteePreferences.preview({...current,language:'vi'},false,'smoke-i18n-vietnamese');
+  return true;
+})()`);
+const i18nVietnamese = await waitFor(`(() => {
+  const runtime=window.RemoteeI18n;
+  const current=window.RemoteePreferences?.get?.();
+  if(!runtime||current?.language!=='vi'||document.documentElement.lang!=='vi'||document.documentElement.dataset.language!=='vi')return null;
+  const title=document.querySelector('#page-title')?.textContent||'';
+  const navigation=document.querySelector('.nav-item[data-screen="dashboard"] span:not(.nav-icon)')?.textContent||'';
+  const expectedTitle=runtime.t('screen.dashboard.title',{}, {language:'vi'});
+  const expectedNavigation=runtime.t('nav.overview',{}, {language:'vi'});
+  return title===expectedTitle&&navigation===expectedNavigation?{language:current.language,title,navigation}:null;
+})()`, 'React Vietnamese language restore');
+
 await evaluate(`(() => {
   window.__notificationHealthRequests=[];
   window.__friendsRequests=[];
@@ -530,6 +596,16 @@ const themeState = await waitFor(`(() => {
   return {theme,mode:current.themeMode,cached:cached.themeMode,pressed:button.getAttribute('aria-pressed'),meta};
 })()`, 'React theme cache and DOM synchronization');
 
+await evaluate(`(() => {
+  const current=window.RemoteePreferences.get();
+  window.RemoteePreferences.preview({...current,language:window.__remoteeSmokeOriginalLanguage},false,'smoke-i18n-original-restore');
+  return true;
+})()`);
+const i18nOriginalRestored = await waitFor(`window.RemoteePreferences?.get?.().language===window.__remoteeSmokeOriginalLanguage
+  && document.documentElement.lang===window.__remoteeSmokeOriginalLanguage
+  && document.documentElement.dataset.language===window.__remoteeSmokeOriginalLanguage
+  && window.__remoteeSmokeOriginalLanguage`, 'original language restore');
+
 await evaluate(`document.querySelector('#logout-button').click(); true`);
 await waitFor(`location.pathname === '/login'
   && Boolean(document.querySelector('.react-login-page, .react-login-loading'))`, 'React login after logout');
@@ -537,6 +613,6 @@ const sessionStatus = await evaluate(`fetch('/api/auth/me', {credentials:'same-o
 if (sessionStatus !== 401) throw new Error(`Logout session status is ${sessionStatus}, want 401`);
 if (browserErrors.length) throw new Error(`Browser runtime errors: ${browserErrors.join(' | ')}`);
 
-process.stdout.write(`${JSON.stringify({ dashboard, preferences, containers, navigation: {back, forward, backAgain}, notificationHealthPolling, friendsPolling, friends, friendsQuick, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), themeBefore, themeAfter, themeState, logout: true })}\n`);
+process.stdout.write(`${JSON.stringify({ dashboard, preferences, i18n: {original: i18nOriginalLanguage, english: i18nEnglish, boundary: i18nBoundary, vietnamese: i18nVietnamese, restored: i18nOriginalRestored}, containers, navigation: {back, forward, backAgain}, notificationHealthPolling, friendsPolling, friends, friendsQuick, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), themeBefore, themeAfter, themeState, logout: true })}\n`);
 socket.close();
 NODE

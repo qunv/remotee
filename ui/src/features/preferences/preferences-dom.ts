@@ -22,8 +22,6 @@ export function applyPreferencesToDocument(value: UiPreferences): 'light' | 'dar
   root.dataset.fontSize = preferences.fontSize;
   root.dataset.reduceMotion = String(preferences.reduceMotion);
   root.dataset.contacts = preferences.showContacts ? 'shown' : 'hidden';
-  root.dataset.language = preferences.language;
-  root.lang = preferences.language;
   root.style.colorScheme = theme;
   root.style.setProperty('--primary', palette.primary);
   root.style.setProperty('--primary-dark', palette.dark);
@@ -32,7 +30,6 @@ export function applyPreferencesToDocument(value: UiPreferences): 'light' | 'dar
   const themeColor = document.querySelector<HTMLMetaElement>('#theme-color');
   if (themeColor) themeColor.content = theme === 'dark' ? '#101827' : '#f4f7fb';
 
-  window.RemoteeI18n?.setLanguage?.(preferences.language);
   if (!preferences.showContacts) window.RemoteeFriends?.closeSidebar?.();
   return theme;
 }
