@@ -37,7 +37,7 @@ func readUIFile(t *testing.T, root, name string) string {
 
 func TestOperationalScreenIDsAreUnique(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"security.html", "users.html", "activity.html", "files.html", "settings.html", "chat.html", "members.html", "profile.html"} {
+	for _, name := range []string{"security.html", "users.html", "activity.html", "files.html", "settings.html", "members.html", "profile.html"} {
 		source := readUIFile(t, filepath.Join(root, "screens"), name)
 		seen := map[string]bool{}
 		for _, match := range htmlIDPattern.FindAllStringSubmatch(source, -1) {
@@ -57,7 +57,6 @@ func TestDomainOverlaysAreMountedWithOwningScreen(t *testing.T) {
 		"files.html":    {"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "file-context-menu", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal", "share-modal"},
 		"users.html":    {"user-modal", "site-modal"},
 		"security.html": {"security-token-modal", "security-allowlist-modal", "security-vault-modal"},
-		"chat.html":     {"new-chat-modal"},
 	}
 	for file, ids := range ownership {
 		screen := readUIFile(t, filepath.Join(root, "screens"), file)
@@ -71,7 +70,7 @@ func TestDomainOverlaysAreMountedWithOwningScreen(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range []string{"command-palette-backdrop", "chat-image-lightbox", "samba-picker-modal", "security-reauth-modal"} {
+	for _, id := range []string{"command-palette-backdrop", "security-reauth-modal"} {
 		if !strings.Contains(index, `id="`+id+`"`) {
 			t.Errorf("index.html missing global overlay %q", id)
 		}
@@ -87,7 +86,6 @@ func TestDomainOverlaysUseSharedModalHosts(t *testing.T) {
 		"files.html":    {[]string{"file-workflow-modal-host", "file-viewer-modal-host"}, []string{"file-move-picker-modal", "file-modal", "file-info-modal", "file-share-history-modal", "share-modal", "file-text-modal", "file-image-viewer-modal", "file-video-viewer-modal"}},
 		"users.html":    {[]string{"access-modal-host"}, []string{"user-modal", "site-modal"}},
 		"security.html": {[]string{"security-action-modal-host"}, []string{"security-token-modal", "security-allowlist-modal", "security-vault-modal"}},
-		"chat.html":     {[]string{"chat-modal-host"}, []string{"new-chat-modal"}},
 	}
 	for file, contract := range contracts {
 		source := readUIFile(t, filepath.Join(root, "screens"), file)
@@ -224,10 +222,94 @@ func TestContainersDomainIsOwnedByReactQuery(t *testing.T) {
 	}
 }
 
+func TestChatDomainIsOwnedByReactQuery(t *testing.T) {
+	root := reactUIRoot(t)
+	featureRoot := filepath.Join(root, "src", "features", "chat")
+	componentsRoot := filepath.Join(featureRoot, "components")
+	hooksRoot := filepath.Join(featureRoot, "hooks")
+	page := readUIFile(t, featureRoot, "ChatPage.tsx")
+	api := readUIFile(t, featureRoot, "chat-api.ts")
+	bridge := readUIFile(t, featureRoot, "chat-bridge.tsx")
+	shell := readUIFile(t, featureRoot, "ChatShellContext.tsx")
+	composer := readUIFile(t, componentsRoot, "MessageComposer.tsx")
+	timeline := readUIFile(t, componentsRoot, "MessageTimeline.tsx")
+	quick := readUIFile(t, componentsRoot, "ChatQuickCenter.tsx")
+	typing := readUIFile(t, hooksRoot, "useChatTyping.ts")
+	legacyRoot := uiRootForTest(t)
+	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyCSS := readUIFile(t, legacyRoot, "styles.css")
+
+	for _, marker := range []string{"data-react-chat=\"true\"", "WorkspaceHeader", "ConversationList", "MessageTimeline", "MessageComposer", "NewConversationDialog", "EditMessageDialog"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("React Chat page missing %q", marker)
+		}
+	}
+	for _, endpoint := range []string{"/api/chat/users", "/api/chat/conversations", "/messages", "/uploads", "/typing", "/revoke"} {
+		if !strings.Contains(api, endpoint) {
+			t.Errorf("typed Chat API missing %q", endpoint)
+		}
+	}
+	for _, marker := range []string{"createRoot", "QueryClientProvider", "ChatPage", "invalidateQueries", "openChatConversation", "startDirectChat"} {
+		if !strings.Contains(bridge, marker) {
+			t.Errorf("Chat bridge missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"useChatConversations", "FloatingChat", "notifyChat", "remotee-react-chat-open-pip"} {
+		if !strings.Contains(shell, marker) {
+			t.Errorf("Chat shell provider missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"PendingAttachments", "StoragePickerDialog", "useChatTyping", "maxLength={4000}"} {
+		if !strings.Contains(composer, marker) {
+			t.Errorf("Chat composer missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"MessageItem", "chatMessageSignature", "aria-live=\"polite\""} {
+		if !strings.Contains(timeline, marker) {
+			t.Errorf("Chat timeline missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"chat-quick-center", "chat-topbar-badge", "openPip", "Xem tất cả tin nhắn"} {
+		if !strings.Contains(quick, marker) {
+			t.Errorf("React Chat quick center missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"2_000", "2_500", "visibilitychange", "chatApi.typing"} {
+		if !strings.Contains(typing, marker) {
+			t.Errorf("React Chat typing lifecycle missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"reactScreen: 'chat'", "RemoteeReactScreens?.unmountChat", "RemoteeReactScreens?.refreshChat", "RemoteeReactScreens?.openChatPip", "RemoteeReactScreens?.startDirectChat", "notifyChat:"} {
+		if !strings.Contains(legacy, marker) {
+			t.Errorf("legacy Chat bridge missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"/assets/screens/chat.html", "/assets/chat.js", "stopChatPolling", "startChatPolling", "loadChat()", "openChatPip(", "startDirectChat("} {
+		if strings.Contains(legacy, forbidden) {
+			t.Errorf("legacy Chat runtime still contains %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{`id="chat-pip"`, `id="chat-bubbles"`, `id="chat-image-lightbox"`, `id="samba-picker-modal"`, `/assets/chat.js`} {
+		if strings.Contains(legacyIndex, forbidden) {
+			t.Errorf("legacy index still contains Chat surface %q", forbidden)
+		}
+	}
+	for _, forbidden := range []string{".chat-", "#chat-", "[data-chat", ".react-chat", "#react-chat"} {
+		if strings.Contains(legacyCSS, forbidden) {
+			t.Errorf("legacy stylesheet still contains Chat selector %q", forbidden)
+		}
+	}
+}
+
 func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	root := reactUIRoot(t)
 	featureRoot := filepath.Join(root, "src", "features", "files")
 	page := readUIFile(t, featureRoot, "FilesPage.tsx")
+	workspace := readUIFile(t, filepath.Join(featureRoot, "components"), "FilesWorkspace.tsx")
+	overlays := readUIFile(t, filepath.Join(featureRoot, "components"), "FilesOverlays.tsx")
+	workspaceData := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFilesWorkspaceData.ts")
+	filesBridgeHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFilesBridge.ts")
 	api := readUIFile(t, featureRoot, "files-api.ts")
 	bridge := readUIFile(t, featureRoot, "files-bridge.tsx")
 	browser := readUIFile(t, filepath.Join(featureRoot, "components"), "FileBrowser.tsx")
@@ -237,9 +319,10 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	compatibility := readUIFile(t, filepath.Join(featureRoot, "components"), "LegacyFileWorkflows.tsx")
 	legacy := readUIFile(t, uiRootForTest(t), "app.js")
 
+	composition := strings.Join([]string{page, workspace, overlays, workspaceData, filesBridgeHook}, "\n")
 	for _, marker := range []string{"useInfiniteQuery", "data-react-files=\"true\"", "FileBrowser", "FileInfoModal", "FilePreviewModal", "LegacyFileWorkflows", "syncFilesState"} {
-		if !strings.Contains(page, marker) {
-			t.Errorf("React Files page missing %q", marker)
+		if !strings.Contains(composition, marker) {
+			t.Errorf("React Files composition missing %q", marker)
 		}
 	}
 	for _, endpoint := range []string{"/api/storage/volumes", "/api/files", "/api/files/search", "/api/files/info", "/api/files/text", "/api/files/media", "/api/files/download", "/api/files/video-progress", "/api/drive/office-preview"} {
@@ -285,7 +368,7 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Files compatibility component still retains migrated overlay %q", removed)
 		}
 	}
-	if strings.Contains(page, "dangerouslySetInnerHTML") || strings.Contains(browser, "dangerouslySetInnerHTML") || strings.Contains(preview, "dangerouslySetInnerHTML") {
+	if strings.Contains(page, "dangerouslySetInnerHTML") || strings.Contains(workspace, "dangerouslySetInnerHTML") || strings.Contains(overlays, "dangerouslySetInnerHTML") || strings.Contains(browser, "dangerouslySetInnerHTML") || strings.Contains(preview, "dangerouslySetInnerHTML") {
 		t.Fatal("React Files browser and preview must be expressed as TSX components")
 	}
 	for _, marker := range []string{"reactScreen: 'files'", "RemoteeReactScreens?.unmountFiles", "RemoteeReactScreens?.refreshFiles", "RemoteeReactScreens?.navigateFiles", "mountFilesCompatibility", "syncFilesState"} {
@@ -302,6 +385,8 @@ func TestFilesServerMutationsAreOwnedByReact(t *testing.T) {
 	root := reactUIRoot(t)
 	featureRoot := filepath.Join(root, "src", "features", "files")
 	page := readUIFile(t, featureRoot, "FilesPage.tsx")
+	overlays := readUIFile(t, filepath.Join(featureRoot, "components"), "FilesOverlays.tsx")
+	operations := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFilesOperations.ts")
 	api := readUIFile(t, featureRoot, "files-api.ts")
 	mutations := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFileMutations.ts")
 	upload := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFileUpload.ts")
@@ -310,8 +395,9 @@ func TestFilesServerMutationsAreOwnedByReact(t *testing.T) {
 	editor := readUIFile(t, filepath.Join(featureRoot, "components"), "TextEditorModal.tsx")
 	legacy := readUIFile(t, uiRootForTest(t), "app.js")
 
+	mutationComposition := strings.Join([]string{page, overlays, operations}, "\n")
 	for _, marker := range []string{"useFilesOperations", "FileMutationModal", "MovePickerModal", "TextEditorModal", "TransferPanel", "FileDropOverlay"} {
-		if !strings.Contains(page, marker) {
+		if !strings.Contains(mutationComposition, marker) {
 			t.Errorf("React Files mutation composition missing %q", marker)
 		}
 	}
@@ -473,7 +559,7 @@ func TestUserFacingStorageBrandDoesNotExposeSamba(t *testing.T) {
 		}
 	}
 
-	for _, name := range []string{"index.html", "login.html", "app.js", "chat.js", "private-drive.js", "i18n-catalog.js"} {
+	for _, name := range []string{"index.html", "login.html", "app.js", "private-drive.js", "i18n-catalog.js"} {
 		check(root, name)
 	}
 	entries, err := os.ReadDir(filepath.Join(root, "screens"))
@@ -743,18 +829,20 @@ func TestOperationalOverlaysManageKeyboardFocus(t *testing.T) {
 	audit := readUIFile(t, root, "audit-workspace.js")
 	security := readUIFile(t, root, "security-center.js")
 	feedback := readUIFile(t, root, "ui-feedback.js")
-	chat := readUIFile(t, root, "chat.js")
+	chatComposer := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "chat", "components"), "MessageComposer.tsx")
+	chatDialogs := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "chat", "components"), "NewConversationDialog.tsx") + readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "chat", "components"), "EditMessageDialog.tsx")
 	containers := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "containers"), "ContainersPage.tsx")
 	for name, contract := range map[string]struct {
 		source  string
 		markers []string
 	}{
-		"app.js":             {app, []string{"function trapKeyboardFocus", "openDomainModal", "modal && !modal.classList.contains('hidden')", "typeof closeSecurityModal === 'function'"}},
-		"chat.js":            {chat, []string{"event.target instanceof Element", "#chat-message-input", "#chat-pip-input"}},
-		"ContainersPage.tsx": {containers, []string{"closeOnEscape", "stopImmediatePropagation", "react-domain-modal-open"}},
-		"audit-workspace.js": {audit, []string{"auditDetailPreviousFocus", "aria-busy", "is-error"}},
-		"security-center.js": {security, []string{"securityReauthPreviousFocus", "openDomainModal", "securityLoadFailures"}},
-		"ui-feedback.js":     {feedback, []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHost"}},
+		"app.js":              {app, []string{"function trapKeyboardFocus", "openDomainModal", "modal && !modal.classList.contains('hidden')", "typeof closeSecurityModal === 'function'"}},
+		"MessageComposer.tsx": {chatComposer, []string{"onKeyDown", "event.key === 'Enter'", "!event.shiftKey", "event.currentTarget.form?.requestSubmit()"}},
+		"Chat dialogs":        {chatDialogs, []string{"event.key === 'Escape'", "document.addEventListener('keydown'", "document.removeEventListener('keydown'"}},
+		"ContainersPage.tsx":  {containers, []string{"closeOnEscape", "stopImmediatePropagation", "react-domain-modal-open"}},
+		"audit-workspace.js":  {audit, []string{"auditDetailPreviousFocus", "aria-busy", "is-error"}},
+		"security-center.js":  {security, []string{"securityReauthPreviousFocus", "openDomainModal", "securityLoadFailures"}},
+		"ui-feedback.js":      {feedback, []string{"modalHostState", "modalFocusableSelector", "RemoteeModalHost"}},
 	} {
 		for _, marker := range contract.markers {
 			if !strings.Contains(contract.source, marker) {

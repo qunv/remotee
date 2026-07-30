@@ -29,10 +29,18 @@ interface RemoteeReactScreens {
   refreshFiles: () => Promise<void>;
   navigateFiles: (volume: string, path: string, highlight?: string) => void;
   previewFile: (volume: string, path: string) => void;
+  mountChat: (container: HTMLElement, user: RemoteeScreenUser) => void;
+  unmountChat: () => void;
+  refreshChat: () => Promise<void>;
+  openChatConversation: (id: number) => void;
+  openChatPip: (id: number) => void;
+  startDirectChat: (userId: number) => Promise<number>;
 }
 
 interface RemoteeCommandBridge {
   toast?: (message: string, type?: 'success' | 'warning' | 'error') => void;
+  navigate?: (screen: string) => Promise<unknown>;
+  notifyChat?: (notification: { conversationId: number; lastMessageId: number; title: string; message: string; createdAt: string }) => void;
   requestSecurityReauthentication?: () => Promise<void>;
   confirmAction?: (options: {
     title: string;

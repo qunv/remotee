@@ -84,9 +84,10 @@ make ui-check
 make ui-shell-smoke  # Chrome headless: shell, Dashboard, Docker views/modals, Back, theme và logout
 make ui-files-smoke           # Files browser, preview, inspector, Back và compatibility workflows
 make ui-file-mutations-smoke  # create/upload/edit/copy/move/archive/delete với cleanup chọn lọc
+make ui-chat-smoke            # Chat page, quick center, PIP, attachment, edit/revoke và fixture cleanup
 ```
 
-UI mới nằm trong `ui/src`. React hiện sở hữu login, toàn bộ authenticated application shell, Dashboard, Docker/Containers và server Files workspace. Files dùng typed pagination/search, list/grid, breadcrumb, metadata inspector, text/image/video/audio/PDF/Office preview, create/rename/delete, copy/cut/paste, move picker, text revision editing, upload/folder upload, drag/drop và ZIP archive jobs. Compatibility component chỉ còn sharing overlays; client File System Access và Private Drive workflow sẽ được chuyển ở các commit tiếp theo. Dashboard và Docker không còn tải HTML/CSS legacy tương ứng. React API client kế thừa security re-auth: response `428 reauthRequired` mở global re-auth overlay rồi retry request đúng một lần. Các domain chưa chuyển vẫn được cô lập trong `ui/legacy` qua compatibility boundary.
+UI mới nằm trong `ui/src`. React hiện sở hữu login, toàn bộ authenticated application shell, Dashboard, Docker/Containers, server Files workspace và Chat. Files dùng typed pagination/search, list/grid, breadcrumb, metadata inspector, preview, mutations, multipart upload và ZIP archive jobs; compatibility component chỉ còn sharing overlays. Chat dùng một React Query cache chung cho full page, sidebar unread badge, topbar quick center, PIP và minimized bubbles; conversation/message polling, typing heartbeat, local/Storage attachments, edit, hide và revoke được tách thành hooks và components riêng. Dashboard, Docker và Chat không còn tải HTML/CSS/JS legacy tương ứng. React API client kế thừa security re-auth: response `428 reauthRequired` mở global re-auth overlay rồi retry request đúng một lần. Client File System Access, Private Drive và các domain chưa chuyển vẫn được cô lập trong `ui/legacy` qua compatibility boundary.
 
 ## Development gates
 
@@ -95,6 +96,7 @@ make ui-check
 make ui-shell-smoke
 make ui-files-smoke
 make ui-file-mutations-smoke
+make ui-chat-smoke
 gofmt -w .
 go test ./...
 go test -race ./...

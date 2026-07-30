@@ -60,6 +60,7 @@ async function openAction(path, attribute) {
   })()`);
 }
 async function createFolder(name) {
+  await waitFor(`Boolean(document.querySelector('#file-new-folder-button'))`, `create folder button ${name}`);
   await evaluate(`document.querySelector('#file-new-folder-button').click(); true`);
   await waitFor(`Boolean(document.querySelector('#react-file-mutation-modal'))`, `create folder modal ${name}`);
   await setValue('#react-file-name', name);
@@ -67,6 +68,7 @@ async function createFolder(name) {
   await waitFor(`!document.querySelector('#react-file-mutation-modal')`, `create folder ${name}`);
 }
 async function uploadFile(name, content) {
+  await waitFor(`Boolean(document.querySelector('#react-file-upload-input'))`, `upload input ${name}`);
   await evaluate(`(() => {
     const input = document.querySelector('#react-file-upload-input');
     const transfer = new DataTransfer();

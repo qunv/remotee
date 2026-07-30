@@ -1,4 +1,5 @@
 import type { RemoteeUser } from '../../lib/api';
+import { ChatShellProvider } from '../chat/ChatShellContext';
 import { FriendsSidebar } from './FriendsSidebar';
 import { screenFromLocation } from './navigation';
 import { Sidebar } from './Sidebar';
@@ -8,6 +9,7 @@ export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
   const activeScreen = screenFromLocation();
 
   return (
+    <ChatShellProvider user={user}>
     <div id="app-shell" className="app-shell" data-role={user.role} data-react-shell="true">
       <a className="skip-link" href="#screen-root" data-i18n="nav.skip">Bỏ qua điều hướng</a>
       <Sidebar user={user} activeScreen={activeScreen} />
@@ -19,5 +21,6 @@ export function AuthenticatedShell({ user }: { user: RemoteeUser }) {
       </main>
       <FriendsSidebar />
     </div>
+    </ChatShellProvider>
   );
 }

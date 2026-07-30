@@ -1,4 +1,4 @@
-const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, users: [], sites: [], members: [], profile: null, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', chatConversations: [], chatUsers: [], chatConversationId: null, chatMessages: [], chatMessageSignature: '', chatPendingFiles: [], chatPendingSamba: [], chatSelectedUserIds: [], chatSambaPath: '', chatSambaItems: [], friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, auditEvents: [], systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
+const state = { user: null, screen: 'dashboard', mountedScreen: null, screenVersion: 0, users: [], sites: [], members: [], profile: null, profileId: null, files: [], filePath: '', fileHighlightPath: '', filePermissions: null, fileViewMode: 'list', fileHasMore: false, fileNextOffset: 0, filePageSize: 1000, fileVolumes: [], fileVolumeId: 'samba', fileVolumeKind: 'samba', friends: [], incomingFriendRequests: [], friendAcceptances: [], activityVisible: true, friendsSidebarOpen: false, dashboard: null, auditEvents: [], systemMetrics: null, notifications: [], notificationConditions: {}, notificationOpen: false, notificationShowAll: false };
 let redirectingToLogin = false;
 let healthNotificationTimer = null;
 let friendsRequest = null;
@@ -102,7 +102,7 @@ const screenDefinitions = {
     styles: ['/assets/activity-storage.css?v=20260727-01', '/assets/private-drive.css?v=20260727-02'],
     scripts: ['/assets/private-drive.js?v=20260727-03']
   },
-  chat: { kickerKey: 'screen.chat.kicker', titleKey: 'screen.chat.title', template: '/assets/screens/chat.html', path: '/chat' },
+  chat: { kickerKey: 'screen.chat.kicker', titleKey: 'screen.chat.title', path: '/chat', reactScreen: 'chat' },
   members: { kickerKey: 'screen.members.kicker', titleKey: 'screen.members.title', template: '/assets/screens/members.html', path: '/members' },
   users: {
     kickerKey: 'screen.users.kicker', titleKey: 'screen.users.title', template: '/assets/screens/users.html', path: '/users',
@@ -1101,7 +1101,6 @@ function showLogin() {
   userSettingsSaveTimer = null;
   userSettingsSaveGeneration += 1;
   stopFileVolumePolling();
-  stopChatPolling();
   resetFriendsLoading();
   presenceRevision += 1;
   stopHealthNotificationPolling();
@@ -1173,7 +1172,6 @@ async function showApp(user) {
   }
   await navigate(screen, navigationOptions);
   startHealthNotificationPolling();
-  startChatPolling();
   loadInitialFriends();
   if (settingsLoadError) toast(`Không thể đồng bộ cài đặt từ database: ${settingsLoadError.message}`);
 }
@@ -1296,6 +1294,7 @@ async function unmountScreen(screen) {
   if (!screen) return;
   if (screen === 'dashboard') window.RemoteeReactScreens?.unmountDashboard?.();
   if (screen === 'containers') window.RemoteeReactScreens?.unmountContainers?.();
+  if (screen === 'chat') window.RemoteeReactScreens?.unmountChat?.();
   if (screen === 'files') {
     window.RemoteeReactScreens?.unmountFiles?.();
     closeFileActionMenu();
@@ -1369,7 +1368,9 @@ async function navigate(screen, options = {}) {
           ? window.RemoteeReactScreens?.mountContainers
           : screenDefinitions[screen].reactScreen === 'files'
             ? window.RemoteeReactScreens?.mountFiles
-            : null;
+            : screenDefinitions[screen].reactScreen === 'chat'
+              ? window.RemoteeReactScreens?.mountChat
+              : null;
       if (!mountReactScreen) throw new Error('React screen bridge chưa sẵn sàng.');
       screenRoot.innerHTML = '';
       state.mountedScreen = screen;
@@ -1412,7 +1413,8 @@ async function refreshScreen() {
       return;
     }
     if (screen === 'chat') {
-      await loadChat();
+      await window.RemoteeReactScreens?.refreshChat?.();
+      return;
     }
     if (screen === 'users') await loadAccessControl();
     if (screen === 'members') await loadMembers();
@@ -4948,7 +4950,7 @@ document.addEventListener('click', async (event) => {
     persistNotifications();
     renderNotifications();
     closeNotificationPanel();
-    openChatPip(Number(chatNotification.dataset.chatNotification));
+    window.RemoteeReactScreens?.openChatPip?.(Number(chatNotification.dataset.chatNotification));
   }
   if (event.target.closest('#notification-show-all')) {
     state.notificationShowAll = !state.notificationShowAll;
@@ -5097,7 +5099,7 @@ document.addEventListener('click', async (event) => {
   if (messageUser) {
     if (messageUser.closest('#friends-sidebar')) closeFriendsSidebar();
     if (messageUser.closest('#friends-quick-panel')) closeFriendsQuickPanel();
-    startDirectChat(Number(messageUser.dataset.messageUser));
+    window.RemoteeReactScreens?.startDirectChat?.(Number(messageUser.dataset.messageUser)).catch((error) => toast(error.message));
   }
   if (isMounted('users')) {
     const edit = event.target.closest('[data-edit-user]'); if (edit) openUserModal(state.users.find((user) => String(user.id) === edit.dataset.editUser));
@@ -5663,8 +5665,25 @@ window.RemoteeCommandBridge = {
   openProfile: async (id) => navigate('profile', { profileId: Number(id) }),
   openConversation: async (id) => {
     await navigate('chat');
-    if (typeof window.selectChatConversation === 'function') await window.selectChatConversation(Number(id));
+    window.RemoteeReactScreens?.openChatConversation?.(Number(id));
     return true;
+  },
+  notifyChat: (notification = {}) => {
+    const conversationId = Number(notification.conversationId);
+    const lastMessageId = Number(notification.lastMessageId);
+    if (!conversationId || !lastMessageId) return;
+    const notificationId = `chat-${conversationId}-${lastMessageId}`;
+    if (state.notifications.some((item) => item.id === notificationId)) return;
+    addNotification({
+      id: notificationId,
+      condition: `chat-${conversationId}`,
+      type: 'chat',
+      conversationId,
+      title: notification.title || 'Tin nhắn mới',
+      message: notification.message || 'Bạn có tin nhắn mới.',
+      severity: 'message',
+      createdAt: new Date(notification.createdAt || Date.now()).getTime() || Date.now()
+    });
   },
   openAudit: async () => navigate('activity'),
   reportDashboardDocker: (docker) => {

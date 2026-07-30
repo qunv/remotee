@@ -49,6 +49,7 @@ Không tạo abstraction chỉ để giảm vài dòng. Shared component phải 
 - Viewer/read-only không được nhìn thấy control mutation.
 - Escape đóng modal domain nhưng không được chặn modal security re-auth.
 - Route, browser Back và command palette phải dùng cùng domain bridge.
+- Domain xuất hiện ở nhiều surface như page, topbar quick center hoặc floating panel phải dùng chung query cache, model và presentation components; không tạo polling/state song song.
 
 ## Definition of done
 

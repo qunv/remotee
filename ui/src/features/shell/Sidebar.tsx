@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react';
 import type { RemoteeUser } from '../../lib/api';
+import { useChatShell } from '../chat/ChatShellContext';
 import {
   accountNavigation,
   navigationGroups,
@@ -8,6 +9,7 @@ import {
 } from './navigation';
 
 export function Sidebar({ user, activeScreen }: { user: RemoteeUser; activeScreen: ScreenName }) {
+  const chat = useChatShell();
   return (
     <aside className="sidebar">
       <a className="brand brand-home-link" href="/dashboard" data-screen="dashboard" aria-label="Về trang Tổng quan">
@@ -24,7 +26,7 @@ export function Sidebar({ user, activeScreen }: { user: RemoteeUser; activeScree
             <span id={group.id} className="nav-group-label" data-i18n={group.translationKey}>{group.label}</span>
             {group.items
               .filter((item) => !item.adminOnly || user.role === 'admin')
-              .map((item) => <NavigationLink item={item} active={activeScreen === item.screen} key={item.screen} />)}
+              .map((item) => <NavigationLink item={item} active={activeScreen === item.screen} badgeCount={item.screen === 'chat' ? chat.unreadCount : 0} key={item.screen} />)}
           </section>
         ))}
       </nav>
@@ -46,7 +48,7 @@ export function Sidebar({ user, activeScreen }: { user: RemoteeUser; activeScree
   );
 }
 
-function NavigationLink({ item, active }: { item: NavigationItem; active: boolean }) {
+function NavigationLink({ item, active, badgeCount = 0 }: { item: NavigationItem; active: boolean; badgeCount?: number }) {
   const Icon = item.icon;
   return (
     <a
@@ -57,7 +59,7 @@ function NavigationLink({ item, active }: { item: NavigationItem; active: boolea
     >
       <span className="nav-icon"><Icon aria-hidden="true" /></span>
       <span data-i18n={item.translationKey}>{item.label}</span>
-      {item.badgeId ? <b id={item.badgeId} className="nav-badge hidden">0</b> : null}
+      {item.badgeId && badgeCount > 0 ? <b id={item.badgeId} className="nav-badge">{badgeCount > 99 ? '99+' : badgeCount}</b> : null}
     </a>
   );
 }

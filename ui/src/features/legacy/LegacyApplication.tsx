@@ -4,6 +4,7 @@ import { AlertTriangle, LoaderCircle, RotateCw, ServerCog } from 'lucide-react';
 import legacyDocument from '../../../legacy/index.html?raw';
 import { mountDashboard, refreshDashboard, unmountDashboard } from '../dashboard/dashboard-bridge';
 import { mountFiles, navigateFiles, previewFile, refreshFiles, unmountFiles } from '../files/files-bridge';
+import { mountChat, openChatConversation, openChatPip, refreshChat, startDirectChat, unmountChat } from '../chat/chat-bridge';
 import {
   focusContainer,
   mountContainers,
@@ -20,7 +21,6 @@ const legacyScripts = [
   '/assets/i18n.js',
   '/assets/ui-feedback.js',
   '/assets/app.js',
-  '/assets/chat.js',
   '/assets/command-palette.js',
 ] as const;
 
@@ -96,11 +96,18 @@ export function LegacyApplication() {
       refreshFiles,
       navigateFiles,
       previewFile,
+      mountChat,
+      unmountChat,
+      refreshChat,
+      openChatConversation,
+      openChatPip,
+      startDirectChat,
     };
     return () => {
       unmountDashboard();
       unmountContainers();
       unmountFiles();
+      unmountChat();
       delete window.RemoteeReactScreens;
     };
   }, []);

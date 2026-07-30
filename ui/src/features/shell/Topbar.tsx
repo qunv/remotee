@@ -1,4 +1,5 @@
-import { Bell, MessageSquare, Moon, Search, Users } from 'lucide-react';
+import { Bell, Moon, Search, Users } from 'lucide-react';
+import { ChatQuickCenter } from '../chat/components/ChatQuickCenter';
 import type { ScreenName } from './navigation';
 import { screenHeadings } from './navigation';
 
@@ -41,22 +42,6 @@ export function Topbar({ activeScreen }: { activeScreen: ScreenName }) {
         </button>
       </div>
     </header>
-  );
-}
-
-function ChatQuickCenter() {
-  return (
-    <div id="chat-quick-center" className="notification-center chat-quick-center">
-      <button id="chat-quick-button" className="notification-button" type="button" aria-label="Tin nhắn" aria-controls="chat-quick-panel" aria-expanded="false">
-        <MessageSquare aria-hidden="true" />
-        <span id="chat-topbar-badge" className="topbar-message-badge hidden">0</span>
-      </button>
-      <section id="chat-quick-panel" className="notification-panel chat-quick-panel hidden" aria-labelledby="chat-quick-title">
-        <div className="notification-heading"><div><p className="eyebrow">MESSAGES</p><h3 id="chat-quick-title">Tin nhắn</h3></div><span id="chat-quick-unread" className="notification-unread-label">0 mới</span></div>
-        <div id="chat-quick-list" className="chat-quick-list"><div className="notification-empty"><span>✉</span><strong>Chưa có cuộc trò chuyện</strong></div></div>
-        <div className="notification-footer"><button className="notification-show-all" type="button" data-open-full-chat>Xem tất cả tin nhắn</button></div>
-      </section>
-    </div>
   );
 }
 

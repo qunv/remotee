@@ -98,9 +98,9 @@ await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'
 await waitFor(`!document.querySelector('#react-file-info-modal')`, 'inspector close');
 
 await evaluate(`document.querySelector('#file-new-folder-button').click(); true`);
-await waitFor(`window.RemoteeModalHost?.isOpen?.(document.querySelector('#file-modal')) || !document.querySelector('#file-modal')?.classList.contains('hidden')`, 'legacy create folder modal');
+await waitFor(`Boolean(document.querySelector('#react-file-mutation-modal'))`, 'React create folder modal');
 await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
-await waitFor(`document.querySelector('#file-modal')?.classList.contains('hidden')`, 'legacy modal close');
+await waitFor(`!document.querySelector('#react-file-mutation-modal')`, 'React modal close');
 
 await evaluate(`document.querySelector('[data-drive-view="recent"]').click(); true`);
 await waitFor(`!document.querySelector('#private-drive-modal')?.classList.contains('hidden')`, 'Private Drive recent modal');
