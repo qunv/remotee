@@ -1,4 +1,5 @@
 import type { FileItem } from '../files-api';
+import { fileTx } from '../files-i18n';
 import { clientDriveVolumeId, clientName, clientParent, clientPath, clientTextLimit } from './client-drive-model';
 import type { ClientDirectoryHandle, ClientDrivePermission, ClientEntryHandle, ClientFileHandle, DirectoryPickerWindow } from './client-drive-types';
 
@@ -8,7 +9,7 @@ export function clientDriveSupported(): boolean {
 
 export async function pickClientDirectory(): Promise<ClientDirectoryHandle> {
   const picker = (window as DirectoryPickerWindow).showDirectoryPicker;
-  if (!clientDriveSupported() || !picker) throw new Error('Client Drive cần HTTPS và trình duyệt Chromium hỗ trợ File System Access API.');
+  if (!clientDriveSupported() || !picker) throw new Error(fileTx('files.clientDriveUnsupported', 'Client Drive cần HTTPS và trình duyệt Chromium hỗ trợ File System Access API.', 'Client Drive requires HTTPS and a Chromium browser with File System Access API support.'));
   return picker({ id: 'remotee-client-drive', mode: 'readwrite' });
 }
 
@@ -23,7 +24,7 @@ export async function requestClientPermission(handle: ClientDirectoryHandle): Pr
 export async function ensureClientPermission(handle: ClientDirectoryHandle, request = false): Promise<void> {
   const state = request ? await requestClientPermission(handle) : await clientPermission(handle);
   if (state !== 'granted') {
-    const error = new Error(state === 'denied' ? 'Trình duyệt đã từ chối quyền Client Drive.' : 'Client Drive cần được cấp lại quyền truy cập.');
+    const error = new Error(state === 'denied' ? fileTx('files.clientDrivePermissionDenied', 'Trình duyệt đã từ chối quyền Client Drive.', 'The browser denied Client Drive access.') : fileTx('files.clientDrivePermissionRequired', 'Client Drive cần được cấp lại quyền truy cập.', 'Client Drive access must be granted again.'));
     error.name = state === 'denied' ? 'NotAllowedError' : 'ClientDrivePermissionRequired';
     throw error;
   }
@@ -86,7 +87,7 @@ export async function readClientFile(root: ClientDirectoryHandle, item: FileItem
 
 export async function readClientText(root: ClientDirectoryHandle, item: FileItem) {
   const file = await readClientFile(root, item);
-  if (file.size > clientTextLimit) throw new Error('Tệp văn bản lớn hơn giới hạn 5 MB.');
+  if (file.size > clientTextLimit) throw new Error(fileTx('files.clientTextTooLarge', 'Tệp văn bản lớn hơn giới hạn 5 MB.', 'The text file exceeds the 5 MB limit.'));
   return { file, content: await file.text(), revision: String(file.lastModified) };
 }
 
@@ -94,7 +95,7 @@ export async function writeClientText(root: ClientDirectoryHandle, item: FileIte
   const handle = await clientEntry(root, item.path, false) as ClientFileHandle;
   const current = await handle.getFile();
   if (revision && String(current.lastModified) !== revision) {
-    const error = new Error('Tệp đã thay đổi ở nơi khác.');
+    const error = new Error(fileTx('files.changedElsewhere', 'Tệp đã thay đổi ở nơi khác.', 'The file changed elsewhere.'));
     error.name = 'ClientDriveConflict';
     throw error;
   }
@@ -115,7 +116,7 @@ export async function createClientDirectory(root: ClientDirectoryHandle, path: s
 export async function deleteClientEntry(root: ClientDirectoryHandle, path: string): Promise<void> {
   await ensureClientPermission(root);
   const name = clientName(path);
-  if (!name) throw new Error('Không thể xoá thư mục gốc Client Drive.');
+  if (!name) throw new Error(fileTx('files.clientRootDeleteDenied', 'Không thể xoá thư mục gốc Client Drive.', 'The Client Drive root folder cannot be deleted.'));
   await (await clientDirectory(root, clientParent(path))).removeEntry(name, { recursive: true });
 }
 
@@ -147,10 +148,10 @@ async function copyClientHandle(source: ClientEntryHandle, destination: ClientDi
 
 async function assertClientNameAvailable(directory: ClientDirectoryHandle, name: string): Promise<void> {
   const value = name.trim();
-  if (!value || value === '.' || value === '..' || /[\\/]/.test(value)) throw new Error('Tên không hợp lệ.');
-  try { await directory.getFileHandle(value); throw new Error('Tên này đã tồn tại trong thư mục.'); }
+  if (!value || value === '.' || value === '..' || /[\\/]/.test(value)) throw new Error(fileTx('files.invalidName', 'Tên không hợp lệ.', 'The name is invalid.'));
+  try { await directory.getFileHandle(value); throw new Error(fileTx('files.nameExists', 'Tên này đã tồn tại trong thư mục.', 'An item with this name already exists in the folder.')); }
   catch (error) { if ((error as DOMException)?.name !== 'NotFoundError') throw error; }
-  try { await directory.getDirectoryHandle(value); throw new Error('Tên này đã tồn tại trong thư mục.'); }
+  try { await directory.getDirectoryHandle(value); throw new Error(fileTx('files.nameExists', 'Tên này đã tồn tại trong thư mục.', 'An item with this name already exists in the folder.')); }
   catch (error) { if ((error as DOMException)?.name !== 'NotFoundError') throw error; }
 }
 
@@ -173,7 +174,7 @@ export async function uploadClientFiles(root: ClientDirectoryHandle, path: strin
 }
 
 export async function downloadClientItem(root: ClientDirectoryHandle, item: FileItem): Promise<void> {
-  if (item.directory) throw new Error('Client Drive chỉ hỗ trợ tải từng tệp.');
+  if (item.directory) throw new Error(fileTx('files.clientSingleFileDownload', 'Client Drive chỉ hỗ trợ tải từng tệp.', 'Client Drive supports downloading individual files only.'));
   const file = await readClientFile(root, item);
   const url = URL.createObjectURL(file);
   const anchor = document.createElement('a');

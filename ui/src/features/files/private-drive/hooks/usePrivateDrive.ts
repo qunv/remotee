@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FileItem } from '../../files-api';
+import { fileTx } from '../../files-i18n';
 import { privateDriveApi, privateDriveKeys } from '../private-drive-api';
 import type { PrivateDriveFileActions, PrivateDriveFileType, PrivateDriveOverlay, PrivateDriveView } from '../private-drive-types';
 
@@ -26,10 +27,10 @@ export function usePrivateDrive(options: { currentPath: string; refreshFiles: ()
       return privateDriveApi.updateStar(item.path, !metadata.starred);
     },
     onSuccess: async (result) => {
-      toast(result.starred ? 'Đã đánh dấu sao.' : 'Đã bỏ đánh dấu sao.');
+      toast(result.starred ? fileTx('files.starredSuccess', 'Đã đánh dấu sao.', 'Starred.') : fileTx('files.unstarredSuccess', 'Đã bỏ đánh dấu sao.', 'Unstarred.'));
       await invalidate();
     },
-    onError: (error) => toast(error instanceof Error ? error.message : 'Không thể cập nhật đánh dấu sao.', 'error'),
+    onError: (error) => toast(error instanceof Error ? error.message : fileTx('files.starUpdateFailed', 'Không thể cập nhật đánh dấu sao.', 'Unable to update the starred state.'), 'error'),
   });
 
   const openView = (view: Exclude<PrivateDriveView, 'files'>, input: { query?: string; type?: PrivateDriveFileType; tag?: string } = {}) => {

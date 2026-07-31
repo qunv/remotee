@@ -24,6 +24,28 @@ func TestResolveAcceptLanguage(t *testing.T) {
 	}
 }
 
+func TestLocalizeError(t *testing.T) {
+	request := httptest.NewRequest("GET", "/api/files", nil)
+	request.Header.Set("Accept-Language", "en-US")
+	message, key := LocalizeError(request, "Không tìm thấy tệp hoặc thư mục.")
+	if message != "The file or folder was not found." || key != "files.notFound" {
+		t.Fatalf("unexpected localized error: message=%q key=%q", message, key)
+	}
+	message, key = LocalizeError(request, "custom message")
+	if message != "custom message" || key != "" {
+		t.Fatalf("unexpected unknown error result: message=%q key=%q", message, key)
+	}
+}
+
+func TestLocalizeHTTPErrorFallsBackForLegacyVietnamese(t *testing.T) {
+	request := httptest.NewRequest("GET", "/api/private-drive", nil)
+	request.Header.Set("Accept-Language", "en-US")
+	message, key := LocalizeHTTPError(request, 403, "Vai trò hiện tại không được thực hiện thao tác này.")
+	if message != "You do not have permission to perform this action." || key != "api.forbidden" {
+		t.Fatalf("unexpected generic fallback: message=%q key=%q", message, key)
+	}
+}
+
 func TestTextUsesRequestLanguage(t *testing.T) {
 	request := httptest.NewRequest("GET", "/api/dashboard", nil)
 	request.Header.Set("Accept-Language", "en-US")

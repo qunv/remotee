@@ -33,6 +33,31 @@ func TestWriteErrorIncludesCompatibilityFields(t *testing.T) {
 	}
 }
 
+func TestAdaptLocalizesKnownErrors(t *testing.T) {
+	handler := Adapt(func(http.ResponseWriter, *http.Request) error {
+		return BadRequest("Không tìm thấy tệp hoặc thư mục.")
+	})
+	for _, test := range []struct {
+		language string
+		message  string
+	}{
+		{"vi-VN", "Không tìm thấy tệp hoặc thư mục."},
+		{"en-US", "The file or folder was not found."},
+	} {
+		request := httptest.NewRequest(http.MethodGet, "/api/files", nil)
+		request.Header.Set("Accept-Language", test.language)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		var body map[string]any
+		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if response.Code != http.StatusBadRequest || body["error"] != test.message || body["messageKey"] != "files.notFound" {
+			t.Fatalf("language=%s status=%d body=%#v", test.language, response.Code, body)
+		}
+	}
+}
+
 func TestSecurityHeaders(t *testing.T) {
 	handler := SecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)

@@ -1,6 +1,7 @@
 import type { DragEvent, HTMLAttributes } from 'react';
 import { FolderOpen, LoaderCircle } from 'lucide-react';
 import type { FileItem } from '../files-api';
+import { fileTx } from '../files-i18n';
 import { filesApi } from '../files-api';
 import type { FileViewMode } from '../files-model';
 import type { PrivateDriveFileActions } from '../private-drive/private-drive-types';
@@ -36,8 +37,8 @@ interface Props {
 }
 
 export function FileBrowser(props: Props) {
-  if (props.loading) return <div className="react-files-empty"><LoaderCircle className="is-spinning" /><strong>Đang tải thư mục…</strong></div>;
-  if (!props.items.length) return <div className="react-files-empty"><FolderOpen /><strong>Thư mục trống</strong><p>Tải tệp lên hoặc tạo thư mục mới để bắt đầu.</p></div>;
+  if (props.loading) return <div className="react-files-empty"><LoaderCircle className="is-spinning" /><strong>{fileTx('files.loadingFolder', 'Đang tải thư mục…', 'Loading folder…')}</strong></div>;
+  if (!props.items.length) return <div className="react-files-empty"><FolderOpen /><strong>{fileTx('files.emptyFolder', 'Thư mục trống', 'Empty folder')}</strong><p>{fileTx('files.emptyFolderDetail', 'Tải tệp lên hoặc tạo thư mục mới để bắt đầu.', 'Upload files or create a new folder to get started.')}</p></div>;
   return props.view === 'grid' ? <FileGrid {...props} /> : <FileTable {...props} />;
 }
 
@@ -80,7 +81,7 @@ function actions(item: FileItem, props: Props) {
 }
 
 function FileTable(props: Props) {
-  return <div id="files-list-view" className="file-list-view"><div className="panel table-panel storage-table-panel"><div className="table-wrap"><table className="files-table"><thead><tr><th>Tên</th><th>Loại</th><th>Dung lượng</th><th>Cập nhật</th><th className="file-menu-column"><span className="visually-hidden">Tuỳ chọn</span></th></tr></thead><tbody id="files-table">{props.items.map((item) => <tr data-file-item-path={item.path} data-react-file-directory={item.directory ? item.path : undefined} key={item.path} {...dragAttributes(item, props)}><td><button className="file-name file-name-button" type="button" onClick={() => item.directory ? props.onOpen(item.path) : previewKind(item) ? props.onPreview(item) : props.onInfo(item)}><FileIcon item={item} /><span><span className="table-primary">{item.name}</span><span className="table-secondary">{item.path}</span></span></button></td><td>{fileTypeLabel(item)}</td><td>{item.directory ? '–' : formatBytes(item.size)}</td><td>{formatDate(item.modifiedAt)}</td><td className="file-menu-cell">{actions(item, props)}</td></tr>)}</tbody></table></div></div><LoadMore {...props} /></div>;
+  return <div id="files-list-view" className="file-list-view"><div className="panel table-panel storage-table-panel"><div className="table-wrap"><table className="files-table"><thead><tr><th>{fileTx('storage.name', 'Tên', 'Name')}</th><th>{fileTx('storage.type', 'Loại', 'Type')}</th><th>{fileTx('storage.size', 'Dung lượng', 'Size')}</th><th>{fileTx('storage.updated', 'Cập nhật', 'Updated')}</th><th className="file-menu-column"><span className="visually-hidden">{fileTx('storage.options', 'Tuỳ chọn', 'Options')}</span></th></tr></thead><tbody id="files-table">{props.items.map((item) => <tr data-file-item-path={item.path} data-react-file-directory={item.directory ? item.path : undefined} key={item.path} {...dragAttributes(item, props)}><td><button className="file-name file-name-button" type="button" onClick={() => item.directory ? props.onOpen(item.path) : previewKind(item) ? props.onPreview(item) : props.onInfo(item)}><FileIcon item={item} /><span><span className="table-primary">{item.name}</span><span className="table-secondary">{item.path}</span></span></button></td><td>{fileTypeLabel(item)}</td><td>{item.directory ? '–' : formatBytes(item.size)}</td><td>{formatDate(item.modifiedAt)}</td><td className="file-menu-cell">{actions(item, props)}</td></tr>)}</tbody></table></div></div><LoadMore {...props} /></div>;
 }
 
 function FileGrid(props: Props) {
@@ -88,5 +89,5 @@ function FileGrid(props: Props) {
 }
 
 function LoadMore(props: Props) {
-  return props.hasMore ? <button className="button button-secondary react-files-load-more" type="button" onClick={props.onMore} disabled={props.loadingMore}>{props.loadingMore ? <><LoaderCircle className="is-spinning" /> Đang tải…</> : 'Tải thêm mục'}</button> : null;
+  return props.hasMore ? <button className="button button-secondary react-files-load-more" type="button" onClick={props.onMore} disabled={props.loadingMore}>{props.loadingMore ? <><LoaderCircle className="is-spinning" /> {fileTx('common.loading', 'Đang tải…', 'Loading…')}</> : fileTx('files.loadMore', 'Tải thêm mục', 'Load more items')}</button> : null;
 }

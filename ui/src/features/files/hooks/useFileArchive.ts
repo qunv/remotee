@@ -3,6 +3,7 @@ import type { FileTransferState } from '../file-transfer-model';
 import type { ArchiveJob, FileItem } from '../files-api';
 import { fileMutationsApi } from '../files-api';
 import { fileToast } from '../files-feedback';
+import { archiveStatusMessage, fileTx } from '../files-i18n';
 
 export function useFileArchive(options: { volume: string; blocked: boolean }) {
   const [state, setState] = useState<FileTransferState | null>(null);
@@ -12,12 +13,12 @@ export function useFileArchive(options: { volume: string; blocked: boolean }) {
   const cancel = async () => {
     if (!archiveId.current) return;
     await fileMutationsApi.cancelArchive(archiveId.current);
-    setState((current) => current ? { ...current, status: 'cancelled', message: 'Đã huỷ quá trình nén.', canCancel: false } : null);
+    setState((current) => current ? { ...current, status: 'cancelled', message: fileTx('files.archiveCancelled', 'Đã huỷ quá trình nén.', 'Archive cancelled.'), canCancel: false } : null);
   };
 
   const archive = useCallback(async (item: FileItem) => {
     if (options.blocked || state?.canCancel) {
-      fileToast('Hãy hoàn tất hoặc huỷ tiến trình hiện tại trước.');
+      fileToast(fileTx('files.finishCurrentTransfer', 'Hãy hoàn tất hoặc huỷ tiến trình hiện tại trước.', 'Finish or cancel the current transfer first.'));
       return;
     }
     try {
@@ -26,8 +27,8 @@ export function useFileArchive(options: { volume: string; blocked: boolean }) {
       const apply = (job: ArchiveJob) => setState({
         kind: 'archive',
         status: job.ready ? 'ready' : job.phase === 'failed' ? 'failed' : job.phase === 'cancelled' ? 'cancelled' : 'running',
-        title: `Nén ${item.name}`,
-        message: job.message,
+        title: fileTx('files.archiveTitle', 'Nén {{name}}', 'Archive {{name}}', { name: item.name }),
+        message: archiveStatusMessage(job),
         percent: job.percent,
         currentItem: job.currentItem,
         canPause: false,
@@ -43,11 +44,11 @@ export function useFileArchive(options: { volume: string; blocked: boolean }) {
         job = result.job;
         apply(job);
       }
-      if (job.ready) fileToast('Tệp ZIP đã sẵn sàng để tải xuống.', 'success');
-      else if (job.phase === 'failed') fileToast(job.message || 'Không thể nén thư mục.');
+      if (job.ready) fileToast(fileTx('files.zipReady', 'Tệp ZIP đã sẵn sàng để tải xuống.', 'The ZIP file is ready to download.'), 'success');
+      else if (job.phase === 'failed') fileToast(archiveStatusMessage(job));
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Không thể bắt đầu nén thư mục.';
-      setState({ kind: 'archive', status: 'failed', title: `Nén ${item.name}`, message, percent: 0, canPause: false, canCancel: false });
+      const message = error instanceof Error ? error.message : fileTx('files.archiveStartFailed', 'Không thể bắt đầu nén thư mục.', 'Unable to start archiving the folder.');
+      setState({ kind: 'archive', status: 'failed', title: fileTx('files.archiveTitle', 'Nén {{name}}', 'Archive {{name}}', { name: item.name }), message, percent: 0, canPause: false, canCancel: false });
       fileToast(message);
     }
   }, [options, state?.canCancel]);

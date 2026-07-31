@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FileItem } from '../files-api';
 import { confirmFileAction } from '../files-feedback';
+import { fileTx } from '../files-i18n';
 import { useFileClipboard } from './useFileClipboard';
 import { useFileMutations } from './useFileMutations';
 import { useFileTransfer } from './useFileTransfer';
@@ -27,9 +28,9 @@ export function useFilesOperations(volume: string, currentPath: string, refreshW
   const move = (item: FileItem, destinationPath: string) => mutations.move.mutate({ path: item.path, destinationPath }, { onSuccess: () => setMoveItem(null) });
   const moveDrop = async (source: FileItem, destination: FileItem) => {
     const accepted = await confirmFileAction({
-      title: 'Di chuyển nội dung',
-      message: `Di chuyển “${source.name}” vào “${destination.name}”?`,
-      confirmText: 'Di chuyển',
+      title: fileTx('files.moveContent', 'Di chuyển nội dung', 'Move item'),
+      message: fileTx('files.moveDropMessage', 'Di chuyển “{{source}}” vào “{{destination}}”?', 'Move “{{source}}” into “{{destination}}”?', { source: source.name, destination: destination.name }),
+      confirmText: fileTx('files.move', 'Di chuyển', 'Move'),
       tone: 'warning',
     });
     if (accepted) mutations.move.mutate({ path: source.path, destinationPath: destination.path });

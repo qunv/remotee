@@ -1,5 +1,6 @@
 import { Download, Eye, Info, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import type { FileItem } from '../../files-api';
+import { fileTx } from '../../files-i18n';
 import type { FileViewMode } from '../../files-model';
 import { fileTypeLabel, formatBytes, formatDate, previewKind } from '../../files-model';
 import { FileIcon } from '../../components/FileIcon';
@@ -19,13 +20,13 @@ interface Props {
 }
 
 export function ClientDriveBrowser(props: Props) {
-  if (props.loading) return <div className="react-files-empty"><strong>Đang đọc Client Drive…</strong></div>;
-  if (!props.items.length) return <div className="react-files-empty"><FileIcon item={{ name: '', path: '', directory: true, size: 0, modifiedAt: '' }} large /><strong>Thư mục trống</strong><p>Tải tệp hoặc tạo thư mục để bắt đầu.</p></div>;
+  if (props.loading) return <div className="react-files-empty"><strong>{fileTx('files.readingClientDrive', 'Đang đọc Client Drive…', 'Reading Client Drive…')}</strong></div>;
+  if (!props.items.length) return <div className="react-files-empty"><FileIcon item={{ name: '', path: '', directory: true, size: 0, modifiedAt: '' }} large /><strong>{fileTx('files.emptyFolder', 'Thư mục trống', 'Empty folder')}</strong><p>{fileTx('files.emptyClientFolderDetail', 'Tải tệp hoặc tạo thư mục để bắt đầu.', 'Upload a file or create a folder to get started.')}</p></div>;
   return props.view === 'grid' ? <ClientGrid {...props} /> : <ClientTable {...props} />;
 }
 
 function ClientTable(props: Props) {
-  return <div className="file-list-view"><div className="panel table-panel storage-table-panel"><div className="table-wrap"><table className="files-table"><thead><tr><th>Tên</th><th>Loại</th><th>Dung lượng</th><th>Cập nhật</th><th /></tr></thead><tbody id="client-drive-table">{props.items.map((item) => <tr data-client-drive-item={item.path} key={item.path}><td><ItemButton item={item} props={props} /></td><td>{fileTypeLabel(item)}</td><td>{item.directory ? '–' : formatBytes(item.size)}</td><td>{formatDate(item.modifiedAt)}</td><td className="file-menu-cell"><ClientActions item={item} props={props} /></td></tr>)}</tbody></table></div></div></div>;
+  return <div className="file-list-view"><div className="panel table-panel storage-table-panel"><div className="table-wrap"><table className="files-table"><thead><tr><th>{fileTx('storage.name', 'Tên', 'Name')}</th><th>{fileTx('storage.type', 'Loại', 'Type')}</th><th>{fileTx('storage.size', 'Dung lượng', 'Size')}</th><th>{fileTx('storage.updated', 'Cập nhật', 'Updated')}</th><th /></tr></thead><tbody id="client-drive-table">{props.items.map((item) => <tr data-client-drive-item={item.path} key={item.path}><td><ItemButton item={item} props={props} /></td><td>{fileTypeLabel(item)}</td><td>{item.directory ? '–' : formatBytes(item.size)}</td><td>{formatDate(item.modifiedAt)}</td><td className="file-menu-cell"><ClientActions item={item} props={props} /></td></tr>)}</tbody></table></div></div></div>;
 }
 
 function ClientGrid(props: Props) {
@@ -39,5 +40,5 @@ function ItemButton({ item, props, grid = false }: { item: FileItem; props: Prop
 
 function ClientActions({ item, props }: { item: FileItem; props: Props }) {
   const preview = previewKind(item);
-  return <details className="react-file-actions"><summary aria-label={`Tuỳ chọn cho ${item.name}`}><MoreHorizontal /></summary><div role="menu"><button type="button" role="menuitem" data-client-drive-info={item.path} onClick={() => props.onInfo(item)}><Info /> Thông tin</button>{!item.directory && preview ? <button type="button" role="menuitem" data-client-drive-preview={item.path} onClick={() => props.onPreview(item)}><Eye /> Xem trước</button> : null}{!item.directory && preview === 'text' ? <button type="button" role="menuitem" data-client-drive-edit={item.path} onClick={() => props.onEdit(item)}><Pencil /> Chỉnh sửa</button> : null}{!item.directory ? <button type="button" role="menuitem" data-client-drive-download={item.path} onClick={() => props.onDownload(item)}><Download /> Tải xuống</button> : null}<button type="button" role="menuitem" data-client-drive-rename={item.path} onClick={() => props.onRename(item)} disabled={props.busy}><Pencil /> Đổi tên</button><button className="is-danger" type="button" role="menuitem" data-client-drive-delete={item.path} onClick={() => props.onDelete(item)} disabled={props.busy}><Trash2 /> Xoá</button></div></details>;
+  return <details className="react-file-actions"><summary aria-label={fileTx('files.optionsFor', 'Tuỳ chọn cho {{name}}', 'Options for {{name}}', { name: item.name })}><MoreHorizontal /></summary><div role="menu"><button type="button" role="menuitem" data-client-drive-info={item.path} onClick={() => props.onInfo(item)}><Info /> {fileTx('files.info', 'Thông tin', 'Information')}</button>{!item.directory && preview ? <button type="button" role="menuitem" data-client-drive-preview={item.path} onClick={() => props.onPreview(item)}><Eye /> {fileTx('files.preview', 'Xem trước', 'Preview')}</button> : null}{!item.directory && preview === 'text' ? <button type="button" role="menuitem" data-client-drive-edit={item.path} onClick={() => props.onEdit(item)}><Pencil /> {fileTx('files.edit', 'Chỉnh sửa', 'Edit')}</button> : null}{!item.directory ? <button type="button" role="menuitem" data-client-drive-download={item.path} onClick={() => props.onDownload(item)}><Download /> {fileTx('common.download', 'Tải xuống', 'Download')}</button> : null}<button type="button" role="menuitem" data-client-drive-rename={item.path} onClick={() => props.onRename(item)} disabled={props.busy}><Pencil /> {fileTx('files.rename', 'Đổi tên', 'Rename')}</button><button className="is-danger" type="button" role="menuitem" data-client-drive-delete={item.path} onClick={() => props.onDelete(item)} disabled={props.busy}><Trash2 /> {fileTx('common.delete', 'Xoá', 'Delete')}</button></div></details>;
 }

@@ -1,4 +1,5 @@
 import type { FileInfoItem, FileItem } from './files-api';
+import { fileFormatDate, fileTx } from './files-i18n';
 
 export type FileViewMode = 'list' | 'grid';
 export type FilePreviewKind = 'text' | 'image' | 'video' | 'audio' | 'pdf' | 'office' | '';
@@ -72,24 +73,39 @@ export function formatBytes(value: number | undefined): string {
 export function formatDate(value: string | undefined): string {
   if (!value) return '–';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '–' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? '–' : fileFormatDate(date);
 }
 
 export function fileTypeLabel(item: FileItem): string {
-  if (item.directory) return 'Thư mục';
+  if (item.directory) return fileTx('files.typeFolder', 'Thư mục', 'Folder');
   const type = visualType(item);
-  return ({ image: 'Hình ảnh', video: 'Video', audio: 'Âm thanh', pdf: 'PDF', word: 'Tài liệu Word', spreadsheet: 'Bảng tính', presentation: 'Trình chiếu', archive: 'Tệp nén', code: 'Mã nguồn', database: 'Cơ sở dữ liệu', text: 'Văn bản', file: 'Tệp' } as Record<FileVisualType, string>)[type];
+  const labels: Record<FileVisualType, string> = {
+    folder: fileTx('files.typeFolder', 'Thư mục', 'Folder'),
+    image: fileTx('files.typeImage', 'Hình ảnh', 'Image'),
+    video: fileTx('files.typeVideo', 'Video', 'Video'),
+    audio: fileTx('files.typeAudio', 'Âm thanh', 'Audio'),
+    pdf: 'PDF',
+    word: fileTx('files.typeWord', 'Tài liệu Word', 'Word document'),
+    spreadsheet: fileTx('files.typeSpreadsheet', 'Bảng tính', 'Spreadsheet'),
+    presentation: fileTx('files.typePresentation', 'Trình chiếu', 'Presentation'),
+    archive: fileTx('files.typeArchive', 'Tệp nén', 'Archive'),
+    code: fileTx('files.typeCode', 'Mã nguồn', 'Source code'),
+    database: fileTx('files.typeDatabase', 'Cơ sở dữ liệu', 'Database'),
+    text: fileTx('files.typeText', 'Văn bản', 'Text'),
+    file: fileTx('files.typeFile', 'Tệp', 'File'),
+  };
+  return labels[type];
 }
 
 export function infoRows(item: FileInfoItem): Array<{ label: string; value: string; detail?: string }> {
   return [
-    { label: 'Loại', value: item.directory ? 'Thư mục' : item.extension ? `Tệp ${item.extension.replace(/^\./, '').toUpperCase()}` : 'Tệp' },
-    { label: 'Dung lượng', value: formatBytes(item.size), detail: item.statisticsComplete === false ? 'Thống kê có thể chưa đầy đủ.' : undefined },
-    ...(item.directory ? [{ label: 'Nội dung', value: `${item.fileCount} tệp · ${item.directoryCount} thư mục con` }] : []),
-    { label: 'Cập nhật', value: formatDate(item.modifiedAt) },
+    { label: fileTx('files.infoType', 'Loại', 'Type'), value: item.directory ? fileTx('files.typeFolder', 'Thư mục', 'Folder') : item.extension ? fileTx('files.extensionFile', 'Tệp {{extension}}', '{{extension}} file', { extension: item.extension.replace(/^\./, '').toUpperCase() }) : fileTx('files.typeFile', 'Tệp', 'File') },
+    { label: fileTx('files.infoSize', 'Dung lượng', 'Size'), value: formatBytes(item.size), detail: item.statisticsComplete === false ? fileTx('files.statisticsIncomplete', 'Thống kê có thể chưa đầy đủ.', 'Statistics may be incomplete.') : undefined },
+    ...(item.directory ? [{ label: fileTx('files.infoContents', 'Nội dung', 'Contents'), value: fileTx('files.folderContents', '{{files}} tệp · {{folders}} thư mục con', '{{files}} files · {{folders}} subfolders', { files: item.fileCount, folders: item.directoryCount }) }] : []),
+    { label: fileTx('files.infoUpdated', 'Cập nhật', 'Updated'), value: formatDate(item.modifiedAt) },
     { label: 'Metadata', value: formatDate(item.metadataChangedAt) },
-    { label: 'Quyền Unix', value: item.permissions || '–' },
-    { label: 'Chủ sở hữu', value: `UID ${item.ownerUid} · GID ${item.ownerGid}` },
-    { label: 'Định danh', value: item.identity || '–' },
+    { label: fileTx('files.infoUnixPermissions', 'Quyền Unix', 'Unix permissions'), value: item.permissions || '–' },
+    { label: fileTx('files.infoOwner', 'Chủ sở hữu', 'Owner'), value: `UID ${item.ownerUid} · GID ${item.ownerGid}` },
+    { label: fileTx('files.infoIdentity', 'Định danh', 'Identity'), value: item.identity || '–' },
   ];
 }

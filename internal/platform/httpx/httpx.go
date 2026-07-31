@@ -14,6 +14,8 @@ import (
 	"runtime/debug"
 	"strings"
 	"time"
+
+	platformi18n "github.com/qunv/remotee/internal/platform/i18n"
 )
 
 type contextKey string
@@ -51,7 +53,7 @@ type Handler func(http.ResponseWriter, *http.Request) error
 func Adapt(handler Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := handler(w, r); err != nil {
-			WriteError(w, err)
+			WriteErrorFor(w, r, err)
 		}
 	}
 }
@@ -65,7 +67,7 @@ func LimitRequestBody(maximum int64) func(http.Handler) http.Handler {
 			}
 			if r.ContentLength > maximum {
 				w.Header().Set("Connection", "close")
-				WriteError(w, &Error{Status: http.StatusRequestEntityTooLarge, Message: "Dữ liệu yêu cầu vượt quá giới hạn cho phép.", Code: "request_too_large"})
+				WriteErrorFor(w, r, &Error{Status: http.StatusRequestEntityTooLarge, Message: "Dữ liệu yêu cầu vượt quá giới hạn cho phép.", Code: "request_too_large"})
 				return
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, maximum)
@@ -95,11 +97,23 @@ func JSON(w http.ResponseWriter, status int, value any) error {
 }
 func OK(w http.ResponseWriter, value any) error { return JSON(w, http.StatusOK, value) }
 func WriteError(w http.ResponseWriter, err error) {
+	writeError(w, nil, err)
+}
+
+func WriteErrorFor(w http.ResponseWriter, r *http.Request, err error) {
+	writeError(w, r, err)
+}
+
+func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var appErr *Error
 	if !errors.As(err, &appErr) {
 		appErr = &Error{Status: http.StatusInternalServerError, Message: "Đã xảy ra lỗi nội bộ."}
 	}
-	body := map[string]any{"error": appErr.Message}
+	message, messageKey := platformi18n.LocalizeHTTPError(r, appErr.Status, appErr.Message)
+	body := map[string]any{"error": message}
+	if messageKey != "" {
+		body["messageKey"] = messageKey
+	}
 	if appErr.Code != "" {
 		body["code"] = appErr.Code
 	}
@@ -194,7 +208,7 @@ func Recover(logger *slog.Logger, next http.Handler) http.Handler {
 		defer func() {
 			if v := recover(); v != nil {
 				logger.Error("http panic", "request_id", RequestID(r), "panic", fmt.Sprint(v), "stack", string(debug.Stack()))
-				WriteError(w, &Error{Status: 500, Message: "Đã xảy ra lỗi nội bộ."})
+				WriteErrorFor(w, r, &Error{Status: 500, Message: "Đã xảy ra lỗi nội bộ."})
 			}
 		}()
 		next.ServeHTTP(w, r)

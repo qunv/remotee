@@ -1,5 +1,6 @@
 import { QueryNotice } from '../../../components/ui';
 import type { FileItem, StorageVolume } from '../files-api';
+import { fileTx } from '../files-i18n';
 import { parentDirectory } from '../files-model';
 import type { useExternalFileDrop } from '../hooks/useExternalFileDrop';
 import type { useFileNavigation } from '../hooks/useFileNavigation';
@@ -47,7 +48,7 @@ export function FilesWorkspace({ navigation, data, operations, drop, privateDriv
       root={data.root}
       count={data.items.length}
       hasMore={data.hasMore}
-      mode={data.canModify ? 'Quản lý' : 'Chỉ xem và tải xuống'}
+      mode={data.canModify ? fileTx('files.manageMode', 'Quản lý', 'Manage') : fileTx('files.viewDownloadMode', 'Chỉ xem và tải xuống', 'View and download only')}
       volume={navigation.volume}
       volumes={volumes}
       view={data.view}
@@ -56,7 +57,7 @@ export function FilesWorkspace({ navigation, data, operations, drop, privateDriv
       canShare={data.canShare}
       path={navigation.path}
       fetching={data.fetching}
-      clipboardLabel={operations.clipboard.clipboard ? `${operations.clipboard.clipboard.mode === 'copy' ? 'Sao chép' : 'Di chuyển'}: ${operations.clipboard.clipboard.item.name}` : undefined}
+      clipboardLabel={operations.clipboard.clipboard ? fileTx(operations.clipboard.clipboard.mode === 'copy' ? 'files.clipboardCopy' : 'files.clipboardMove', operations.clipboard.clipboard.mode === 'copy' ? 'Sao chép: {{name}}' : 'Di chuyển: {{name}}', operations.clipboard.clipboard.mode === 'copy' ? 'Copy: {{name}}' : 'Move: {{name}}', { name: operations.clipboard.clipboard.item.name }) : undefined}
       pasteAllowed={operations.clipboard.validation.allowed && !operations.mutationBusy}
       onVolume={navigation.selectVolume}
       onView={data.setView}
@@ -77,7 +78,7 @@ export function FilesWorkspace({ navigation, data, operations, drop, privateDriv
     {navigation.volume === 'samba' ? <PrivateDriveCommandbar activeView={privateDrive.activeView} onView={privateDrive.selectView} onSearch={privateDrive.openSearch} onLinks={sharing.openHistory} /> : null}
     <div className="files-workspace">
       {!data.serverSearch ? <FileBreadcrumbs root={data.listing?.root || data.root} path={navigation.path} onOpen={navigation.open} /> : null}
-      {data.errors.map((error, index) => <QueryNotice error={error} fallback="Không thể tải File Workspace." key={index} />)}
+      {data.errors.map((error, index) => <QueryNotice error={error} fallback={fileTx('files.workspaceLoadFailed', 'Không thể tải File Workspace.', 'Unable to load File Workspace.')} key={index} />)}
       <FileBrowser
         items={data.items}
         volume={navigation.volume}

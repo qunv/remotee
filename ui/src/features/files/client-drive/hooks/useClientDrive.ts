@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { StorageVolume } from '../../files-api';
+import { fileTx } from '../../files-i18n';
 import {
   clientDriveSupported,
   clientPermission,
@@ -51,18 +52,18 @@ export function useClientDrive(username: string, path: string) {
   }, [queryClient, username]);
 
   const connect = useCallback(async () => {
-    if (!supported) throw new Error('Client Drive cần HTTPS và trình duyệt Chromium hỗ trợ File System Access API.');
+    if (!supported) throw new Error(fileTx('files.clientDriveUnsupported', 'Client Drive cần HTTPS và trình duyệt Chromium hỗ trợ File System Access API.', 'Client Drive requires HTTPS and a Chromium browser with File System Access API support.'));
     if (storedHandle) {
       const nextPermission = await requestClientPermission(storedHandle);
       if (nextPermission === 'granted') return activate(storedHandle, nextPermission);
       setPermission(nextPermission);
-      throw new Error(nextPermission === 'denied' ? 'Trình duyệt đã từ chối quyền Client Drive.' : 'Client Drive chưa được cấp quyền truy cập.');
+      throw new Error(nextPermission === 'denied' ? fileTx('files.clientDrivePermissionDenied', 'Trình duyệt đã từ chối quyền Client Drive.', 'The browser denied Client Drive access.') : fileTx('files.clientDrivePermissionMissing', 'Client Drive chưa được cấp quyền truy cập.', 'Client Drive has not been granted access.'));
     }
     return activate(await pickClientDirectory());
   }, [activate, storedHandle, supported]);
 
   const chooseAnother = useCallback(async () => {
-    if (!supported) throw new Error('Client Drive không được trình duyệt này hỗ trợ.');
+    if (!supported) throw new Error(fileTx('files.clientDriveBrowserUnsupported', 'Client Drive không được trình duyệt này hỗ trợ.', 'Client Drive is not supported by this browser.'));
     return activate(await pickClientDirectory());
   }, [activate, supported]);
 
@@ -96,10 +97,10 @@ export function useClientDrive(username: string, path: string) {
     }
   }, [listQuery.error]);
 
-  const label = rootHandle?.name || storedHandle?.name || 'Ổ máy này';
+  const label = rootHandle?.name || storedHandle?.name || fileTx('files.thisComputerDrive', 'Ổ máy này', 'This computer');
   const volume = useMemo<StorageVolume | null>(() => storedHandle ? {
     id: clientDriveVolumeId,
-    label: `Máy này · ${label}`,
+    label: fileTx('files.clientDriveVolumeLabel', 'Máy này · {{label}}', 'This computer · {{label}}', { label }),
     kind: 'client',
     removable: true,
     writable: permission === 'granted',

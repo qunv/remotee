@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { RemoteeUser } from '../../lib/api';
+import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
 import { FilesOverlays } from './components/FilesOverlays';
 import { FilesWorkspace } from './components/FilesWorkspace';
 import { PrivateDriveOverlays } from './private-drive/components/PrivateDriveOverlays';
@@ -9,6 +10,7 @@ import { resolveClientItem } from './client-drive/client-drive-api';
 import { useClientDrive } from './client-drive/hooks/useClientDrive';
 import { useClientDriveOperations } from './client-drive/hooks/useClientDriveOperations';
 import type { FileItem } from './files-api';
+import { fileTx } from './files-i18n';
 import { useExternalFileDrop } from './hooks/useExternalFileDrop';
 import { useFileNavigation } from './hooks/useFileNavigation';
 import { useFilesBridge } from './hooks/useFilesBridge';
@@ -21,6 +23,7 @@ import './files.css';
 import './private-drive/private-drive.css';
 
 export function FilesPage({ user }: { user: RemoteeUser }) {
+  useStandaloneI18n();
   const navigation = useFileNavigation();
   const clientActive = navigation.volume === 'client';
   const data = useFilesWorkspaceData({ user, volume: navigation.volume, path: navigation.path });
@@ -58,11 +61,11 @@ export function FilesPage({ user }: { user: RemoteeUser }) {
       if (clientActive) navigation.replace('client', '');
       else navigation.selectVolume('client');
     } catch (error) {
-      window.RemoteeCommandBridge?.toast?.(error instanceof Error ? error.message : 'Không thể kết nối Client Drive.', 'error');
+      window.RemoteeCommandBridge?.toast?.(error instanceof Error ? error.message : fileTx('files.clientDriveConnectFailed', 'Không thể kết nối Client Drive.', 'Unable to connect Client Drive.'), 'error');
     }
   };
   const forgetClientDrive = async () => {
-    const confirmed = await window.RemoteeCommandBridge?.confirmAction?.({ title: 'Quên Client Drive', message: `Xoá kết nối đã lưu với “${clientDrive.label}”?`, detail: 'Dữ liệu trong thư mục không bị xoá.', confirmText: 'Quên kết nối', tone: 'warning' });
+    const confirmed = await window.RemoteeCommandBridge?.confirmAction?.({ title: fileTx('files.forgetClientDrive', 'Quên Client Drive', 'Forget Client Drive'), message: fileTx('files.forgetClientDriveMessage', 'Xoá kết nối đã lưu với “{{name}}”?', 'Remove the saved connection to “{{name}}”?', { name: clientDrive.label }), detail: fileTx('files.forgetClientDriveDetail', 'Dữ liệu trong thư mục không bị xoá.', 'The folder data will not be deleted.'), confirmText: fileTx('files.forgetConnection', 'Quên kết nối', 'Forget connection'), tone: 'warning' });
     if (confirmed === false) return;
     await clientDrive.forget();
     navigation.selectVolume('samba');
