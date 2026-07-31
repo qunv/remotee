@@ -37,18 +37,32 @@ func authorizedRequest(method, path string, role access.Role) *http.Request {
 	return r.WithContext(access.WithPrincipal(r.Context(), principal))
 }
 
-func TestDashboardUnavailableStillReturnsCompatibilityBody(t *testing.T) {
+func TestDashboardUnavailableReturnsLocalizedStableMessage(t *testing.T) {
 	service := New(&fakeEngine{readOnly: true, err: errors.New("socket unavailable")}, nil)
-	response := httptest.NewRecorder()
-	if err := service.dashboard(response, authorizedRequest(http.MethodGet, "/api/dashboard", access.RoleViewer)); err != nil {
-		t.Fatal(err)
-	}
-	var body map[string]map[string]any
-	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
-	}
-	if body["docker"]["available"] != false || body["docker"]["readOnly"] != true || body["docker"]["message"] != "socket unavailable" {
-		t.Fatalf("unexpected dashboard body: %#v", body)
+	for _, test := range []struct {
+		language string
+		message  string
+	}{
+		{"vi-VN", "Docker daemon không phản hồi."},
+		{"en-US", "The Docker daemon is not responding."},
+	} {
+		request := authorizedRequest(http.MethodGet, "/api/dashboard", access.RoleViewer)
+		request.Header.Set("Accept-Language", test.language)
+		response := httptest.NewRecorder()
+		if err := service.dashboard(response, request); err != nil {
+			t.Fatal(err)
+		}
+		var body map[string]map[string]any
+		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		docker := body["docker"]
+		if docker["available"] != false || docker["readOnly"] != true || docker["message"] != test.message || docker["messageKey"] != "dashboard.daemonNoResponse" {
+			t.Fatalf("unexpected dashboard body for %s: %#v", test.language, body)
+		}
+		if docker["message"] == "socket unavailable" {
+			t.Fatal("dashboard response leaked the internal Docker error")
+		}
 	}
 }
 

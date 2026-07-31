@@ -4,6 +4,7 @@ export interface DockerDashboard {
   readOnly: boolean;
   available: boolean;
   message?: string;
+  messageKey?: string;
   containers?: number;
   running?: number;
   stopped?: number;

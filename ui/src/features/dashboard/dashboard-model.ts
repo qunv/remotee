@@ -4,6 +4,7 @@ import type {
   StackSummary,
   SystemMetricsSnapshot,
 } from './dashboard-api';
+import type { StandaloneTranslate } from '../i18n/useStandaloneI18n';
 
 export const defaultPreferences: DashboardPreferences = {
   version: 1,
@@ -29,10 +30,6 @@ export type AttentionItem = {
   stackId?: number;
 };
 
-export function tr(key: string, fallback: string, params?: Record<string, unknown>): string {
-  return window.RemoteeI18n?.t?.(key, params, { defaultValue: fallback }) ?? fallback;
-}
-
 export function formatBytes(value: number | undefined): string {
   let amount = Number(value) || 0;
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -55,8 +52,13 @@ export function formatUptime(seconds: number | undefined): string {
   return [days ? `${days}d` : '', hours ? `${hours}h` : '', `${minutes}m`].filter(Boolean).join(' ');
 }
 
-export function roleLabel(role: string): string {
-  return ({ admin: 'Admin', operator: 'Operator', viewer: 'Viewer' } as Record<string, string>)[role] ?? role;
+export function roleLabel(role: string, tx: StandaloneTranslate): string {
+  const roles: Record<string, string> = {
+    admin: tx('access.admin', 'Quản trị viên', 'Administrator'),
+    operator: tx('access.operator', 'Vận hành viên', 'Operator'),
+    viewer: tx('access.viewer', 'Người xem', 'Viewer'),
+  };
+  return roles[role] ?? role;
 }
 
 export function severityFor(value: number | undefined, preferences: DashboardPreferences): Severity {
@@ -72,24 +74,22 @@ export function worstSeverity(values: Severity[]): Severity {
   return 'normal';
 }
 
-export function stackState(stack: StackSummary): { label: string; className: string; severity: Severity } {
+export function stackState(stack: StackSummary, tx: StandaloneTranslate): { label: string; className: string; severity: Severity } {
   const states: Record<string, { label: string; className: string; severity: Severity }> = {
-    running: { label: tr('docker.stateRunning', 'Running'), className: 'is-running', severity: 'normal' },
-    partial: { label: tr('docker.statePartial', 'Partial'), className: 'is-partial', severity: 'critical' },
-    stopped: { label: tr('docker.stateStopped', 'Stopped'), className: 'is-stopped', severity: 'warning' },
-    'not-created': { label: tr('docker.stateNotCreated', 'Not created'), className: 'is-idle', severity: 'warning' },
+    running: { label: tx('docker.stateRunning', 'Đang chạy', 'Running'), className: 'is-running', severity: 'normal' },
+    partial: { label: tx('docker.statePartial', 'Chạy một phần', 'Partially running'), className: 'is-partial', severity: 'critical' },
+    stopped: { label: tx('docker.stateStopped', 'Đã dừng', 'Stopped'), className: 'is-stopped', severity: 'warning' },
+    'not-created': { label: tx('docker.stateNotCreated', 'Chưa deploy', 'Not deployed'), className: 'is-idle', severity: 'warning' },
   };
-  return states[stack.state] ?? { label: tr('docker.stateUnknown', 'Unknown'), className: 'is-idle', severity: 'warning' };
+  return states[stack.state] ?? { label: tx('docker.stateUnknown', 'Không xác định', 'Unknown'), className: 'is-idle', severity: 'warning' };
 }
 
-export function relativeTime(value: string): string {
-  const timestamp = new Date(value).getTime();
-  if (!Number.isFinite(timestamp)) return value || '–';
-  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (seconds < 60) return 'Vừa xong';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
-  return `${Math.floor(seconds / 86400)}d`;
+export function dockerMessage(docker: DockerDashboard | undefined, tx: StandaloneTranslate): string {
+  if (!docker) return tx('dashboard.checking', 'Đang kiểm tra', 'Checking');
+  if (docker.messageKey === 'dashboard.daemonNoResponse') {
+    return tx('dashboard.daemonNoResponse', 'Docker daemon không phản hồi.', 'The Docker daemon is not responding.');
+  }
+  return docker.message || tx('dashboard.daemonNoResponse', 'Docker daemon không phản hồi.', 'The Docker daemon is not responding.');
 }
 
 export function buildAttention(
@@ -97,19 +97,43 @@ export function buildAttention(
   metrics: SystemMetricsSnapshot | undefined,
   stacks: StackSummary[],
   preferences: DashboardPreferences,
+  tx: StandaloneTranslate,
 ): AttentionItem[] {
   const items: AttentionItem[] = [];
   if (docker && !docker.available) {
-    items.push({ key: 'docker', severity: 'critical', title: 'Docker Engine không khả dụng', detail: docker.message || 'Docker daemon không phản hồi.' });
+    items.push({
+      key: 'docker',
+      severity: 'critical',
+      title: tx('dashboard.engineUnavailable', 'Docker Engine không khả dụng', 'Docker Engine is unavailable'),
+      detail: dockerMessage(docker, tx),
+    });
   }
   for (const stack of stacks) {
     if (stack.state === 'partial') {
-      items.push({ key: `partial-${stack.id}`, severity: 'critical', title: `${stack.name} chỉ chạy một phần`, detail: `${stack.runningCount}/${stack.serviceCount} service đang chạy`, stackId: stack.id });
+      items.push({
+        key: `partial-${stack.id}`,
+        severity: 'critical',
+        title: tx('dashboard.stackPartial', '{{name}} chạy một phần', '{{name}} is partially running', { name: stack.name }),
+        detail: tx('dashboard.runningServices', '{{running}}/{{total}} service đang chạy', '{{running}}/{{total}} services running', { running: stack.runningCount, total: stack.serviceCount }),
+        stackId: stack.id,
+      });
     } else if (stack.state === 'stopped' && stack.serviceCount > 0) {
-      items.push({ key: `stopped-${stack.id}`, severity: 'warning', title: `${stack.name} đã dừng`, detail: `${stack.serviceCount} service không hoạt động`, stackId: stack.id });
+      items.push({
+        key: `stopped-${stack.id}`,
+        severity: 'warning',
+        title: tx('dashboard.stackStopped', '{{name}} đang dừng', '{{name}} is stopped', { name: stack.name }),
+        detail: tx('dashboard.inactiveServices', '{{count}} service không hoạt động', '{{count}} inactive services', { count: stack.serviceCount }),
+        stackId: stack.id,
+      });
     }
     if (stack.hasPendingVersion) {
-      items.push({ key: `pending-${stack.id}`, severity: 'warning', title: `${stack.name} có cấu hình chưa deploy`, detail: `Version ${stack.version} chưa được áp dụng`, stackId: stack.id });
+      items.push({
+        key: `pending-${stack.id}`,
+        severity: 'warning',
+        title: tx('dashboard.pendingConfig', '{{name}} có cấu hình chưa deploy', '{{name}} has undeployed configuration', { name: stack.name }),
+        detail: tx('dashboard.versionNotApplied', 'Phiên bản hiện tại v{{version}} chưa được áp dụng', 'Current version v{{version}} has not been applied', { version: stack.version }),
+        stackId: stack.id,
+      });
     }
   }
   if (metrics?.available) {
@@ -117,17 +141,29 @@ export function buildAttention(
       ['CPU', metrics.cpu.usagePercent],
       ['RAM', metrics.memory.usagePercent],
       ['Disk I/O', metrics.disk.loadPercent],
-      ['Disk usage', metrics.disk.usagePercent],
+      [tx('dashboard.diskUsage', 'Dung lượng đĩa', 'Disk usage'), metrics.disk.usagePercent],
     ] as const) {
       const severity = severityFor(value, preferences);
       if (severity !== 'normal') {
-        items.push({ key: `metric-${label}`, severity, title: `${label} ${severity === 'critical' ? 'ở mức nguy cấp' : 'đang tải cao'}`, detail: `${label} hiện ở ${formatPercent(value)}.` });
+        items.push({
+          key: `metric-${label}`,
+          severity,
+          title: severity === 'critical'
+            ? tx('dashboard.metricCritical', '{{label}} ở mức nguy cấp', '{{label}} is critical', { label })
+            : tx('dashboard.metricWarning', '{{label}} đang tải cao', '{{label}} is under high load', { label }),
+          detail: tx('dashboard.metricValue', '{{label}} hiện ở {{value}}.', '{{label}} is currently at {{value}}.', { label, value: formatPercent(value) }),
+        });
       }
     }
     const primary = metrics.network.interfaces.filter((item) => item.primary);
     const failed = new Set(['down', 'lowerlayerdown', 'notpresent']);
     if (primary.length > 0 && primary.every((item) => failed.has(item.state.toLowerCase()))) {
-      items.push({ key: 'network', severity: 'critical', title: 'Kết nối mạng chính bị gián đoạn', detail: primary.map((item) => item.name).join(', ') });
+      items.push({
+        key: 'network',
+        severity: 'critical',
+        title: tx('dashboard.primaryNetworkDown', 'Kết nối mạng chính bị gián đoạn', 'Primary network connection is down'),
+        detail: primary.map((item) => item.name).join(', '),
+      });
     }
   }
   return items.sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical')).slice(0, 8);

@@ -9,6 +9,7 @@ import (
 
 	"github.com/qunv/remotee/internal/access"
 	"github.com/qunv/remotee/internal/platform/httpx"
+	platformi18n "github.com/qunv/remotee/internal/platform/i18n"
 )
 
 type Engine interface {
@@ -57,9 +58,10 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) error {
 	if err := s.engine.Do(r.Context(), http.MethodGet, "/info", nil, nil, &info); err != nil {
 		return httpx.OK(w, map[string]any{
 			"docker": map[string]any{
-				"readOnly":  s.engine.ReadOnly(),
-				"available": false,
-				"message":   err.Error(),
+				"readOnly":   s.engine.ReadOnly(),
+				"available":  false,
+				"message":    platformi18n.Text(r, "dashboard.daemonNoResponse"),
+				"messageKey": "dashboard.daemonNoResponse",
 			},
 		})
 	}
