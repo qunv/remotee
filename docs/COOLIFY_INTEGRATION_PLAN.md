@@ -105,41 +105,43 @@ Phase 0 được triển khai trong một commit độc lập, gồm migration t
 - dispatcher có retry/backoff/dead-letter;
 - payload không chứa secret và có schema version.
 
-### Phase 1 — Automation có giá trị cao
+### Phase 1 — Automation có giá trị cao — **đã hoàn thành MVP**
 
-#### F1.1. Git source và push-to-deploy
+Phase 1 được triển khai trên deployment queue/outbox của Phase 0: signed Git push trigger có commit provenance và deduplication, outgoing webhook HMAC có retry/dead-letter, Docker/HTTP health incident open–resolve, cùng logical database backup local hoặc S3-compatible. Các phần cần clone/build source thật được giữ ở F2.4; provider OAuth, auto-remediation và restore execution tiếp tục là hardening milestone sau MVP.
+
+#### F1.1. Git source và push-to-deploy — **đã hoàn thành MVP**
 
 - resource source: provider, repository, branch, Dockerfile/Compose path;
-- deploy key hoặc provider app credential mã hoá;
-- webhook signature verification;
+- repository/branch/Compose path metadata và webhook secret mã hoá;
+- webhook HMAC signature verification;
 - commit SHA, author, message được gắn vào deployment run;
 - skip duplicate commit và debounce nhiều push liên tiếp;
 - manual deploy vẫn dùng cùng pipeline.
 
-**Không làm ở bước đầu:** full GitHub App/OAuth UI. Bắt đầu bằng generic Git URL + deploy key và signed webhook.
+**Đã chọn cho MVP:** generic Git URL + signed webhook. Deploy key/clone/build được đưa sang F2.4 vì Phase 1 chỉ queue redeploy artifact Compose hiện có.
 
-#### F1.2. Notification delivery
+#### F1.2. Notification delivery — **đã hoàn thành MVP**
 
-- channel đầu tiên: generic webhook, sau đó Slack/Discord/Telegram/email;
-- subscription theo project/resource/event;
-- test delivery, retry, disable-after-failure;
-- link về deployment detail;
-- sử dụng outbox, không gửi đồng bộ trong handler deploy.
+- generic webhook có subscription theo stack/event pattern;
+- HMAC signature, delivery history, response cap, retry/backoff và dead-letter;
+- sử dụng outbox, không gửi đồng bộ trong handler deploy;
+- Slack/Discord/Telegram/email giữ lại như provider adapters sau MVP.
 
-#### F1.3. Application health policy và incident history
+#### F1.3. Application health policy và incident history — **đã hoàn thành MVP**
 
 - chọn service chính, Docker health hoặc HTTP endpoint;
 - interval/timeout/retry/start period;
 - incident `open/resolved`, timeline và notification;
-- auto-restart là opt-in, có cooldown và rate limit;
-- không coi container `running` đồng nghĩa với application healthy.
+- không coi container `running` đồng nghĩa với application healthy;
+- auto-restart opt-in được giữ thành hardening milestone riêng để tránh remediation loop trước khi có project quota.
 
-#### F1.4. Resource backup schedules
+#### F1.4. Resource backup schedules — **đã hoàn thành MVP**
 
 - PostgreSQL/MySQL/MariaDB/MongoDB adapters trước;
-- cron, retention, encryption, S3-compatible destination;
-- backup run/history/checksum/size;
-- restore drill và download permission;
+- interval schedule, retention, encrypted destination và S3-compatible SigV4;
+- backup run/history/checksum/size cho PostgreSQL/MySQL/MariaDB/MongoDB;
+- helper container bị giới hạn, password đi qua secret file thay vì command argument;
+- restore execution/download permission được giữ cho hardening milestone tiếp theo;
 - không thay thế backup toàn hệ thống hiện có, mà bổ sung backup theo resource.
 
 ### Phase 2 — Networking và developer experience

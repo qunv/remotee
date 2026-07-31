@@ -1,0 +1,151 @@
+package stacks
+
+import "time"
+
+type GitSource struct {
+	StackID             int64
+	RepositoryURL       string
+	Branch              string
+	ComposePath         string
+	Enabled             bool
+	CreatedBy           int64
+	WebhookSecretCipher []byte
+	LastRevision        string
+	LastAuthor          string
+	LastMessage         string
+	LastReceivedAt      string
+	CreatedAt           string
+	UpdatedAt           string
+}
+
+type GitSourceSecrets struct {
+	HookToken     string
+	WebhookSecret string
+}
+
+type DeploymentProvenance struct {
+	SourceType string
+	Revision   string
+	Author     string
+	Message    string
+}
+
+type WebhookSubscription struct {
+	ID            int64
+	StackID       int64
+	Name          string
+	TargetURL     string
+	SecretCipher  []byte
+	EventPatterns []string
+	Enabled       bool
+	CreatedBy     int64
+	CreatedAt     string
+	UpdatedAt     string
+}
+
+type WebhookDelivery struct {
+	ID             int64
+	SubscriptionID int64
+	OutboxEventID  int64
+	Subscription   string
+	TargetURL      string
+	SecretCipher   []byte
+	EventType      string
+	AggregateType  string
+	AggregateID    string
+	SchemaVersion  int16
+	Payload        map[string]any
+	Status         string
+	Attempts       int
+	ResponseStatus int
+	ResponseBody   string
+	LastError      string
+	CreatedAt      string
+	DeliveredAt    string
+}
+
+type HealthPolicy struct {
+	StackID              int64
+	StackKey             string
+	Mode                 string
+	ServiceName          string
+	EndpointURL          string
+	IntervalSeconds      int
+	TimeoutSeconds       int
+	FailureThreshold     int
+	RecoveryThreshold    int
+	Enabled              bool
+	ConsecutiveFailures  int
+	ConsecutiveSuccesses int
+	LastStatus           string
+	LastError            string
+	LastCheckedAt        string
+	NextCheckAt          string
+	CreatedAt            string
+	UpdatedAt            string
+}
+
+type HealthIncident struct {
+	ID             int64
+	StackID        int64
+	Status         string
+	Cause          string
+	OpenedAt       string
+	ResolvedAt     string
+	LastObservedAt string
+}
+
+type BackupDestination struct {
+	Endpoint       string `json:"endpoint,omitempty"`
+	Bucket         string `json:"bucket,omitempty"`
+	Region         string `json:"region,omitempty"`
+	Prefix         string `json:"prefix,omitempty"`
+	AccessKey      string `json:"accessKey,omitempty"`
+	SecretKey      string `json:"secretKey,omitempty"`
+	ForcePathStyle bool   `json:"forcePathStyle,omitempty"`
+}
+
+type BackupSchedule struct {
+	ID                 int64
+	StackID            int64
+	StackKey           string
+	Name               string
+	Engine             string
+	ServiceName        string
+	NetworkName        string
+	DatabaseName       string
+	DatabaseUser       string
+	PasswordSecretName string
+	DatabaseHost       string
+	DatabasePort       int
+	IntervalMinutes    int
+	RetentionCount     int
+	DestinationType    string
+	DestinationCipher  []byte
+	Enabled            bool
+	NextRunAt          string
+	LastRunAt          string
+	CreatedAt          string
+	UpdatedAt          string
+}
+
+type BackupRun struct {
+	ID             int64
+	ScheduleID     int64
+	StackID        int64
+	Status         string
+	ObjectKey      string
+	LocalPath      string
+	SizeBytes      int64
+	ChecksumSHA256 string
+	Output         string
+	ErrorMessage   string
+	StartedAt      string
+	FinishedAt     string
+}
+
+type healthObservation struct {
+	Healthy bool
+	Message string
+	At      time.Time
+}

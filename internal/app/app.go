@@ -82,10 +82,13 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("initialize Docker Compose manager: %w", err)
 	}
-	stackService := stacks.NewService(
+	stackService, err := stacks.NewService(
 		stacks.NewRepository(db.Pool(), cfg.Docker.StackSecretKey), composeManager,
 		dockerClient, auditService, cfg.Docker, logger,
 	)
+	if err != nil {
+		return err
+	}
 	stackService.Register(native, authService.Authorize)
 	stackService.Start(ctx)
 	defer func() {

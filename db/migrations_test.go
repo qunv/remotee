@@ -12,7 +12,7 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql"}
+	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql"}
 	if len(entries) != len(wantMigrations) {
 		t.Fatalf("migration files = %#v, want %v", entries, wantMigrations)
 	}
@@ -65,6 +65,25 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	for _, required := range []string{"alter table docker_stack_deployments", "create table if not exists event_outbox", "idempotency_key", "cancel_requested_at", "status in ('queued', 'running', 'succeeded', 'failed', 'cancelled')"} {
 		if !strings.Contains(deploymentQueueSource, required) {
 			t.Fatalf("deployment queue migration is missing %q", required)
+		}
+	}
+
+	automation, err := Migrations.ReadFile("migrations/005_stack_automation.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	automationSource := strings.ToLower(string(automation))
+	for _, required := range []string{
+		"create table if not exists docker_stack_sources",
+		"create table if not exists webhook_subscriptions",
+		"create table if not exists webhook_deliveries",
+		"create table if not exists stack_health_policies",
+		"create table if not exists stack_health_incidents",
+		"create table if not exists resource_backup_schedules",
+		"create table if not exists resource_backup_runs",
+	} {
+		if !strings.Contains(automationSource, required) {
+			t.Fatalf("stack automation migration is missing %q", required)
 		}
 	}
 

@@ -17,6 +17,8 @@ type deploymentLifecycle struct {
 
 	deploymentWake chan struct{}
 	outboxWake     chan struct{}
+	automationWake chan struct{}
+	webhookWake    chan struct{}
 
 	activeMu sync.Mutex
 	active   map[int64]context.CancelFunc
@@ -26,6 +28,8 @@ func newDeploymentLifecycle() deploymentLifecycle {
 	return deploymentLifecycle{
 		deploymentWake: make(chan struct{}, 1),
 		outboxWake:     make(chan struct{}, 1),
+		automationWake: make(chan struct{}, 1),
+		webhookWake:    make(chan struct{}, 1),
 		active:         map[int64]context.CancelFunc{},
 	}
 }
@@ -39,12 +43,15 @@ func (s *Service) Start(parent context.Context) {
 
 	reconcileCtx, reconcileCancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
 	interrupted, err := s.repository.ReconcileDeployments(reconcileCtx)
-	reconcileCancel()
 	if err != nil {
 		s.logger.Error("reconcile stack deployment queue", "error", err)
 	} else if interrupted > 0 {
 		s.logger.Warn("reconciled interrupted stack deployments", "count", interrupted)
 	}
+	if err := s.repository.ReconcileAutomation(reconcileCtx); err != nil {
+		s.logger.Error("reconcile stack automation", "error", err)
+	}
+	reconcileCancel()
 
 	if !s.readOnly && !s.engine.ReadOnly() {
 		for worker := 0; worker < deploymentWorkerCount; worker++ {
@@ -52,10 +59,14 @@ func (s *Service) Start(parent context.Context) {
 			go s.deploymentWorker(ctx, worker+1)
 		}
 	}
-	s.lifecycle.wg.Add(1)
+	s.lifecycle.wg.Add(3)
 	go s.outboxWorker(ctx)
+	go s.automationWorker(ctx)
+	go s.webhookDeliveryWorker(ctx)
 	s.signalDeployments()
 	s.signalOutbox()
+	s.signalAutomation()
+	s.signalWebhooks()
 }
 
 func (s *Service) Close(ctx context.Context) error {
@@ -86,6 +97,20 @@ func (s *Service) signalDeployments() {
 func (s *Service) signalOutbox() {
 	select {
 	case s.lifecycle.outboxWake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Service) signalAutomation() {
+	select {
+	case s.lifecycle.automationWake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Service) signalWebhooks() {
+	select {
+	case s.lifecycle.webhookWake <- struct{}{}:
 	default:
 	}
 }
@@ -227,10 +252,18 @@ func (s *Service) publishNextOutboxEvent(ctx context.Context) (bool, error) {
 	if err != nil || !ok {
 		return ok, err
 	}
-	// Phase 0 owns durable event production and dispatch. External subscribers are
-	// attached in Phase 1; until then a structured log is the local subscriber.
+	deliveries, prepareErr := s.repository.PrepareWebhookDeliveries(ctx, event)
+	if prepareErr != nil {
+		delay := time.Duration(1<<min(event.Attempts, 6)) * time.Second
+		_ = s.repository.FailOutboxEvent(context.WithoutCancel(ctx), event.ID, prepareErr, delay)
+		return true, prepareErr
+	}
 	s.logger.Info("domain event", "event_type", event.EventType, "aggregate_type", event.AggregateType,
-		"aggregate_id", event.AggregateID, "schema_version", event.SchemaVersion, "payload", event.Payload)
+		"aggregate_id", event.AggregateID, "schema_version", event.SchemaVersion,
+		"webhook_deliveries", deliveries, "payload", event.Payload)
+	if deliveries > 0 {
+		s.signalWebhooks()
+	}
 	completeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
 	if err := s.repository.CompleteOutboxEvent(completeCtx, event.ID); err != nil {

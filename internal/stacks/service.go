@@ -2,6 +2,7 @@ package stacks
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sort"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/qunv/remotee/internal/access"
 	"github.com/qunv/remotee/internal/platform/config"
+	platformcrypto "github.com/qunv/remotee/internal/platform/crypto"
 	"github.com/qunv/remotee/internal/platform/httpx"
 	platformi18n "github.com/qunv/remotee/internal/platform/i18n"
 )
@@ -23,15 +25,22 @@ type Service struct {
 	engine     Engine
 	audit      Auditor
 	logger     *slog.Logger
+	box        *platformcrypto.Box
+	httpClient *http.Client
 	readOnly   bool
 	lifecycle  deploymentLifecycle
 }
 
-func NewService(repository *Repository, compose *ComposeManager, engine Engine, audit Auditor, cfg config.DockerConfig, logger *slog.Logger) *Service {
+func NewService(repository *Repository, compose *ComposeManager, engine Engine, audit Auditor, cfg config.DockerConfig, logger *slog.Logger) (*Service, error) {
+	box, err := platformcrypto.NewBox(cfg.StackSecretKey)
+	if err != nil {
+		return nil, fmt.Errorf("initialize stack automation encryption: %w", err)
+	}
 	return &Service{
 		repository: repository, compose: compose, engine: engine, audit: audit,
-		logger: serviceLogger(logger), readOnly: cfg.ReadOnly, lifecycle: newDeploymentLifecycle(),
-	}
+		logger: serviceLogger(logger), box: box, httpClient: newAutomationHTTPClient(),
+		readOnly: cfg.ReadOnly, lifecycle: newDeploymentLifecycle(),
+	}, nil
 }
 
 func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, bool) http.Handler) {
@@ -42,6 +51,18 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 	mux.Handle("GET /api/docker/stacks/{id}/deployments", authorize(s.deployments, false))
 	mux.Handle("POST /api/docker/stacks/{id}/deployments/{deploymentId}/cancel", authorize(s.cancelDeployment, false))
 	mux.Handle("POST /api/docker/stacks/{id}/deployments/{deploymentId}/retry", authorize(s.retryDeployment, false))
+	mux.Handle("GET /api/docker/stacks/{id}/automation", authorize(s.automationDetail, false))
+	mux.Handle("PUT /api/docker/stacks/{id}/automation/source", authorize(s.upsertGitSource, false))
+	mux.Handle("DELETE /api/docker/stacks/{id}/automation/source", authorize(s.deleteGitSource, false))
+	mux.Handle("POST /api/docker/stacks/{id}/automation/webhooks", authorize(s.createWebhookSubscription, false))
+	mux.Handle("PUT /api/docker/stacks/{id}/automation/webhooks/{subscriptionId}", authorize(s.updateWebhookSubscription, false))
+	mux.Handle("DELETE /api/docker/stacks/{id}/automation/webhooks/{subscriptionId}", authorize(s.deleteWebhookSubscription, false))
+	mux.Handle("PUT /api/docker/stacks/{id}/automation/health", authorize(s.upsertHealthPolicy, false))
+	mux.Handle("POST /api/docker/stacks/{id}/automation/backups", authorize(s.createBackupSchedule, false))
+	mux.Handle("PUT /api/docker/stacks/{id}/automation/backups/{scheduleId}", authorize(s.updateBackupSchedule, false))
+	mux.Handle("DELETE /api/docker/stacks/{id}/automation/backups/{scheduleId}", authorize(s.deleteBackupSchedule, false))
+	mux.Handle("POST /api/docker/stacks/{id}/automation/backups/{scheduleId}/run", authorize(s.runBackupNow, false))
+	mux.Handle("POST /api/hooks/stacks/{hookToken}", httpx.Adapt(s.gitWebhook))
 	mux.Handle("PUT /api/docker/stacks/{id}", authorize(s.update, false))
 	mux.Handle("DELETE /api/docker/stacks/{id}", authorize(s.delete, false))
 	mux.Handle("POST /api/docker/stacks/{id}/actions/{action}", authorize(s.action, false))

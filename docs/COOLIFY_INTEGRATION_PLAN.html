@@ -79,12 +79,12 @@
     </section>
 
     <section class="section phase" id="phase-1">
-      <header class="phase-head"><div class="phase-title"><span class="phase-number">1</span><div><p class="eyebrow">Automation</p><h3>Git, notification, health và backup</h3></div></div><span class="status planned">Planned</span></header>
+      <header class="phase-head"><div class="phase-title"><span class="phase-number">1</span><div><p class="eyebrow">Automation</p><h3>Git, notification, health và backup</h3></div></div><span class="status done">MVP hoàn thành</span></header>
       <div class="phase-body">
-        <div class="feature"><h4>Git source & push-to-deploy</h4><p>Generic Git URL + deploy key trước; signed webhook, commit SHA/author/message, debounce và duplicate protection.</p></div>
-        <div class="feature"><h4>Notification delivery</h4><p>Generic webhook trước, sau đó Slack/Discord/Telegram/email; subscription theo event/resource, retry và test delivery.</p></div>
-        <div class="feature"><h4>Health policy & incidents</h4><p>Docker health hoặc HTTP endpoint, incident open/resolved, notification và auto-restart opt-in có cooldown.</p></div>
-        <div class="feature"><h4>Resource backup schedules</h4><p>PostgreSQL/MySQL/MariaDB/MongoDB adapters, S3-compatible destination, retention, checksum và restore drill.</p></div>
+        <div class="feature"><h4>Git source & push-to-deploy · hoàn thành MVP</h4><p>Generic Git URL metadata, encrypted webhook secret, signed push trigger, commit SHA/author/message và duplicate protection. Clone/build source thật thuộc Phase 2.</p></div>
+        <div class="feature"><h4>Notification delivery · hoàn thành MVP</h4><p>Generic outgoing webhook có HMAC, event patterns, response history, retry/backoff và dead-letter; provider-specific adapters để sau.</p></div>
+        <div class="feature"><h4>Health policy & incidents · hoàn thành MVP</h4><p>Docker health hoặc HTTP endpoint, thresholds, incident open/resolved và outbox notification. Auto-remediation được tách thành hardening milestone.</p></div>
+        <div class="feature"><h4>Resource backup schedules · hoàn thành MVP</h4><p>Logical backup helper bị giới hạn cho PostgreSQL/MySQL/MariaDB/MongoDB, local/S3-compatible destination, retention, checksum và run history.</p></div>
       </div>
     </section>
 

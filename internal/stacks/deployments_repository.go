@@ -24,6 +24,10 @@ type Deployment struct {
 	ErrorMessage    string
 	IdempotencyKey  string
 	RequestID       string
+	SourceType      string
+	SourceRevision  string
+	SourceAuthor    string
+	SourceMessage   string
 	ActorName       string
 	StartedAt       string
 	ClaimedAt       string
@@ -305,6 +309,7 @@ SELECT deployments.id,deployments.stack_id,COALESCE(deployments.version_id,0),
        COALESCE(versions.version_number,0),COALESCE(deployments.parent_deployment_id,0),
        deployments.attempt,deployments.action,deployments.status,
        deployments.output,deployments.error_message,deployments.idempotency_key,deployments.request_id,
+       deployments.source_type,deployments.source_revision,deployments.source_author,deployments.source_message,
        COALESCE(NULLIF(users.display_name,''),users.username,''),
        deployments.started_at::text,COALESCE(deployments.claimed_at::text,''),
        COALESCE(deployments.finished_at::text,''),COALESCE(deployments.cancel_requested_at::text,''),
@@ -327,7 +332,8 @@ LIMIT $2`, stackID, limit)
 		if err := rows.Scan(
 			&item.ID, &item.StackID, &item.VersionID, &item.VersionNumber, &item.ParentID,
 			&item.Attempt, &item.Action, &item.Status, &item.Output, &item.ErrorMessage,
-			&item.IdempotencyKey, &item.RequestID, &item.ActorName, &item.StartedAt,
+			&item.IdempotencyKey, &item.RequestID, &item.SourceType, &item.SourceRevision,
+			&item.SourceAuthor, &item.SourceMessage, &item.ActorName, &item.StartedAt,
 			&item.ClaimedAt, &item.FinishedAt, &item.CancelRequested, &item.DurationMS,
 		); err != nil {
 			return nil, err
@@ -365,6 +371,8 @@ func appendDeploymentEvent(ctx context.Context, tx pgx.Tx, item Deployment, even
 		"status":       item.Status,
 		"attempt":      item.Attempt,
 		"requestId":    item.RequestID,
+		"sourceType":   item.SourceType,
+		"revision":     item.SourceRevision,
 	}
 	for key, value := range extra {
 		payload[key] = value

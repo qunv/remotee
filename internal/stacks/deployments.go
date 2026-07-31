@@ -150,6 +150,8 @@ func deploymentView(item Deployment) map[string]any {
 		"version": item.VersionNumber, "parentDeploymentId": item.ParentID, "attempt": item.Attempt,
 		"action": item.Action, "status": item.Status, "output": item.Output,
 		"errorMessage": item.ErrorMessage, "actor": item.ActorName,
+		"sourceType": item.SourceType, "sourceRevision": item.SourceRevision,
+		"sourceAuthor": item.SourceAuthor, "sourceMessage": item.SourceMessage,
 		"startedAt": item.StartedAt, "claimedAt": item.ClaimedAt, "finishedAt": item.FinishedAt,
 		"cancelRequestedAt": item.CancelRequested, "durationMs": item.DurationMS,
 		"cancellable": item.Status == "queued" || (item.Status == "running" && item.CancelRequested == ""),
