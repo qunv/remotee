@@ -41,4 +41,7 @@ func TestTextUsesRequestLanguage(t *testing.T) {
 	if got := Text(request, "audit.readFailed"); got != "Unable to read the activity log." {
 		t.Fatalf("unexpected English audit error: %q", got)
 	}
+	if got := Text(request, "stack.createDeployed"); got != "Stack created and deployed." {
+		t.Fatalf("unexpected English stack message: %q", got)
+	}
 }

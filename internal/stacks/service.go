@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
-	"strings"
 
 	"github.com/qunv/remotee/internal/access"
 	"github.com/qunv/remotee/internal/platform/config"
 	"github.com/qunv/remotee/internal/platform/httpx"
+	platformi18n "github.com/qunv/remotee/internal/platform/i18n"
 )
 
 type Auditor interface {
@@ -43,10 +43,10 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 func (s *Service) requireMutation(r *http.Request) (access.Principal, error) {
 	principal, _ := access.PrincipalFrom(r.Context())
 	if !principal.Role.OperateDocker() {
-		return access.Principal{}, httpx.Forbidden("Vai trò hiện tại không được quản lý Docker Compose.")
+		return access.Principal{}, httpx.Forbidden(platformi18n.Text(r, "stack.roleDenied"))
 	}
 	if s.readOnly || s.engine.ReadOnly() {
-		return access.Principal{}, httpx.Forbidden("Docker đang ở chế độ chỉ đọc.")
+		return access.Principal{}, httpx.Forbidden(platformi18n.Text(r, "docker.readOnly"))
 	}
 	return principal, nil
 }
@@ -54,27 +54,27 @@ func (s *Service) requireMutation(r *http.Request) (access.Principal, error) {
 func parsePathID(r *http.Request, name string) (int64, error) {
 	value, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil || value <= 0 {
-		return 0, httpx.NotFound("Không tìm thấy stack.")
+		return 0, httpx.NotFound(platformi18n.Text(r, "stack.notFound"))
 	}
 	return value, nil
 }
 
-func validatePayload(input stackPayloadInput, creating bool) (StackPayload, bool, error) {
+func validatePayload(r *http.Request, input stackPayloadInput, creating bool) (StackPayload, bool, error) {
 	if input.Name == nil || input.ComposeYAML == nil || *input.Name == "" || len(*input.Name) > 100 ||
 		*input.ComposeYAML == "" || len(*input.ComposeYAML) > 1<<20 {
-		return StackPayload{}, false, httpx.BadRequest("Mã, tên, mô tả hoặc compose.yaml không hợp lệ.")
+		return StackPayload{}, false, httpx.BadRequest(platformi18n.Text(r, "stack.invalidPayload"))
 	}
 	key := ""
 	if creating {
 		if input.Key == nil || !validStackKey(*input.Key) {
-			return StackPayload{}, false, httpx.BadRequest("Mã, tên, mô tả hoặc compose.yaml không hợp lệ.")
+			return StackPayload{}, false, httpx.BadRequest(platformi18n.Text(r, "stack.invalidPayload"))
 		}
 		key = *input.Key
 	}
 	description := valueOrEmpty(input.Description)
 	note := valueOrEmpty(input.Note)
 	if len(description) > 2000 || len(note) > 200 {
-		return StackPayload{}, false, httpx.BadRequest("Mã, tên, mô tả hoặc compose.yaml không hợp lệ.")
+		return StackPayload{}, false, httpx.BadRequest(platformi18n.Text(r, "stack.invalidPayload"))
 	}
 	environment := input.Environment
 	if environment == nil {
@@ -84,10 +84,10 @@ func validatePayload(input stackPayloadInput, creating bool) (StackPayload, bool
 	if secrets == nil {
 		secrets = map[string]string{}
 	}
-	if err := validateStringMap("environment", environment, 300, 16384); err != nil {
+	if err := validateStringMap(r, "environment", environment, 300, 16384); err != nil {
 		return StackPayload{}, false, err
 	}
-	if err := validateStringMap("secrets", secrets, 100, 65536); err != nil {
+	if err := validateStringMap(r, "secrets", secrets, 100, 65536); err != nil {
 		return StackPayload{}, false, err
 	}
 	deploy := creating
@@ -109,13 +109,13 @@ type stackPayloadInput struct {
 	Deploy      *bool             `json:"deploy"`
 }
 
-func validateStringMap(name string, values map[string]string, maximumItems, maximumValueBytes int) error {
+func validateStringMap(r *http.Request, name string, values map[string]string, maximumItems, maximumValueBytes int) error {
 	if len(values) > maximumItems {
-		return httpx.BadRequest(name + " không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "stack.invalidPayload"))
 	}
 	for _, value := range values {
 		if len(value) > maximumValueBytes {
-			return httpx.BadRequest(name + " chứa giá trị không hợp lệ.")
+			return httpx.BadRequest(platformi18n.Text(r, "stack.invalidPayload"))
 		}
 	}
 	return nil
@@ -164,12 +164,8 @@ func databaseError(message string, err error) error {
 	return &httpx.Error{Status: http.StatusInternalServerError, Message: message, Cause: err}
 }
 
-func composeError(status int, err error) error {
-	message := strings.TrimSpace(err.Error())
-	if message == "" {
-		message = "Docker Compose không thể hoàn tất thao tác."
-	}
-	return &httpx.Error{Status: status, Message: message, Cause: err}
+func composeError(r *http.Request, status int, err error) error {
+	return &httpx.Error{Status: status, Message: platformi18n.Text(r, "stack.composeFailed"), Cause: err}
 }
 
 func boolValue(value *bool, fallback bool) bool {
@@ -179,7 +175,9 @@ func boolValue(value *bool, fallback bool) bool {
 	return *value
 }
 
-func notFoundStack() error { return httpx.NotFound("Không tìm thấy stack.") }
+func notFoundStack(r *http.Request) error {
+	return httpx.NotFound(platformi18n.Text(r, "stack.notFound"))
+}
 
 func parseTail(value string) int {
 	if value == "" {
@@ -192,12 +190,12 @@ func parseTail(value string) int {
 	return parsed
 }
 
-func ensureAction(value string) error {
+func ensureAction(r *http.Request, value string) error {
 	switch value {
 	case "start", "stop", "restart", "rebuild", "pull", "redeploy", "down":
 		return nil
 	default:
-		return httpx.BadRequest("Thao tác stack không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "stack.invalidAction"))
 	}
 }
 
@@ -208,7 +206,7 @@ func operationDetails(stack Stack, action string) map[string]any {
 func parseVersionID(r *http.Request) (int64, error) {
 	value, err := strconv.ParseInt(r.PathValue("versionId"), 10, 64)
 	if err != nil || value <= 0 {
-		return 0, httpx.NotFound("Không tìm thấy phiên bản stack.")
+		return 0, httpx.NotFound(platformi18n.Text(r, "stack.versionNotFound"))
 	}
 	return value, nil
 }

@@ -139,8 +139,11 @@ func TestCreateContainerPreservesCreatedResultWhenStartFails(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &output); err != nil {
 		t.Fatal(err)
 	}
-	if output["started"] != false || !strings.Contains(output["warning"].(string), "start denied") {
+	if output["started"] != false || output["warning"] != "Container đã được tạo nhưng không thể khởi động." {
 		t.Fatalf("unexpected partial-success response: %#v", output)
+	}
+	if strings.Contains(output["warning"].(string), "start denied") {
+		t.Fatal("partial-success response leaked the internal Docker error")
 	}
 }
 
@@ -149,6 +152,7 @@ func TestContainerRemoveUsesForceAndAudit(t *testing.T) {
 	audit := &recordingAudit{}
 	service := New(engine, audit)
 	request := mutationRequest(http.MethodPost, "/api/docker/containers/demo/remove", "", access.RoleOperator)
+	request.Header.Set("Accept-Language", "en-US")
 	request.SetPathValue("id", "demo")
 	request.SetPathValue("action", "remove")
 	response := httptest.NewRecorder()
@@ -160,6 +164,13 @@ func TestContainerRemoveUsesForceAndAudit(t *testing.T) {
 	}
 	if len(audit.events) != 1 || audit.events[0].action != "docker.remove" {
 		t.Fatalf("unexpected audit: %+v", audit.events)
+	}
+	var output map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &output); err != nil {
+		t.Fatal(err)
+	}
+	if output["message"] != "Container removed." || output["messageKey"] != "docker.action.remove" {
+		t.Fatalf("unexpected localized response: %#v", output)
 	}
 }
 

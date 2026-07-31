@@ -11,6 +11,7 @@ export interface StackSummary {
   key: string;
   name: string;
   description: string;
+  descriptionKey?: string;
   version: number;
   currentVersionId?: number;
   deployedVersionId?: number;
@@ -32,6 +33,7 @@ export interface StackListResponse {
   canOperate: boolean;
   composeAvailable: boolean;
   composeError?: string;
+  composeErrorKey?: string;
   items: StackSummary[];
   discovered: StackSummary[];
 }
@@ -84,6 +86,7 @@ export interface StackDetail {
   updatedAt: string;
   versions: StackVersion[];
   runtimeWarning?: string;
+  runtimeWarningKey?: string;
 }
 
 export interface StackPayload {
@@ -100,6 +103,7 @@ export interface StackPayload {
 export interface DockerMutationResponse {
   ok: boolean;
   message?: string;
+  messageKey?: string;
   output?: string;
   warning?: string;
   warnings?: string[];

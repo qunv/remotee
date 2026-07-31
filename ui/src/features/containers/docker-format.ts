@@ -1,3 +1,4 @@
+import type { StandaloneTranslate } from '../i18n/useStandaloneI18n';
 import type { DockerImage, StackSummary } from './docker-api';
 
 export const dockerViewStorageKey = 'remotee-docker-view';
@@ -13,28 +14,42 @@ export function formatBytes(value: number | undefined): string {
   return `${amount.toFixed(unit > 1 ? 1 : 0)} ${units[unit]}`;
 }
 
-export function formatDate(value: string | number | undefined): string {
+export function formatDate(value: string | number | undefined, format: (value: unknown, options?: Intl.DateTimeFormatOptions) => string): string {
   if (!value) return '–';
   const date = typeof value === 'number' ? new Date(value * 1000) : new Date(value);
-  return Number.isNaN(date.getTime()) ? '–' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? '–' : format(date, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function stackStateMeta(value: string): { label: string; className: string } {
+export function stackStateMeta(value: string, tx: StandaloneTranslate): { label: string; className: string } {
   const states: Record<string, { label: string; className: string }> = {
-    running: { label: 'Running', className: 'is-running' },
-    partial: { label: 'Partial', className: 'is-partial' },
-    stopped: { label: 'Stopped', className: 'is-stopped' },
-    'not-created': { label: 'Not created', className: 'is-idle' },
+    running: { label: tx('docker.stateRunning', 'Đang chạy', 'Running'), className: 'is-running' },
+    partial: { label: tx('docker.statePartial', 'Chạy một phần', 'Partially running'), className: 'is-partial' },
+    stopped: { label: tx('docker.stateStopped', 'Đã dừng', 'Stopped'), className: 'is-stopped' },
+    'not-created': { label: tx('docker.stateNotCreated', 'Chưa deploy', 'Not deployed'), className: 'is-idle' },
   };
-  return states[value] ?? { label: 'Unknown', className: 'is-idle' };
+  return states[value] ?? { label: tx('docker.stateUnknown', 'Không xác định', 'Unknown'), className: 'is-idle' };
+}
+
+export function containerStateLabel(value: string, tx: StandaloneTranslate): string {
+  const labels: Record<string, string> = {
+    running: tx('docker.stateRunning', 'Đang chạy', 'Running'),
+    exited: tx('docker.stateExited', 'Đã thoát', 'Exited'),
+    dead: tx('docker.stateDead', 'Không phản hồi', 'Dead'),
+    created: tx('docker.stateCreated', 'Đã tạo', 'Created'),
+    paused: tx('docker.statePaused', 'Tạm dừng', 'Paused'),
+    restarting: tx('docker.stateRestarting', 'Đang khởi động lại', 'Restarting'),
+    removing: tx('docker.stateRemoving', 'Đang xoá', 'Removing'),
+    unknown: tx('docker.stateUnknown', 'Không xác định', 'Unknown'),
+  };
+  return labels[value.toLowerCase()] ?? value;
 }
 
 export function imageTags(image: DockerImage | null | undefined): string[] {
   return Array.isArray(image?.tags) ? image.tags.filter(Boolean) : [];
 }
 
-export function imageLabel(image: DockerImage | null | undefined): string {
-  return imageTags(image)[0] || 'Untagged image';
+export function imageLabel(image: DockerImage | null | undefined, tx?: StandaloneTranslate): string {
+  return imageTags(image)[0] || (tx ? tx('docker.untaggedImage', 'Image chưa gắn tag', 'Untagged image') : 'Untagged image');
 }
 
 export function splitImageTag(reference = ''): { repository: string; tag: string } {

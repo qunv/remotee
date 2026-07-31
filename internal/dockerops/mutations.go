@@ -12,6 +12,7 @@ import (
 	"github.com/qunv/remotee/internal/access"
 	platformdocker "github.com/qunv/remotee/internal/platform/docker"
 	"github.com/qunv/remotee/internal/platform/httpx"
+	platformi18n "github.com/qunv/remotee/internal/platform/i18n"
 	"github.com/qunv/remotee/internal/validation"
 )
 
@@ -39,34 +40,34 @@ type createContainerResponse struct {
 func (s *Service) createContainer(w http.ResponseWriter, r *http.Request) error {
 	principal, _ := access.PrincipalFrom(r.Context())
 	if !principal.Role.OperateDocker() {
-		return httpx.Forbidden("Vai trò hiện tại không được tạo container.")
+		return httpx.Forbidden(platformi18n.Text(r, "docker.roleCreateDenied"))
 	}
 	if s.engine.ReadOnly() {
-		return httpx.Forbidden("Docker đang ở chế độ chỉ đọc.")
+		return httpx.Forbidden(platformi18n.Text(r, "docker.readOnly"))
 	}
 
 	var input createContainerInput
 	if err := httpx.DecodeJSON(r, 2<<20, &input); err != nil {
-		return httpx.BadRequest("Tên container hoặc image không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidContainer"))
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	input.Image = strings.TrimSpace(input.Image)
 	if !validation.ContainerName(input.Name) || !validation.ImageReference(input.Image) {
-		return httpx.BadRequest("Tên container hoặc image không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidContainer"))
 	}
 	if len(input.Command) > 4096 {
-		return httpx.BadRequest("Lệnh khởi động container không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidCommand"))
 	}
 	if len(input.Environment) > 100 {
-		return httpx.BadRequest("Danh sách biến môi trường không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidEnvironment"))
 	}
 	for _, variable := range input.Environment {
 		if !validation.Environment(variable) {
-			return httpx.BadRequest("Biến môi trường phải có dạng TEN=gia_tri.")
+			return httpx.BadRequest(platformi18n.Text(r, "docker.invalidEnvironmentVar"))
 		}
 	}
 	if len(input.Ports) > 100 {
-		return httpx.BadRequest("Danh sách port không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidPorts"))
 	}
 
 	exposedPorts := map[string]any{}
@@ -78,7 +79,7 @@ func (s *Service) createContainer(w http.ResponseWriter, r *http.Request) error 
 		}
 		if port.HostPort < 1 || port.HostPort > 65535 || port.ContainerPort < 1 ||
 			port.ContainerPort > 65535 || (protocol != "tcp" && protocol != "udp") {
-			return httpx.BadRequest("Port phải nằm trong khoảng 1-65535 và dùng TCP hoặc UDP.")
+			return httpx.BadRequest(platformi18n.Text(r, "docker.invalidPort"))
 		}
 		key := strings.Join([]string{strconvItoa(port.ContainerPort), protocol}, "/")
 		exposedPorts[key] = map[string]any{}
@@ -94,7 +95,7 @@ func (s *Service) createContainer(w http.ResponseWriter, r *http.Request) error 
 	switch restartPolicy {
 	case "no", "always", "unless-stopped", "on-failure":
 	default:
-		return httpx.BadRequest("Restart policy không được hỗ trợ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidRestartPolicy"))
 	}
 	shouldStart := true
 	if input.Start != nil {
@@ -122,10 +123,10 @@ func (s *Service) createContainer(w http.ResponseWriter, r *http.Request) error 
 
 	var created createContainerResponse
 	if err := s.engine.Do(r.Context(), http.MethodPost, "/containers/create", url.Values{"name": []string{input.Name}}, configuration, &created); err != nil {
-		return badGateway(err.Error(), err)
+		return dockerOperationError(r, err)
 	}
 	if created.ID == "" {
-		return badGateway("Docker đã tạo container nhưng trả về dữ liệu không hợp lệ.", nil)
+		return &httpx.Error{Status: http.StatusBadGateway, Message: platformi18n.Text(r, "docker.invalidCreateResult")}
 	}
 
 	started := false
@@ -136,7 +137,7 @@ func (s *Service) createContainer(w http.ResponseWriter, r *http.Request) error 
 		cancel()
 		started = err == nil
 		if err != nil {
-			warning = "Container đã được tạo nhưng không thể khởi động: " + err.Error()
+			warning = platformi18n.Text(r, "docker.createdStartWarning")
 		}
 	}
 
@@ -161,15 +162,15 @@ func (s *Service) createContainer(w http.ResponseWriter, r *http.Request) error 
 func (s *Service) containerAction(w http.ResponseWriter, r *http.Request) error {
 	principal, _ := access.PrincipalFrom(r.Context())
 	if !principal.Role.OperateDocker() {
-		return httpx.Forbidden("Vai trò hiện tại không được thao tác Docker.")
+		return httpx.Forbidden(platformi18n.Text(r, "docker.roleOperateDenied"))
 	}
 	if s.engine.ReadOnly() {
-		return httpx.Forbidden("Docker đang ở chế độ chỉ đọc.")
+		return httpx.Forbidden(platformi18n.Text(r, "docker.readOnly"))
 	}
 	containerID := r.PathValue("id")
 	action := r.PathValue("action")
 	if !validation.ContainerReference(containerID) || !validContainerAction(action) {
-		return httpx.BadRequest("Yêu cầu thao tác container không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidAction"))
 	}
 
 	method := http.MethodPost
@@ -186,10 +187,10 @@ func (s *Service) containerAction(w http.ResponseWriter, r *http.Request) error 
 	err := s.engine.Do(operationCtx, method, endpoint, query, nil, nil)
 	cancel()
 	if err != nil {
-		return badGateway(err.Error(), err)
+		return dockerOperationError(r, err)
 	}
 	s.audit.Write(r.Context(), principal.ID, "docker."+action, containerID, map[string]any{"containerId": containerID})
-	return httpx.OK(w, map[string]any{"ok": true, "message": "Đã " + action + " container."})
+	return httpx.OK(w, map[string]any{"ok": true, "message": platformi18n.Text(r, "docker.action."+action), "messageKey": "docker.action." + action})
 }
 
 type pullImageInput struct {
@@ -197,27 +198,27 @@ type pullImageInput struct {
 }
 
 func (s *Service) pullImage(w http.ResponseWriter, r *http.Request) error {
-	principal, err := s.requireDockerMutation(r, "Vai trò hiện tại không được thao tác Docker.")
+	principal, err := s.requireDockerMutation(r)
 	if err != nil {
 		return err
 	}
 	var input pullImageInput
 	if err := httpx.DecodeJSON(r, 1<<20, &input); err != nil {
-		return httpx.BadRequest("Tên image cần tải không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidPullImage"))
 	}
 	input.Reference = strings.TrimSpace(input.Reference)
 	if !validation.ImageReference(input.Reference) {
-		return httpx.BadRequest("Tên image cần tải không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidPullImage"))
 	}
 	query := pullImageQuery(input.Reference)
 	operationCtx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	err = s.engine.Do(operationCtx, http.MethodPost, "/images/create", query, nil, io.Discard)
 	cancel()
 	if err != nil {
-		return badGateway(err.Error(), err)
+		return dockerOperationError(r, err)
 	}
 	s.audit.Write(r.Context(), principal.ID, "docker.image.pull", input.Reference, map[string]any{"reference": input.Reference})
-	return httpx.JSON(w, http.StatusCreated, map[string]any{"ok": true})
+	return httpx.JSON(w, http.StatusCreated, map[string]any{"ok": true, "message": platformi18n.Text(r, "docker.imagePulled"), "messageKey": "docker.imagePulled"})
 }
 
 type tagImageInput struct {
@@ -226,56 +227,56 @@ type tagImageInput struct {
 }
 
 func (s *Service) tagImage(w http.ResponseWriter, r *http.Request) error {
-	principal, err := s.requireDockerMutation(r, "Vai trò hiện tại không được thao tác Docker.")
+	principal, err := s.requireDockerMutation(r)
 	if err != nil {
 		return err
 	}
 	imageID := r.PathValue("id")
 	var input tagImageInput
 	if err := httpx.DecodeJSON(r, 1<<20, &input); err != nil {
-		return httpx.BadRequest("Image nguồn, repository hoặc tag không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidTagImage"))
 	}
 	input.Repository = strings.TrimSpace(input.Repository)
 	input.Tag = strings.TrimSpace(input.Tag)
 	if !validation.ImageReference(imageID) || !validation.ImageRepository(input.Repository) || !validation.ImageTag(input.Tag) {
-		return httpx.BadRequest("Image nguồn, repository hoặc tag không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidTagImage"))
 	}
 	operationCtx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	err = s.engine.Do(operationCtx, http.MethodPost, "/images/"+platformdocker.EscapeID(imageID)+"/tag", url.Values{"repo": []string{input.Repository}, "tag": []string{input.Tag}}, nil, nil)
 	cancel()
 	if err != nil {
-		return badGateway(err.Error(), err)
+		return dockerOperationError(r, err)
 	}
 	s.audit.Write(r.Context(), principal.ID, "docker.image.tag", imageID, map[string]any{"repository": input.Repository, "tag": input.Tag})
-	return httpx.OK(w, map[string]any{"ok": true})
+	return httpx.OK(w, map[string]any{"ok": true, "message": platformi18n.Text(r, "docker.imageTagged"), "messageKey": "docker.imageTagged"})
 }
 
 func (s *Service) removeImage(w http.ResponseWriter, r *http.Request) error {
-	principal, err := s.requireDockerMutation(r, "Vai trò hiện tại không được thao tác Docker.")
+	principal, err := s.requireDockerMutation(r)
 	if err != nil {
 		return err
 	}
 	imageID := r.PathValue("id")
 	if !validation.ImageReference(imageID) {
-		return httpx.BadRequest("Image cần xoá không hợp lệ.")
+		return httpx.BadRequest(platformi18n.Text(r, "docker.invalidRemoveImage"))
 	}
 	operationCtx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 	err = s.engine.Do(operationCtx, http.MethodDelete, "/images/"+platformdocker.EscapeID(imageID), nil, nil, nil)
 	cancel()
 	if err != nil {
-		return badGateway(err.Error(), err)
+		return dockerOperationError(r, err)
 	}
 	s.audit.Write(r.Context(), principal.ID, "docker.image.remove", imageID, nil)
-	return httpx.OK(w, map[string]any{"ok": true})
+	return httpx.OK(w, map[string]any{"ok": true, "message": platformi18n.Text(r, "docker.imageRemoved"), "messageKey": "docker.imageRemoved"})
 }
 
-func (s *Service) requireDockerMutation(r *http.Request, roleMessage string) (access.Principal, error) {
+func (s *Service) requireDockerMutation(r *http.Request) (access.Principal, error) {
 	principal, _ := access.PrincipalFrom(r.Context())
 	if !principal.Role.OperateDocker() {
-		return principal, httpx.Forbidden(roleMessage)
+		return principal, httpx.Forbidden(platformi18n.Text(r, "docker.roleOperateDenied"))
 	}
 	if s.engine.ReadOnly() {
-		return principal, httpx.Forbidden("Docker đang ở chế độ chỉ đọc.")
+		return principal, httpx.Forbidden(platformi18n.Text(r, "docker.readOnly"))
 	}
 	return principal, nil
 }
@@ -306,8 +307,8 @@ func validContainerAction(action string) bool {
 	}
 }
 
-func badGateway(message string, cause error) error {
-	return &httpx.Error{Status: http.StatusBadGateway, Message: message, Cause: cause}
+func dockerOperationError(r *http.Request, cause error) error {
+	return &httpx.Error{Status: http.StatusBadGateway, Message: platformi18n.Text(r, "docker.operationFailed"), Cause: cause}
 }
 
 func strconvItoa(value int) string {

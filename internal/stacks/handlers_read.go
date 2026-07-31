@@ -5,12 +5,13 @@ import (
 
 	"github.com/qunv/remotee/internal/access"
 	"github.com/qunv/remotee/internal/platform/httpx"
+	platformi18n "github.com/qunv/remotee/internal/platform/i18n"
 )
 
 func (s *Service) list(w http.ResponseWriter, r *http.Request) error {
 	stacks, err := s.repository.List(r.Context())
 	if err != nil {
-		return databaseError("Không thể đọc danh sách Docker stack.", err)
+		return databaseError(platformi18n.Text(r, "stack.readListFailed"), err)
 	}
 	runtime, runtimeErr := dockerRuntime(r.Context(), s.engine)
 	managed := make(map[string]struct{}, len(stacks))
@@ -22,7 +23,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) error {
 	discovered := make([]map[string]any, 0)
 	for _, key := range runtimeKeys(runtime) {
 		if _, ok := managed[key]; !ok {
-			discovered = append(discovered, discoveredSummary(key, runtime[key]))
+			discovered = append(discovered, discoveredSummary(key, runtime[key], platformi18n.Text(r, "stack.discoveredDescription")))
 		}
 	}
 	principal, _ := access.PrincipalFrom(r.Context())
@@ -32,10 +33,12 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) error {
 		"composeAvailable": available, "items": items, "discovered": discovered,
 	}
 	if composeMessage != "" {
-		output["composeError"] = composeMessage
+		output["composeError"] = platformi18n.Text(r, "stack.composeUnavailable")
+		output["composeErrorKey"] = "stack.composeUnavailable"
 	}
 	if runtimeErr != nil && composeMessage == "" {
-		output["composeError"] = runtimeErr.Error()
+		output["composeError"] = platformi18n.Text(r, "stack.runtimeUnavailable")
+		output["composeErrorKey"] = "stack.runtimeUnavailable"
 	}
 	return httpx.OK(w, output)
 }
@@ -47,14 +50,14 @@ func (s *Service) detail(w http.ResponseWriter, r *http.Request) error {
 	}
 	stack, ok, err := s.repository.Find(r.Context(), id)
 	if err != nil {
-		return databaseError("Không thể đọc Docker stack.", err)
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 	}
 	if !ok {
-		return notFoundStack()
+		return notFoundStack(r)
 	}
 	versions, err := s.repository.Versions(r.Context(), id)
 	if err != nil {
-		return databaseError("Không thể đọc lịch sử phiên bản stack.", err)
+		return databaseError(platformi18n.Text(r, "stack.readVersionsFailed"), err)
 	}
 	services, runtimeErr := s.compose.Inspect(r.Context(), stack.Key)
 	masked, secretNames := maskedSecrets(stack.Secrets)
@@ -78,7 +81,8 @@ func (s *Service) detail(w http.ResponseWriter, r *http.Request) error {
 	}
 	if runtimeErr != nil {
 		output["services"] = []map[string]any{}
-		output["runtimeWarning"] = runtimeErr.Error()
+		output["runtimeWarning"] = platformi18n.Text(r, "stack.runtimeUnavailable")
+		output["runtimeWarningKey"] = "stack.runtimeUnavailable"
 	}
 	return httpx.OK(w, output)
 }
@@ -90,14 +94,14 @@ func (s *Service) logs(w http.ResponseWriter, r *http.Request) error {
 	}
 	stack, ok, err := s.repository.Find(r.Context(), id)
 	if err != nil {
-		return databaseError("Không thể đọc Docker stack.", err)
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 	}
 	if !ok {
-		return notFoundStack()
+		return notFoundStack(r)
 	}
 	logs, tail, err := s.compose.Logs(r.Context(), stack.Key, parseTail(r.URL.Query().Get("tail")))
 	if err != nil {
-		return composeError(http.StatusBadGateway, err)
+		return composeError(r, http.StatusBadGateway, err)
 	}
 	return httpx.OK(w, map[string]any{"logs": logs, "tail": tail})
 }

@@ -122,7 +122,7 @@ func (s *Service) containers(w http.ResponseWriter, r *http.Request) error {
 	query := url.Values{"all": []string{"1"}}
 	var containers []dockerContainer
 	if err := s.engine.Do(r.Context(), http.MethodGet, "/containers/json", query, nil, &containers); err != nil {
-		return httpx.ServiceUnavailable("Docker daemon không phản hồi.", err)
+		return httpx.ServiceUnavailable(platformi18n.Text(r, "docker.daemonNoResponse"), err)
 	}
 	items := make([]containerItem, 0, len(containers))
 	for _, container := range containers {
@@ -185,7 +185,7 @@ func (s *Service) images(w http.ResponseWriter, r *http.Request) error {
 	query := url.Values{"all": []string{"1"}}
 	var images []dockerImage
 	if err := s.engine.Do(r.Context(), http.MethodGet, "/images/json", query, nil, &images); err != nil {
-		return httpx.ServiceUnavailable("Docker daemon không phản hồi.", err)
+		return httpx.ServiceUnavailable(platformi18n.Text(r, "docker.daemonNoResponse"), err)
 	}
 	items := make([]imageItem, 0, len(images))
 	for _, image := range images {
