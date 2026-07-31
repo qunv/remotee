@@ -1,4 +1,4 @@
-@import '../../../legacy/storage-workspace.css';
+@import './storage-workspace.css';
 
 .react-files-page { display:grid; gap:15px; min-width:0; }
 .react-files-page .storage-header { min-height:64px; }

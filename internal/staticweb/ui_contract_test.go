@@ -1171,7 +1171,7 @@ func TestActivityDomainIsOwnedByReactQuery(t *testing.T) {
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readRetiredLegacyApp(t)
-	storageCSS := readUIFile(t, legacyRoot, "storage-workspace.css")
+	storageCSS := readUIFile(t, filepath.Join(root, "src", "features", "files"), "storage-workspace.css")
 	vite := readUIFile(t, reactUIRoot(t), "vite.config.ts")
 
 	for _, marker := range []string{"data-react-activity=\"true\"", "useActivity", "IntegrityBanner", "ActivitySummary", "ActivityFilters", "ActivityTable", "AuditDetailDrawer"} {
@@ -1236,7 +1236,7 @@ func TestActivityDomainIsOwnedByReactQuery(t *testing.T) {
 		}
 	}
 	if strings.Contains(storageCSS, ".audit-") {
-		t.Fatal("storage compatibility stylesheet must not retain Activity selectors")
+		t.Fatal("Files workspace stylesheet must not retain Activity selectors")
 	}
 	for _, forbidden := range []string{"'activity-storage.css'", "'audit-workspace.js'"} {
 		if strings.Contains(vite, forbidden) {
@@ -2099,11 +2099,11 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 	if !strings.Contains(sharingAPI, "/api/file-shares") {
 		t.Fatal("typed React sharing API must own /api/file-shares")
 	}
-	if !strings.Contains(filesCSS, "@import '../../../legacy/storage-workspace.css';") {
-		t.Error("React Files bundle must import the storage compatibility stylesheet")
+	if !strings.Contains(filesCSS, "@import './storage-workspace.css';") {
+		t.Error("React Files bundle must import the Files-owned workspace stylesheet")
 	}
 	if strings.Contains(app, "/assets/storage-workspace.css") || strings.Contains(index, "/assets/storage-workspace.css") {
-		t.Error("storage compatibility stylesheet must be owned by the React Files bundle")
+		t.Error("Files workspace stylesheet must be owned by the React Files bundle")
 	}
 	for _, forbidden := range []string{
 		"/assets/private-drive.js", "/assets/private-drive.css", "/assets/screens/files.html",
@@ -2139,11 +2139,17 @@ func TestLegacyCSSAndScreenAssetsAreBundleOnly(t *testing.T) {
 			t.Fatalf("Vite must not publish standalone compatibility stylesheet %s", name)
 		}
 	}
-	if !strings.Contains(filesStyles, "@import '../../../legacy/storage-workspace.css';") {
-		t.Fatal("React Files bundle must retain the storage compatibility stylesheet as a compile-time import")
+	if !strings.Contains(filesStyles, "@import './storage-workspace.css';") {
+		t.Fatal("React Files bundle must import its workspace stylesheet")
+	}
+	if _, err := os.Stat(filepath.Join(reactRoot, "src", "features", "files", "storage-workspace.css")); err != nil {
+		t.Fatalf("React Files workspace stylesheet must remain available: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacyRoot, "storage-workspace.css")); !os.IsNotExist(err) {
+		t.Fatal("Files workspace stylesheet must not remain under ui/legacy")
 	}
 	if strings.Contains(vite, "'storage-workspace.css'") || strings.Contains(vite, `"storage-workspace.css"`) {
-		t.Fatal("Vite must not publish the storage compatibility stylesheet standalone")
+		t.Fatal("Vite must not publish the Files workspace stylesheet standalone")
 	}
 	for _, marker := range []string{"activeLegacyAssetPaths", "activeLegacyAssetPaths.has(decoded)", "decoded.startsWith('symbol/')"} {
 		if !strings.Contains(vite, marker) {
@@ -2157,11 +2163,15 @@ func TestLegacyCSSAndScreenAssetsAreBundleOnly(t *testing.T) {
 
 func TestOperationalStylesDeclareResponsiveLayouts(t *testing.T) {
 	root := uiRootForTest(t)
-	for _, name := range []string{"shell.css", "storage-workspace.css", "quality.css"} {
+	for _, name := range []string{"shell.css", "quality.css"} {
 		source := readUIFile(t, root, name)
 		if !strings.Contains(source, "@media") {
 			t.Fatalf("%s must define responsive behavior", name)
 		}
+	}
+	filesWorkspace := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "files"), "storage-workspace.css")
+	if !strings.Contains(filesWorkspace, "@media") {
+		t.Fatal("React Files workspace stylesheet must define responsive behavior")
 	}
 	for domain, file := range map[string]string{"Dashboard": "dashboard/dashboard.css", "Containers": "containers/containers.css", "Access": "access/access.css", "Activity": "activity/activity.css", "Settings": "settings/settings.css", "Security": "security/security.css"} {
 		source := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features"), file)
