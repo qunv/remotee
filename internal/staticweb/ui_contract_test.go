@@ -34,6 +34,30 @@ func readUIFile(t *testing.T, root, name string) string {
 	return string(data)
 }
 
+func readRetiredLegacyApp(t *testing.T) string {
+	t.Helper()
+	return readUIFile(t, filepath.Join(uiRootForTest(t), "retired"), "app.js")
+}
+
+func TestLegacyAppAssetIsRetired(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	active := filepath.Join(legacyRoot, "app.js")
+	if _, err := os.Stat(active); !os.IsNotExist(err) {
+		t.Fatalf("active legacy app.js must be retired: %s", active)
+	}
+	retired := readRetiredLegacyApp(t)
+	if !strings.Contains(retired, "RemoteeLegacyBootstrap") {
+		t.Fatal("retired app.js must preserve migration history")
+	}
+	vite := readUIFile(t, reactUIRoot(t), "vite.config.ts")
+	index := readUIFile(t, legacyRoot, "index.html")
+	for name, source := range map[string]string{"vite.config.ts": vite, "legacy index": index} {
+		if strings.Contains(source, "/assets/app.js") || strings.Contains(source, "'app.js'") {
+			t.Fatalf("%s still publishes the retired app.js asset", name)
+		}
+	}
+}
+
 func TestLegacyFilesScreenIsRetired(t *testing.T) {
 	legacyRoot := uiRootForTest(t)
 	active := filepath.Join(legacyRoot, "screens", "files.html")
@@ -44,7 +68,7 @@ func TestLegacyFilesScreenIsRetired(t *testing.T) {
 	if _, err := os.Stat(retired); err != nil {
 		t.Fatalf("retired Files screen must remain available for migration history: %v", err)
 	}
-	app := readUIFile(t, legacyRoot, "app.js")
+	app := readRetiredLegacyApp(t)
 	for _, forbidden := range []string{"/assets/screens/files.html", "file-share-history-modal", "share-modal", "data-file-share", "/api/file-shares"} {
 		if strings.Contains(app, forbidden) {
 			t.Errorf("legacy Files runtime still contains retired ownership %q", forbidden)
@@ -71,7 +95,7 @@ func TestCommandPaletteIsOwnedByReactQuery(t *testing.T) {
 	hook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useCommandPalette.ts")
 	css := readUIFile(t, featureRoot, "command-palette.css")
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
-	legacyApp := readUIFile(t, legacyRoot, "app.js")
+	legacyApp := readRetiredLegacyApp(t)
 	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
 	legacyApplication := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "LegacyApplication.tsx")
 	vite := readUIFile(t, reactRoot, "vite.config.ts")
@@ -172,7 +196,6 @@ func TestFeedbackRuntimeIsOwnedByReact(t *testing.T) {
 }
 
 func TestUiPreferencesLifecycleIsOwnedByReact(t *testing.T) {
-	legacyRoot := uiRootForTest(t)
 	reactRoot := reactUIRoot(t)
 	featureRoot := filepath.Join(reactRoot, "src", "features", "preferences")
 	provider := readUIFile(t, featureRoot, "UiPreferencesProvider.tsx")
@@ -182,7 +205,7 @@ func TestUiPreferencesLifecycleIsOwnedByReact(t *testing.T) {
 	topbar := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "Topbar.tsx")
 	settingsHook := readUIFile(t, filepath.Join(reactRoot, "src", "features", "settings", "hooks"), "useSettingsPreferences.ts")
 	notifications := readUIFile(t, filepath.Join(reactRoot, "src", "features", "notifications"), "NotificationProvider.tsx")
-	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacy := readRetiredLegacyApp(t)
 	compatibility := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "CompatibilityBridge.tsx")
 
 	for _, marker := range []string{"useSettings", "settingsApi.update", "loadCachedPreferences", "persistCachedPreferences", "applyPreferencesToDocument", "broadcastPreferences", "window.RemoteePreferences", "prefers-color-scheme: dark", "350"} {
@@ -326,7 +349,6 @@ func TestAuthenticatedI18nLifecycleIsOwnedByReact(t *testing.T) {
 }
 
 func TestNavigationLifecycleIsOwnedByReact(t *testing.T) {
-	legacyRoot := uiRootForTest(t)
 	reactRoot := reactUIRoot(t)
 	shellRoot := filepath.Join(reactRoot, "src", "features", "shell")
 	provider := readUIFile(t, shellRoot, "NavigationProvider.tsx")
@@ -335,7 +357,7 @@ func TestNavigationLifecycleIsOwnedByReact(t *testing.T) {
 	shell := readUIFile(t, shellRoot, "AuthenticatedShell.tsx")
 	topbar := readUIFile(t, shellRoot, "Topbar.tsx")
 	notifications := readUIFile(t, filepath.Join(reactRoot, "src", "features", "notifications"), "NotificationProvider.tsx")
-	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacy := readRetiredLegacyApp(t)
 	legacyApplication := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "LegacyApplication.tsx")
 
 	for _, marker := range []string{
@@ -412,7 +434,7 @@ func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
 	model := readUIFile(t, featureRoot, "notification-model.ts")
 	styles := readUIFile(t, featureRoot, "notifications.css")
 	shell := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "AuthenticatedShell.tsx")
-	legacyApp := readUIFile(t, legacyRoot, "app.js")
+	legacyApp := readRetiredLegacyApp(t)
 	compatibility := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "CompatibilityBridge.tsx")
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
 	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
@@ -480,7 +502,7 @@ func TestFriendsAndPresenceAreOwnedByReactQuery(t *testing.T) {
 	shell := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "AuthenticatedShell.tsx")
 	membersActions := readUIFile(t, filepath.Join(reactRoot, "src", "features", "members", "hooks"), "useMemberActions.ts")
 	profileActions := readUIFile(t, filepath.Join(reactRoot, "src", "features", "profile", "hooks"), "useProfileFriendship.ts")
-	legacyApp := readUIFile(t, legacyRoot, "app.js")
+	legacyApp := readRetiredLegacyApp(t)
 	compatibility := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "CompatibilityBridge.tsx")
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "shell.css") + readUIFile(t, legacyRoot, "motion.css") + readUIFile(t, legacyRoot, "quality.css")
@@ -577,7 +599,7 @@ func TestReactFilesUsesTypedDialogHosts(t *testing.T) {
 func TestPrivateDriveRuntimeIsRetiredFromLegacy(t *testing.T) {
 	legacyRoot := uiRootForTest(t)
 	reactRoot := reactUIRoot(t)
-	app := readUIFile(t, legacyRoot, "app.js")
+	app := readRetiredLegacyApp(t)
 	vite := readUIFile(t, reactRoot, "vite.config.ts")
 	for _, forbidden := range []string{"/assets/private-drive.js", "/assets/private-drive.css", "RemoteePrivateDrive", "mountFilesCompatibility"} {
 		if strings.Contains(app, forbidden) || strings.Contains(vite, forbidden) {
@@ -601,7 +623,7 @@ func TestDashboardIsOwnedByReactQuery(t *testing.T) {
 	api := readUIFile(t, filepath.Join(root, "src", "features", "dashboard"), "dashboard-api.ts")
 	bridge := readUIFile(t, filepath.Join(root, "src", "features", "dashboard"), "dashboard-bridge.tsx")
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
-	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+	legacy := readRetiredLegacyApp(t)
 
 	for _, marker := range []string{"useQuery", "data-react-dashboard=\"true\"", "GaugeCard id=\"cpu\"", "GaugeCard id=\"memory\"", "GaugeCard id=\"disk-load\"", "GaugeCard id=\"disk-use\"", "MetricChart kind=\"resource\"", "dashboard-memory-value", "dashboard-disk-load-value", "dashboard-disk-use-value"} {
 		if !strings.Contains(dashboard, marker) {
@@ -644,7 +666,7 @@ func TestContainersDomainIsOwnedByReactQuery(t *testing.T) {
 	editor := readUIFile(t, featureRoot, "StackEditorModal.tsx")
 	detail := readUIFile(t, featureRoot, "StackDetailModal.tsx")
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
-	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+	legacy := readRetiredLegacyApp(t)
 
 	for _, marker := range []string{"useQuery", "data-react-containers=\"true\"", "StackWorkspace", "ContainerWorkspace", "ImageWorkspace", "StackEditorModal", "StackDetailModal"} {
 		if !strings.Contains(page, marker) {
@@ -703,7 +725,7 @@ func TestChatDomainIsOwnedByReactQuery(t *testing.T) {
 	typing := readUIFile(t, hooksRoot, "useChatTyping.ts")
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
-	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacy := readRetiredLegacyApp(t)
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css")
 
@@ -787,7 +809,7 @@ func TestMembersDirectoryIsOwnedByReactQuery(t *testing.T) {
 	actions := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useMemberActions.ts")
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
-	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacy := readRetiredLegacyApp(t)
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css")
 
 	for _, marker := range []string{"data-react-members=\"true\"", "WorkspaceHeader", "SearchField", "MemberGrid", "startDirectChat", "openProfile"} {
@@ -870,7 +892,7 @@ func TestProfileDomainIsOwnedByReactQuery(t *testing.T) {
 	friendHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useProfileFriendship.ts")
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
-	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacy := readRetiredLegacyApp(t)
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css") + readUIFile(t, legacyRoot, "shell.css")
 
 	for _, marker := range []string{"data-react-profile=\"true\"", "WorkspaceHeader", "ProfileHero", "ProfileDetails", "ProfileEditForm", "ProfilePasswordForm", "startDirectChat"} {
@@ -965,7 +987,7 @@ func TestAccessControlDomainIsOwnedByReactQuery(t *testing.T) {
 	css := readUIFile(t, featureRoot, "access.css")
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
-	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacy := readRetiredLegacyApp(t)
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "motion.css")
 
 	for _, marker := range []string{"data-react-access=\"true\"", "useAccessControl", "AccessSummary", "PermissionMatrix", "SegmentedTabs", "UsersWorkspace", "SitesWorkspace", "UserEditorDialog", "SiteEditorDialog"} {
@@ -1065,7 +1087,7 @@ func TestActivityDomainIsOwnedByReactQuery(t *testing.T) {
 	dashboard := readUIFile(t, filepath.Join(root, "src", "features", "dashboard"), "DashboardPage.tsx")
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
-	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacy := readRetiredLegacyApp(t)
 	storageCSS := readUIFile(t, legacyRoot, "storage-workspace.css")
 	vite := readUIFile(t, reactUIRoot(t), "vite.config.ts")
 
@@ -1172,7 +1194,7 @@ func TestSettingsDomainIsOwnedByReactQuery(t *testing.T) {
 	css := readUIFile(t, featureRoot, "settings.css")
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
-	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacy := readRetiredLegacyApp(t)
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css")
 
 	for _, marker := range []string{"data-react-settings=\"true\"", "useSettingsPreferences", "SettingsNavigation", "SettingsSaveStatus", "GeneralSettings", "AppearanceSettings", "MonitoringSettings", "AccountSettings"} {
@@ -1263,7 +1285,7 @@ func TestSecurityDomainIsOwnedByReactQuery(t *testing.T) {
 	css := readUIFile(t, featureRoot, "security.css")
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
-	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacy := readRetiredLegacyApp(t)
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "quality.css") + readUIFile(t, legacyRoot, "motion.css")
 	vite := readUIFile(t, root, "vite.config.ts")
@@ -1421,7 +1443,7 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	shareHistory := readUIFile(t, filepath.Join(sharingRoot, "components"), "ShareHistoryDialog.tsx")
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
-	legacy := readUIFile(t, legacyRoot, "app.js")
+	legacy := readRetiredLegacyApp(t)
 	vite := readUIFile(t, root, "vite.config.ts")
 
 	composition := strings.Join([]string{page, workspace, overlays, workspaceData, filesBridgeHook, privateDriveOverlays, sharingOverlays}, "\n")
@@ -1589,7 +1611,7 @@ func TestFilesServerMutationsAreOwnedByReact(t *testing.T) {
 	archive := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFileArchive.ts")
 	clipboard := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFileClipboard.ts")
 	editor := readUIFile(t, filepath.Join(featureRoot, "components"), "TextEditorModal.tsx")
-	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+	legacy := readRetiredLegacyApp(t)
 
 	mutationComposition := strings.Join([]string{page, overlays, operations}, "\n")
 	for _, marker := range []string{"useFilesOperations", "FileMutationModal", "MovePickerModal", "TextEditorModal", "TransferPanel", "FileDropOverlay"} {
@@ -1649,7 +1671,7 @@ func TestFileViewerLifecycleIsOwnedByReact(t *testing.T) {
 	clientPreview := readUIFile(t, clientRoot, "ClientDrivePreviewModal.tsx")
 	clientEditor := readUIFile(t, clientRoot, "ClientDriveTextEditorModal.tsx")
 	clientOverlays := readUIFile(t, clientRoot, "ClientDriveOverlays.tsx")
-	legacy := readUIFile(t, uiRootForTest(t), "app.js")
+	legacy := readRetiredLegacyApp(t)
 
 	for _, marker := range []string{
 		"function TextPreview", "function ImagePreview", "function VideoPreview", "function AudioPreview",
@@ -1746,9 +1768,11 @@ func TestI18nCatalogSupportsExactlyVietnameseAndEnglish(t *testing.T) {
 	index := readUIFile(t, root, "index.html")
 	catalogIndex := strings.Index(index, "/assets/i18n-catalog.js")
 	engineIndex := strings.Index(index, "/assets/i18n.js")
-	appIndex := strings.Index(index, "/assets/app.js")
-	if catalogIndex < 0 || engineIndex <= catalogIndex || appIndex <= engineIndex {
-		t.Fatal("i18n catalog and engine must load before app.js")
+	if catalogIndex < 0 || engineIndex <= catalogIndex {
+		t.Fatal("i18n catalog must load before the compatibility engine")
+	}
+	if strings.Contains(index, "/assets/app.js") {
+		t.Fatal("legacy index must not load the retired app.js runtime")
 	}
 }
 
@@ -1833,9 +1857,10 @@ func TestUserFacingStorageBrandDoesNotExposeSamba(t *testing.T) {
 		}
 	}
 
-	for _, name := range []string{"index.html", "login.html", "app.js", "i18n-catalog.js"} {
+	for _, name := range []string{"index.html", "login.html", "i18n-catalog.js"} {
 		check(root, name)
 	}
+	check(filepath.Join(root, "retired"), "app.js")
 	entries, err := os.ReadDir(filepath.Join(root, "screens"))
 	if err != nil {
 		t.Fatalf("read UI screens: %v", err)
@@ -1931,11 +1956,10 @@ func TestFrontendLocaleFormattingIsCentralized(t *testing.T) {
 }
 
 func TestAPIRequestsAdvertiseSelectedLanguage(t *testing.T) {
-	root := uiRootForTest(t)
-	app := readUIFile(t, root, "app.js")
-	for _, marker := range []string{"Accept-Language", "RemoteeI18n?.getLanguage", "headers.set('Accept-Language'"} {
-		if !strings.Contains(app, marker) {
-			t.Fatalf("app.js missing API language contract %q", marker)
+	api := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "lib"), "api.ts")
+	for _, marker := range []string{"Accept-Language", "currentLanguage()", "headers.set('Accept-Language'"} {
+		if !strings.Contains(api, marker) {
+			t.Fatalf("typed API client missing language contract %q", marker)
 		}
 	}
 }
@@ -1998,7 +2022,7 @@ func TestLoginDocumentIsIsolatedFromAuthenticatedUI(t *testing.T) {
 func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 	legacyRoot := uiRootForTest(t)
 	reactRoot := reactUIRoot(t)
-	app := readUIFile(t, legacyRoot, "app.js")
+	app := readRetiredLegacyApp(t)
 	index := readUIFile(t, legacyRoot, "index.html")
 	privateDrive := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "private-drive", "hooks"), "usePrivateDrive.ts")
 	sharing := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "sharing", "hooks"), "useFileSharing.ts")

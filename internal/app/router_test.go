@@ -41,13 +41,13 @@ func TestRouterKeepsUnknownAPISurfaceOutOfStaticHandler(t *testing.T) {
 
 func TestRouterFallsBackToStaticUI(t *testing.T) {
 	router := newRouter(http.NewServeMux(), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/assets/app.js" {
+		if r.URL.Path != "/assets/i18n.js" {
 			t.Fatalf("static path = %q", r.URL.Path)
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/assets/app.js", nil))
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/assets/i18n.js", nil))
 	if response.Code != http.StatusNoContent {
 		t.Fatalf("status = %d", response.Code)
 	}

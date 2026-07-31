@@ -30,7 +30,7 @@ routes = (
     ("/healthz", 200),
     ("/readyz", 200),
     ("/", 200),
-    ("/assets/app.js", 200),
+    ("/assets/app.js", 404),
     ("/api/auth/me", 401),
     ("/api/settings", 401),
     ("/api/unknown-soak-route", 404),

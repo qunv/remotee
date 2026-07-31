@@ -21,7 +21,7 @@ func TestViteApplicationAndAssetsAreServed(t *testing.T) {
 		"404.html":                  "not found",
 		"assets/index-12345678.js":  "document.querySelector('#root')",
 		"assets/index-12345678.css": "#root{min-height:100vh}",
-		"assets/app.js":             "window.RemoteeLegacyBootstrap=function(){}",
+		"assets/i18n.js":            "window.RemoteeI18n={}",
 	} {
 		path := filepath.Join(root, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -53,9 +53,9 @@ func TestViteApplicationAndAssetsAreServed(t *testing.T) {
 	if cache := hashed.Header().Get("Cache-Control"); !strings.Contains(cache, "immutable") {
 		t.Fatalf("hashed asset cache policy = %q", cache)
 	}
-	legacy := assertAsset("/assets/app.js", "javascript")
-	if cache := legacy.Header().Get("Cache-Control"); strings.Contains(cache, "immutable") {
-		t.Fatalf("legacy asset must not use immutable caching: %q", cache)
+	compatibility := assertAsset("/assets/i18n.js", "javascript")
+	if cache := compatibility.Header().Get("Cache-Control"); strings.Contains(cache, "immutable") {
+		t.Fatalf("stable compatibility asset must not use immutable caching: %q", cache)
 	}
 
 	for _, route := range []string{"/dashboard", "/login"} {
@@ -111,7 +111,7 @@ func TestReactChatPollingAndFriendsLoadingContracts(t *testing.T) {
 	conversations := read("src", "features", "chat", "hooks", "useChatConversations.ts")
 	messages := read("src", "features", "chat", "hooks", "useChatMessages.ts")
 	friends := read("src", "features", "friends", "hooks", "useFriends.ts")
-	appSource := read("legacy", "app.js")
+	appSource := read("legacy", "retired", "app.js")
 	if _, err := os.Stat(filepath.Join(root, "legacy", "chat.js")); !os.IsNotExist(err) {
 		t.Fatal("legacy chat.js must be removed after the React migration")
 	}
