@@ -70,6 +70,23 @@ const root = await waitFor(`(() => {
 if (!root.commandbar || !root.sharing || root.workflows || root.legacyViewerHosts || root.legacyTemplateRequested || root.privateDriveScriptRequested) {
   throw new Error(`invalid Files root ${JSON.stringify(root)}`);
 }
+if (await evaluate(`Boolean(document.querySelector('#react-file-drop-overlay'))`)) {
+  throw new Error('File drop overlay is visible before an external drag starts.');
+}
+const dropOverlayOpened = await evaluate(`(() => {
+  const page = document.querySelector('[data-react-files="true"]');
+  const transfer = new DataTransfer();
+  transfer.items.add(new File(['drop smoke'], 'drop-smoke.txt', { type: 'text/plain' }));
+  page.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  return Boolean(document.querySelector('#react-file-drop-overlay'));
+})()`);
+if (!dropOverlayOpened) throw new Error('File drop overlay did not open for an external file drag.');
+await evaluate(`(() => {
+  const page = document.querySelector('[data-react-files="true"]');
+  page.dispatchEvent(new DragEvent('dragleave', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
+  return true;
+})()`);
+await waitFor(`!document.querySelector('#react-file-drop-overlay')`, 'file drop overlay reset');
 
 await evaluate(`document.querySelector('[data-react-file-view="grid"]').click(); true`);
 await waitFor(`Boolean(document.querySelector('#files-grid-view [data-file-item-path="react-files-smoke"]'))`, 'grid view');

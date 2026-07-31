@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 
 const remoteeDragType = 'application/x-remotee-file';
 
@@ -6,6 +6,25 @@ export function useExternalFileDrop(options: { enabled: boolean; onUpload: (file
   const [visible, setVisible] = useState(false);
   const depth = useRef(0);
   const external = (event: DragEvent<HTMLElement>) => event.dataTransfer.types.includes('Files') && !event.dataTransfer.types.includes(remoteeDragType);
+  const reset = useCallback(() => {
+    depth.current = 0;
+    setVisible(false);
+  }, []);
+
+  useEffect(() => {
+    if (!options.enabled) reset();
+  }, [options.enabled, reset]);
+
+  useEffect(() => {
+    window.addEventListener('drop', reset);
+    window.addEventListener('dragend', reset);
+    window.addEventListener('blur', reset);
+    return () => {
+      window.removeEventListener('drop', reset);
+      window.removeEventListener('dragend', reset);
+      window.removeEventListener('blur', reset);
+    };
+  }, [reset]);
 
   return {
     visible,
@@ -22,7 +41,7 @@ export function useExternalFileDrop(options: { enabled: boolean; onUpload: (file
       event.stopPropagation();
     },
     onDragLeave: (event: DragEvent<HTMLElement>) => {
-      if (!external(event)) return;
+      if (!depth.current) return;
       event.stopPropagation();
       depth.current = Math.max(0, depth.current - 1);
       if (!depth.current) setVisible(false);
@@ -31,8 +50,7 @@ export function useExternalFileDrop(options: { enabled: boolean; onUpload: (file
       if (!options.enabled || !external(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      depth.current = 0;
-      setVisible(false);
+      reset();
       if (event.dataTransfer.files.length) options.onUpload(event.dataTransfer.files);
     },
   };
