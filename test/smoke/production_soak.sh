@@ -31,6 +31,7 @@ routes = (
     ("/readyz", 200),
     ("/", 200),
     ("/assets/app.js", 404),
+    ("/assets/legacy-index.html", 404),
     ("/api/auth/me", 401),
     ("/api/settings", 401),
     ("/api/unknown-soak-route", 404),

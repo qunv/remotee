@@ -141,7 +141,7 @@ const dashboard = await waitFor(`(() => {
   return {
     shellCount: document.querySelectorAll('#app-shell').length,
     reactShell: document.querySelector('#app-shell')?.dataset.reactShell,
-    legacyContainsShell: Boolean(document.querySelector('[data-react-legacy-surfaces] #app-shell')),
+    legacySurfaceHost: Boolean(document.querySelector('[data-react-legacy-surfaces]')),
     dashboardMounted: Boolean(root.querySelector('[data-react-dashboard="true"]')),
     gauges: root.querySelectorAll('[id^="gauge-"][id$="-value"]').length,
     reactQueryStatus: root.querySelector('.react-dashboard-toolbar .muted')?.textContent || '',
@@ -158,7 +158,7 @@ const dashboard = await waitFor(`(() => {
     title: document.querySelector('#page-title')?.textContent || ''
   };
 })()`, 'dashboard shell');
-if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.legacyContainsShell || !dashboard.dashboardMounted || dashboard.gauges !== 4 || dashboard.legacyDashboardRequested || dashboard.legacyStorageCssRequested || dashboard.legacyAppRequested || dashboard.legacyGlobals || !dashboard.commandBridge || !dashboard.reactQueryStatus.includes('React Query') || !dashboard.navigationAdapter || dashboard.route !== 'dashboard' || dashboard.activeCount !== 1 || dashboard.activeScreen !== 'dashboard' || dashboard.ariaCurrent !== 'page' || !dashboard.title) {
+if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.legacySurfaceHost || !dashboard.dashboardMounted || dashboard.gauges !== 4 || dashboard.legacyDashboardRequested || dashboard.legacyStorageCssRequested || dashboard.legacyAppRequested || dashboard.legacyGlobals || !dashboard.commandBridge || !dashboard.reactQueryStatus.includes('React Query') || !dashboard.navigationAdapter || dashboard.route !== 'dashboard' || dashboard.activeCount !== 1 || dashboard.activeScreen !== 'dashboard' || dashboard.ariaCurrent !== 'page' || !dashboard.title) {
   throw new Error(`Dashboard shell invalid: ${JSON.stringify(dashboard)}`);
 }
 await evaluate(`(() => {

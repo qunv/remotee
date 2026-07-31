@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, LoaderCircle, RotateCw, ServerCog } from 'lucide-react';
-import legacyDocument from '../../../legacy/index.html?raw';
 import { mountDashboard, refreshDashboard, unmountDashboard } from '../dashboard/dashboard-bridge';
 import { mountFiles, navigateFiles, previewFile, refreshFiles, shareFile, unmountFiles } from '../files/files-bridge';
 import { mountChat, openChatConversation, openChatPip, refreshChat, startDirectChat, unmountChat } from '../chat/chat-bridge';
@@ -72,14 +71,6 @@ const reactScreens: ScreenLifecycleAdapter = Object.freeze({
   refreshSecurity,
 });
 
-function extractLegacySurfaces(source: string): string {
-  const documentNode = new DOMParser().parseFromString(source, 'text/html');
-  documentNode.body.querySelectorAll('script').forEach((script) => script.remove());
-  documentNode.querySelector('#boot-screen')?.remove();
-  documentNode.querySelector('#app-shell')?.remove();
-  return documentNode.body.innerHTML;
-}
-
 function loadScript(source: string): Promise<void> {
   const existing = document.querySelector<HTMLScriptElement>(`script[data-remotee-legacy-script="${source}"]`);
   if (existing?.dataset.loaded === 'true') return Promise.resolve();
@@ -109,7 +100,6 @@ async function loadI18nRuntime(): Promise<void> {
 }
 
 export function LegacyApplication() {
-  const legacySurfaces = useMemo(() => extractLegacySurfaces(legacyDocument), []);
   const [i18nReady, setI18nReady] = useState(Boolean(window.RemoteeI18n));
   const [runtimeError, setRuntimeError] = useState<Error | null>(null);
   const sessionQuery = useQuery({
@@ -177,7 +167,6 @@ export function LegacyApplication() {
   return (
     <FeedbackProvider>
       <AuthenticatedShell user={sessionQuery.data.user} screens={reactScreens} />
-      <div data-react-legacy-surfaces dangerouslySetInnerHTML={{ __html: legacySurfaces }} />
     </FeedbackProvider>
   );
 }

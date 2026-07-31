@@ -35,8 +35,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const runtime = engine();
     runtime.setLanguage(language, { persist: false });
-    const legacyRoot = document.querySelector('[data-react-legacy-surfaces]');
-    if (legacyRoot) runtime.translate(legacyRoot);
   }, [language]);
 
   useEffect(() => {

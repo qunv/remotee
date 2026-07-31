@@ -39,6 +39,11 @@ func readRetiredLegacyApp(t *testing.T) string {
 	return readUIFile(t, filepath.Join(uiRootForTest(t), "retired"), "app.js")
 }
 
+func readRetiredLegacyIndex(t *testing.T) string {
+	t.Helper()
+	return readUIFile(t, filepath.Join(uiRootForTest(t), "retired"), "index.html")
+}
+
 func TestLegacyAppAssetIsRetired(t *testing.T) {
 	legacyRoot := uiRootForTest(t)
 	active := filepath.Join(legacyRoot, "app.js")
@@ -50,11 +55,33 @@ func TestLegacyAppAssetIsRetired(t *testing.T) {
 		t.Fatal("retired app.js must preserve migration history")
 	}
 	vite := readUIFile(t, reactUIRoot(t), "vite.config.ts")
-	index := readUIFile(t, legacyRoot, "index.html")
+	index := readRetiredLegacyIndex(t)
 	for name, source := range map[string]string{"vite.config.ts": vite, "legacy index": index} {
 		if strings.Contains(source, "/assets/app.js") || strings.Contains(source, "'app.js'") {
 			t.Fatalf("%s still publishes the retired app.js asset", name)
 		}
+	}
+}
+
+func TestLegacyIndexAssetIsRetired(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	active := filepath.Join(legacyRoot, "index.html")
+	if _, err := os.Stat(active); !os.IsNotExist(err) {
+		t.Fatalf("active legacy index must be retired: %s", active)
+	}
+	retired := readRetiredLegacyIndex(t)
+	if !strings.Contains(retired, `id="app-shell"`) {
+		t.Fatal("retired index.html must preserve migration history")
+	}
+	bootstrap := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "legacy"), "LegacyApplication.tsx")
+	vite := readUIFile(t, reactUIRoot(t), "vite.config.ts")
+	for _, forbidden := range []string{"legacy/index.html?raw", "extractLegacySurfaces", "legacySurfaces", "data-react-legacy-surfaces", "dangerouslySetInnerHTML"} {
+		if strings.Contains(bootstrap, forbidden) {
+			t.Fatalf("authenticated bootstrap still parses the retired index via %q", forbidden)
+		}
+	}
+	if strings.Contains(vite, "legacy-index.html") || strings.Contains(vite, "resolve(legacyRoot, 'index.html')") {
+		t.Fatal("Vite still publishes the retired legacy index")
 	}
 }
 
@@ -77,7 +104,7 @@ func TestLegacyFilesScreenIsRetired(t *testing.T) {
 }
 
 func TestReactFilesOverlaysAreNotMountedInLegacyIndex(t *testing.T) {
-	index := readUIFile(t, uiRootForTest(t), "index.html")
+	index := readRetiredLegacyIndex(t)
 	for _, forbidden := range []string{"file-share-history-modal", "share-modal", "file-info-modal", "file-text-modal", "file-video-viewer-modal", "command-palette-backdrop"} {
 		if strings.Contains(index, `id="`+forbidden+`"`) {
 			t.Errorf("legacy index must not eagerly mount React overlay %q", forbidden)
@@ -94,7 +121,7 @@ func TestCommandPaletteIsOwnedByReactQuery(t *testing.T) {
 	model := readUIFile(t, featureRoot, "command-palette-model.ts")
 	hook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useCommandPalette.ts")
 	css := readUIFile(t, featureRoot, "command-palette.css")
-	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyIndex := readRetiredLegacyIndex(t)
 	legacyApp := readRetiredLegacyApp(t)
 	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
 	legacyApplication := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "LegacyApplication.tsx")
@@ -151,7 +178,7 @@ func TestCommandPaletteIsOwnedByReactQuery(t *testing.T) {
 func TestFeedbackRuntimeIsOwnedByReact(t *testing.T) {
 	legacyRoot := uiRootForTest(t)
 	reactRoot := reactUIRoot(t)
-	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyIndex := readRetiredLegacyIndex(t)
 	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
 	legacyApplication := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "LegacyApplication.tsx")
 	vite := readUIFile(t, reactRoot, "vite.config.ts")
@@ -436,7 +463,7 @@ func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
 	shell := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "AuthenticatedShell.tsx")
 	legacyApp := readRetiredLegacyApp(t)
 	compatibility := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "CompatibilityBridge.tsx")
-	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyIndex := readRetiredLegacyIndex(t)
 	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
 
 	for _, marker := range []string{"useQuery", "notificationApi.health", "refetchInterval", "refetchIntervalInBackground", "window.RemoteeNotifications", "useNavigation", "useUiPreferences", "remotee-react-chat-open-pip", "persistNotificationState"} {
@@ -504,7 +531,7 @@ func TestFriendsAndPresenceAreOwnedByReactQuery(t *testing.T) {
 	profileActions := readUIFile(t, filepath.Join(reactRoot, "src", "features", "profile", "hooks"), "useProfileFriendship.ts")
 	legacyApp := readRetiredLegacyApp(t)
 	compatibility := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "CompatibilityBridge.tsx")
-	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyIndex := readRetiredLegacyIndex(t)
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "shell.css") + readUIFile(t, legacyRoot, "motion.css") + readUIFile(t, legacyRoot, "quality.css")
 
 	for _, marker := range []string{"useFriends", "useFriendMutations", "window.RemoteeFriends", "friends-sidebar-open", "markAcceptancesRead", "event.key !== 'Escape'", "useChatShell"} {
@@ -726,7 +753,7 @@ func TestChatDomainIsOwnedByReactQuery(t *testing.T) {
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readRetiredLegacyApp(t)
-	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyIndex := readRetiredLegacyIndex(t)
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css")
 
 	for _, marker := range []string{"data-react-chat=\"true\"", "WorkspaceHeader", "ConversationList", "MessageTimeline", "MessageComposer", "NewConversationDialog", "EditMessageDialog"} {
@@ -1286,7 +1313,7 @@ func TestSecurityDomainIsOwnedByReactQuery(t *testing.T) {
 	lifecycle := readUIFile(t, filepath.Join(root, "src", "features", "shell"), "screen-lifecycle.ts")
 	legacyRoot := uiRootForTest(t)
 	legacy := readRetiredLegacyApp(t)
-	legacyIndex := readUIFile(t, legacyRoot, "index.html")
+	legacyIndex := readRetiredLegacyIndex(t)
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "quality.css") + readUIFile(t, legacyRoot, "motion.css")
 	vite := readUIFile(t, root, "vite.config.ts")
 
@@ -1765,14 +1792,11 @@ func TestI18nCatalogSupportsExactlyVietnameseAndEnglish(t *testing.T) {
 		}
 		assertI18nValueShape(t, key, vietnamese, english)
 	}
-	index := readUIFile(t, root, "index.html")
-	catalogIndex := strings.Index(index, "/assets/i18n-catalog.js")
-	engineIndex := strings.Index(index, "/assets/i18n.js")
+	bootstrap := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "legacy"), "LegacyApplication.tsx")
+	catalogIndex := strings.Index(bootstrap, "'/assets/i18n-catalog.js'")
+	engineIndex := strings.Index(bootstrap, "'/assets/i18n.js'")
 	if catalogIndex < 0 || engineIndex <= catalogIndex {
-		t.Fatal("i18n catalog must load before the compatibility engine")
-	}
-	if strings.Contains(index, "/assets/app.js") {
-		t.Fatal("legacy index must not load the retired app.js runtime")
+		t.Fatal("authenticated bootstrap must load the i18n catalog before the compatibility engine")
 	}
 }
 
@@ -1857,10 +1881,12 @@ func TestUserFacingStorageBrandDoesNotExposeSamba(t *testing.T) {
 		}
 	}
 
-	for _, name := range []string{"index.html", "login.html", "i18n-catalog.js"} {
+	for _, name := range []string{"login.html", "i18n-catalog.js"} {
 		check(root, name)
 	}
-	check(filepath.Join(root, "retired"), "app.js")
+	for _, name := range []string{"index.html", "app.js"} {
+		check(filepath.Join(root, "retired"), name)
+	}
 	entries, err := os.ReadDir(filepath.Join(root, "screens"))
 	if err != nil {
 		t.Fatalf("read UI screens: %v", err)
@@ -1893,7 +1919,7 @@ func TestEveryReferencedI18nKeyExistsInBothCatalogs(t *testing.T) {
 			}
 		}
 	}
-	collectHTML(root, "index.html")
+	collectHTML(filepath.Join(root, "retired"), "index.html")
 	collectHTML(root, "login.html")
 	entries, err := os.ReadDir(filepath.Join(root, "screens"))
 	if err != nil {
@@ -1997,7 +2023,7 @@ func optionValues(matches [][]string) []string {
 func TestLoginDocumentIsIsolatedFromAuthenticatedUI(t *testing.T) {
 	root := uiRootForTest(t)
 	login := readUIFile(t, root, "login.html")
-	index := readUIFile(t, root, "index.html")
+	index := readRetiredLegacyIndex(t)
 	for _, forbidden := range []string{`id="app-shell"`, `class="modal-backdrop`, `id="chat-pip"`, `/assets/app.js`, `/assets/chat.js`, `/assets/private-drive.js`, `/assets/command-palette.js`} {
 		if strings.Contains(login, forbidden) {
 			t.Fatalf("login.html must not include authenticated UI marker %q", forbidden)
@@ -2020,10 +2046,9 @@ func TestLoginDocumentIsIsolatedFromAuthenticatedUI(t *testing.T) {
 }
 
 func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
-	legacyRoot := uiRootForTest(t)
 	reactRoot := reactUIRoot(t)
 	app := readRetiredLegacyApp(t)
-	index := readUIFile(t, legacyRoot, "index.html")
+	index := readRetiredLegacyIndex(t)
 	privateDrive := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "private-drive", "hooks"), "usePrivateDrive.ts")
 	sharing := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "sharing", "hooks"), "useFileSharing.ts")
 	sharingAPI := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files", "sharing"), "sharing-api.ts")
@@ -2096,9 +2121,10 @@ func TestSidebarNavigationLabelsDoNotInheritLegacyIconSizing(t *testing.T) {
 }
 
 func TestOperationalLandmarksExposeAccessibleState(t *testing.T) {
-	root := uiRootForTest(t)
-	index := readUIFile(t, root, "index.html")
-	securityPage := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "security"), "SecurityPage.tsx")
+	reactRoot := reactUIRoot(t)
+	shell := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "AuthenticatedShell.tsx")
+	sidebar := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "Sidebar.tsx")
+	securityPage := readUIFile(t, filepath.Join(reactRoot, "src", "features", "security"), "SecurityPage.tsx")
 	securityPosture := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "security", "components"), "SecurityPosture.tsx")
 	auditDrawer := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "activity", "components"), "AuditDetailDrawer.tsx")
 	for _, contract := range []struct {
@@ -2106,7 +2132,8 @@ func TestOperationalLandmarksExposeAccessibleState(t *testing.T) {
 		source   string
 		required []string
 	}{
-		{"index.html", index, []string{`class="skip-link"`, `href="#screen-root"`, `id="screen-root" class="screen-root" tabindex="-1"`, `aria-label="Điều hướng chính"`, `aria-live="polite"`}},
+		{"AuthenticatedShell.tsx", shell, []string{`className="skip-link"`, `href="#screen-root"`, `id="screen-root"`, `aria-live="polite"`}},
+		{"Sidebar.tsx", sidebar, []string{`<nav className="navigation" aria-label=`, `aria-current={active ? 'page' : undefined}`}},
 		{"SecurityPage.tsx", securityPage, []string{`data-react-security="true"`, `aria-busy={refreshing || mutations.busy}`}},
 		{"SecurityPosture.tsx", securityPosture, []string{`aria-live="polite"`, `aria-busy={refreshing}`}},
 		{"AuditDetailDrawer.tsx", auditDrawer, []string{`role="dialog"`, `aria-modal="true"`, `aria-labelledby="audit-detail-title"`, `aria-label="Đóng chi tiết audit"`}},
