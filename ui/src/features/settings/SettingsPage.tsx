@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Settings2 } from 'lucide-react';
 import type { RemoteeUser } from '../../lib/api';
+import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
 import { QueryNotice } from '../../components/ui';
 import { AccountSettings } from './components/AccountSettings';
 import { AppearanceSettings } from './components/AppearanceSettings';
@@ -14,6 +15,7 @@ import './settings.css';
 const sectionIds = ['settings-general', 'settings-appearance', 'settings-monitoring', 'settings-account'] as const;
 
 export function SettingsPage({ user }: { user: RemoteeUser }) {
+  useStandaloneI18n();
   const { query, preferences, saveState, saving, update, reset } = useSettingsPreferences();
   const initialSection = useMemo(() => sectionIds.includes(window.location.hash.slice(1) as typeof sectionIds[number])
     ? window.location.hash.slice(1)
