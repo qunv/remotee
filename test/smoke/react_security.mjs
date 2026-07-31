@@ -153,7 +153,7 @@ await evaluate(`fetch('/api/auth/logout',{method:'POST',credentials:'same-origin
 await login(viewerUsername, viewerAuthInput);
 const viewerMarker = `viewerSecurity=${Date.now()}`;
 await command('Page.navigate', { url: `${baseUrl}/security?${viewerMarker}` });
-await waitFor(`location.pathname==='/security'&&location.search.includes(${JSON.stringify(viewerMarker)})&&Boolean(document.querySelector('[data-react-security="true"]'))&&document.querySelectorAll('.react-security-summary article').length===3`, 'viewer Security root');
+await waitFor(`location.pathname==='/security'&&location.search===''&&Boolean(document.querySelector('[data-react-security="true"]'))&&document.querySelectorAll('.react-security-summary article').length===3`, 'viewer canonical Security root');
 const viewerAdminControls = await evaluate(`Boolean(document.querySelector('#security-open-allowlist-form,#security-open-vault-form,#security-audit-integrity'))`);
 if (viewerAdminControls) throw new Error('Viewer can see admin-only Security controls.');
 await evaluate(`document.querySelector('#security-open-token-form').click(); true`);
