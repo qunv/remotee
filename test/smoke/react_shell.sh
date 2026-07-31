@@ -164,7 +164,7 @@ const dashboard = await waitFor(`(() => {
     gauges: root.querySelectorAll('[id^="gauge-"][id$="-value"]').length,
     reactQueryStatus: root.querySelector('.react-dashboard-toolbar .muted')?.textContent || '',
     legacyDashboardRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/screens/dashboard.html')),
-    legacyStorageCssRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/storage-workspace.css')),
+    legacyStandaloneCssRequested: performance.getEntriesByType('resource').some((entry) => ['styles.css','tokens.css','shell.css','quality.css','motion.css','storage-workspace.css'].some((asset) => entry.name.includes('/assets/' + asset))),
     legacyAppRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/app.js')),
     legacyGlobals: Boolean(window.RemoteeLegacyBootstrap || window.RemoteeLegacyScreenAdapter),
     commandBridge: Boolean(window.RemoteeCommandBridge),
@@ -176,7 +176,7 @@ const dashboard = await waitFor(`(() => {
     title: document.querySelector('#page-title')?.textContent || ''
   };
 })()`, 'dashboard shell');
-if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.legacySurfaceHost || !dashboard.dashboardMounted || dashboard.gauges !== 4 || dashboard.legacyDashboardRequested || dashboard.legacyStorageCssRequested || dashboard.legacyAppRequested || dashboard.legacyGlobals || !dashboard.commandBridge || !dashboard.reactQueryStatus.includes('React Query') || !dashboard.navigationAdapter || dashboard.route !== 'dashboard' || dashboard.activeCount !== 1 || dashboard.activeScreen !== 'dashboard' || dashboard.ariaCurrent !== 'page' || !dashboard.title) {
+if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.legacySurfaceHost || !dashboard.dashboardMounted || dashboard.gauges !== 4 || dashboard.legacyDashboardRequested || dashboard.legacyStandaloneCssRequested || dashboard.legacyAppRequested || dashboard.legacyGlobals || !dashboard.commandBridge || !dashboard.reactQueryStatus.includes('React Query') || !dashboard.navigationAdapter || dashboard.route !== 'dashboard' || dashboard.activeCount !== 1 || dashboard.activeScreen !== 'dashboard' || dashboard.ariaCurrent !== 'page' || !dashboard.title) {
   throw new Error(`Dashboard shell invalid: ${JSON.stringify(dashboard)}`);
 }
 await evaluate(`(() => {

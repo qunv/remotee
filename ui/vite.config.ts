@@ -11,15 +11,19 @@ const legacyRoot = resolve(uiRoot, 'legacy');
 const distRoot = resolve(uiRoot, 'dist');
 
 const contentTypes: Record<string, string> = {
-  '.css': 'text/css; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
 };
 
+const activeLegacyAssetPaths = new Set([
+  'i18n-catalog.js',
+  'i18n.js',
+]);
+
 function safeLegacyPath(requestPath: string): string | null {
   const decoded = decodeURIComponent(requestPath.split('?')[0] ?? '').replace(/^\/+/, '');
-  if (decoded === 'retired' || decoded.startsWith('retired/')) return null;
+  const published = activeLegacyAssetPaths.has(decoded) || decoded.startsWith('symbol/');
+  if (!published) return null;
   const candidate = resolve(legacyRoot, decoded);
   return candidate === legacyRoot || candidate.startsWith(`${legacyRoot}${sep}`) ? candidate : null;
 }
@@ -46,15 +50,8 @@ function legacyCompatibilityPlugin(): Plugin {
     async closeBundle() {
       const assetsRoot = resolve(distRoot, 'assets');
       await mkdir(assetsRoot, { recursive: true });
-      for (const directory of ['screens', 'symbol']) {
-        await cp(resolve(legacyRoot, directory), resolve(assetsRoot, directory), { recursive: true });
-      }
-      const rootAssets = [
-        'storage-workspace.css',
-        'i18n-catalog.js', 'i18n.js',
-        'motion.css', 'quality.css',
-        'shell.css', 'styles.css', 'tokens.css',
-      ];
+      await cp(resolve(legacyRoot, 'symbol'), resolve(assetsRoot, 'symbol'), { recursive: true });
+      const rootAssets = ['i18n-catalog.js', 'i18n.js'];
       await Promise.all(rootAssets.map((name) => cp(resolve(legacyRoot, name), resolve(assetsRoot, name))));
       await cp(resolve(legacyRoot, '404.html'), resolve(distRoot, '404.html'));
     },

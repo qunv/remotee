@@ -113,9 +113,9 @@ func TestLegacyLoginAssetsAreRetired(t *testing.T) {
 			t.Fatalf("Vite still publishes retired login asset via %q", forbidden)
 		}
 	}
-	for _, marker := range []string{"decoded === 'retired'", "decoded.startsWith('retired/')"} {
+	for _, marker := range []string{"activeLegacyAssetPaths", "activeLegacyAssetPaths.has(decoded)"} {
 		if !strings.Contains(vite, marker) {
-			t.Fatalf("Vite dev compatibility server must reject retired assets via %q", marker)
+			t.Fatalf("Vite dev compatibility server must enforce the publication allowlist via %q", marker)
 		}
 	}
 }
@@ -1227,8 +1227,8 @@ func TestActivityDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Vite compatibility assets still include %q", forbidden)
 		}
 	}
-	if !strings.Contains(vite, "'storage-workspace.css'") {
-		t.Fatal("Vite compatibility assets must copy the renamed storage-only stylesheet")
+	if strings.Contains(vite, "'storage-workspace.css'") {
+		t.Fatal("Vite must not publish the storage stylesheet outside the React bundle")
 	}
 	if !strings.Contains(css, "@media") || !strings.Contains(css, ".react-audit-detail-drawer") {
 		t.Fatal("React Activity CSS must define responsive drawer and workspace behavior")
@@ -2114,6 +2114,40 @@ func TestOperationalDomainAssetsRemainSplitAndLazy(t *testing.T) {
 		if strings.Contains(app, forbidden) {
 			t.Errorf("app.js still owns retired screen asset lifecycle %q", forbidden)
 		}
+	}
+}
+
+func TestLegacyCSSAndScreenAssetsAreBundleOnly(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	reactRoot := reactUIRoot(t)
+	vite := readUIFile(t, reactRoot, "vite.config.ts")
+	rootStyles := readUIFile(t, filepath.Join(reactRoot, "src"), "styles.css")
+	filesStyles := readUIFile(t, filepath.Join(reactRoot, "src", "features", "files"), "files.css")
+
+	for _, name := range []string{"styles.css", "tokens.css", "shell.css", "quality.css", "motion.css"} {
+		if _, err := os.Stat(filepath.Join(legacyRoot, name)); err != nil {
+			t.Fatalf("compile-time compatibility stylesheet %s must remain available: %v", name, err)
+		}
+		if !strings.Contains(rootStyles, `../legacy/`+name) {
+			t.Fatalf("React root bundle must import compile-time stylesheet %s", name)
+		}
+		if strings.Contains(vite, `"`+name+`"`) || strings.Contains(vite, `'`+name+`'`) {
+			t.Fatalf("Vite must not publish standalone compatibility stylesheet %s", name)
+		}
+	}
+	if !strings.Contains(filesStyles, "@import '../../../legacy/storage-workspace.css';") {
+		t.Fatal("React Files bundle must retain the storage compatibility stylesheet as a compile-time import")
+	}
+	if strings.Contains(vite, "'storage-workspace.css'") || strings.Contains(vite, `"storage-workspace.css"`) {
+		t.Fatal("Vite must not publish the storage compatibility stylesheet standalone")
+	}
+	for _, marker := range []string{"activeLegacyAssetPaths", "activeLegacyAssetPaths.has(decoded)", "decoded.startsWith('symbol/')"} {
+		if !strings.Contains(vite, marker) {
+			t.Fatalf("Vite compatibility server missing explicit publication boundary %q", marker)
+		}
+	}
+	if strings.Contains(vite, "'screens'") || strings.Contains(vite, `"screens"`) {
+		t.Fatal("Vite must not copy or serve the retired screens directory")
 	}
 }
 
