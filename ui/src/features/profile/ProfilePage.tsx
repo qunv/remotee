@@ -1,5 +1,6 @@
 import { RefreshCw, UserRound } from 'lucide-react';
 import type { RemoteeUser } from '../../lib/api';
+import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
 import { QueryNotice, WorkspaceHeader } from '../../components/ui';
 import type { PasswordChangeInput, ProfileFriendAction, ProfileMediaKind, ProfileUpdateInput } from './profile-api';
 import { useProfile } from './hooks/useProfile';
@@ -14,6 +15,7 @@ import { ProfilePasswordForm } from './components/ProfilePasswordForm';
 import './profile.css';
 
 export function ProfilePage({ user, profileId }: { user: RemoteeUser; profileId: number }) {
+  useStandaloneI18n();
   const profileQuery = useProfile(profileId);
   const profile = profileQuery.data?.profile ?? null;
   const own = profile?.id === user.id;
