@@ -7,6 +7,8 @@ image="${SMOKE_APP_IMAGE:-remotee:local}"
 user="${REMOTEE_DATABASE_USER:-tuandvm}"
 password="${REMOTEE_DATABASE_PASSWORD:?set REMOTEE_DATABASE_PASSWORD}"
 database="remotee_migration_smoke_${RANDOM}_$$"
+expected_migration_count="$(find db/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d '[:space:]')"
+[[ "$expected_migration_count" =~ ^[1-9][0-9]*$ ]] || { echo "No SQL migrations found." >&2; exit 1; }
 
 cleanup() {
   docker exec "$postgres_container" dropdb --if-exists -U "$user" "$database" >/dev/null 2>&1 || true
@@ -48,7 +50,7 @@ SELECT
   to_regclass('public.share_unlock_sessions') IS NOT NULL,
   to_regclass('public.file_share_download_reservations') IS NOT NULL;")"
 IFS='|' read -r migration_count table_count firmware_table_count has_reauth has_session_hash has_public_unlock has_session_unlock has_download_reservations <<<"$result"
-test "$migration_count" = 1
+test "$migration_count" = "$expected_migration_count"
 test "$table_count" = 32
 test "$firmware_table_count" = 0
 test "$has_reauth" = t
