@@ -34,4 +34,11 @@ func TestTextUsesRequestLanguage(t *testing.T) {
 	if got := Text(request, "dashboard.daemonNoResponse"); got != "Docker daemon không phản hồi." {
 		t.Fatalf("unexpected Vietnamese message: %q", got)
 	}
+	if got := Text(request, "audit.deletedUser"); got != "Người dùng đã xoá" {
+		t.Fatalf("unexpected Vietnamese audit actor: %q", got)
+	}
+	request.Header.Set("Accept-Language", "en-US")
+	if got := Text(request, "audit.readFailed"); got != "Unable to read the activity log." {
+		t.Fatalf("unexpected English audit error: %q", got)
+	}
 }

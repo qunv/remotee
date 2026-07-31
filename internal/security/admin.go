@@ -9,6 +9,7 @@ import (
 
 	"github.com/qunv/remotee/internal/access"
 	"github.com/qunv/remotee/internal/platform/httpx"
+	platformi18n "github.com/qunv/remotee/internal/platform/i18n"
 )
 
 type allowlistItem struct {
@@ -161,7 +162,7 @@ func (s *Service) deleteVault(w http.ResponseWriter, r *http.Request) error {
 func (s *Service) auditIntegrity(w http.ResponseWriter, r *http.Request) error {
 	result, err := s.audit.Integrity(r.Context())
 	if err != nil {
-		return httpx.ServiceUnavailable("Không thể kiểm tra chuỗi audit.", err)
+		return httpx.ServiceUnavailable(platformi18n.Text(r, "audit.integrityFailed"), err)
 	}
 	return httpx.OK(w, result)
 }

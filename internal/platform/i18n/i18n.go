@@ -17,9 +17,17 @@ const (
 var messages = map[Language]map[string]string{
 	Vietnamese: {
 		"dashboard.daemonNoResponse": "Docker daemon không phản hồi.",
+		"audit.adminOnly":            "Chức năng này chỉ dành cho quản trị viên.",
+		"audit.readFailed":           "Không thể đọc nhật ký hoạt động.",
+		"audit.integrityFailed":      "Không thể kiểm tra chuỗi audit.",
+		"audit.deletedUser":          "Người dùng đã xoá",
 	},
 	English: {
 		"dashboard.daemonNoResponse": "The Docker daemon is not responding.",
+		"audit.adminOnly":            "This feature is available to administrators only.",
+		"audit.readFailed":           "Unable to read the activity log.",
+		"audit.integrityFailed":      "Unable to verify the audit chain.",
+		"audit.deletedUser":          "Deleted user",
 	},
 }
 

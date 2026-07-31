@@ -1204,7 +1204,7 @@ func TestActivityDomainIsOwnedByReactQuery(t *testing.T) {
 			t.Errorf("Activity filters missing %q", marker)
 		}
 	}
-	for _, marker := range []string{"audit-table-body", "data-audit-event-id", "data-inspect-audit", "20 event gần nhất"} {
+	for _, marker := range []string{"audit-table-body", "data-audit-event-id", "data-inspect-audit", "audit.limitDetail"} {
 		if !strings.Contains(table, marker) {
 			t.Errorf("Activity table missing %q", marker)
 		}
@@ -2221,7 +2221,7 @@ func TestOperationalLandmarksExposeAccessibleState(t *testing.T) {
 		{"Sidebar.tsx", sidebar, []string{`<nav className="navigation" aria-label=`, `aria-current={active ? 'page' : undefined}`}},
 		{"SecurityPage.tsx", securityPage, []string{`data-react-security="true"`, `aria-busy={refreshing || mutations.busy}`}},
 		{"SecurityPosture.tsx", securityPosture, []string{`aria-live="polite"`, `aria-busy={refreshing}`}},
-		{"AuditDetailDrawer.tsx", auditDrawer, []string{`role="dialog"`, `aria-modal="true"`, `aria-labelledby="audit-detail-title"`, `aria-label="Đóng chi tiết audit"`}},
+		{"AuditDetailDrawer.tsx", auditDrawer, []string{`role="dialog"`, `aria-modal="true"`, `aria-labelledby="audit-detail-title"`, `aria-label={tx('audit.closeDetail'`}},
 	} {
 		for _, marker := range contract.required {
 			if !strings.Contains(contract.source, marker) {

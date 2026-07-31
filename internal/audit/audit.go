@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/qunv/remotee/internal/access"
 	"github.com/qunv/remotee/internal/platform/httpx"
+	platformi18n "github.com/qunv/remotee/internal/platform/i18n"
 )
 
 type Event struct {
@@ -43,7 +44,7 @@ func (s *Service) Write(ctx context.Context, actorID int64, action, target strin
 	}
 }
 func (s *Service) List(ctx context.Context) ([]Event, error) {
-	rows, err := s.pool.Query(ctx, `SELECT audit_logs.id,COALESCE(app_users.username,'deleted user'),action,target,details::text,audit_logs.created_at::text FROM audit_logs LEFT JOIN app_users ON app_users.id=audit_logs.actor_id ORDER BY audit_logs.created_at DESC LIMIT 20`)
+	rows, err := s.pool.Query(ctx, `SELECT audit_logs.id,COALESCE(app_users.username,''),action,target,details::text,audit_logs.created_at::text FROM audit_logs LEFT JOIN app_users ON app_users.id=audit_logs.actor_id ORDER BY audit_logs.created_at DESC LIMIT 20`)
 	if err != nil {
 		return nil, err
 	}
@@ -64,11 +65,16 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 	mux.Handle("GET /api/audit", authorize(func(w http.ResponseWriter, r *http.Request) error {
 		p, _ := access.PrincipalFrom(r.Context())
 		if !p.Role.ManageUsers() {
-			return httpx.Forbidden("Chức năng này chỉ dành cho quản trị viên.")
+			return httpx.Forbidden(platformi18n.Text(r, "audit.adminOnly"))
 		}
 		items, err := s.List(r.Context())
 		if err != nil {
-			return httpx.ServiceUnavailable("Không thể đọc nhật ký hoạt động.", err)
+			return httpx.ServiceUnavailable(platformi18n.Text(r, "audit.readFailed"), err)
+		}
+		for index := range items {
+			if items[index].Actor == "" {
+				items[index].Actor = platformi18n.Text(r, "audit.deletedUser")
+			}
 		}
 		return httpx.OK(w, map[string]any{"items": items})
 	}, true))
