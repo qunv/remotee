@@ -45,7 +45,6 @@ Tài liệu:
 - [Naming conventions](docs/NAMING.md)
 - [Kiến trúc đích](docs/ARCHITECTURE.md)
 - [UI concept và component rules](docs/UI_CONCEPT.md)
-- [Kế hoạch migration](docs/MIGRATION_PLAN.md)
 - [Cutover, validation và rollback](docs/CUTOVER.md)
 - [Production deployment](docs/PRODUCTION_DEPLOYMENT.md)
 - [Release validation evidence](docs/RELEASE_VALIDATION.md)
