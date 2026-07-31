@@ -19,8 +19,8 @@ const contentTypes: Record<string, string> = {
 
 function safeLegacyPath(requestPath: string): string | null {
   const decoded = decodeURIComponent(requestPath.split('?')[0] ?? '').replace(/^\/+/, '');
-  const mapped = decoded === 'legacy-login.html' ? 'login.html' : decoded;
-  const candidate = resolve(legacyRoot, mapped);
+  if (decoded === 'retired' || decoded.startsWith('retired/')) return null;
+  const candidate = resolve(legacyRoot, decoded);
   return candidate === legacyRoot || candidate.startsWith(`${legacyRoot}${sep}`) ? candidate : null;
 }
 
@@ -51,15 +51,12 @@ function legacyCompatibilityPlugin(): Plugin {
       }
       const rootAssets = [
         'storage-workspace.css',
-        'i18n-catalog.js', 'i18n.js', 'login.css',
-        'login.js', 'motion.css', 'quality.css',
+        'i18n-catalog.js', 'i18n.js',
+        'motion.css', 'quality.css',
         'shell.css', 'styles.css', 'tokens.css',
       ];
       await Promise.all(rootAssets.map((name) => cp(resolve(legacyRoot, name), resolve(assetsRoot, name))));
-      await Promise.all([
-        cp(resolve(legacyRoot, '404.html'), resolve(distRoot, '404.html')),
-        cp(resolve(legacyRoot, 'login.html'), resolve(assetsRoot, 'legacy-login.html')),
-      ]);
+      await cp(resolve(legacyRoot, '404.html'), resolve(distRoot, '404.html'));
     },
   };
 }

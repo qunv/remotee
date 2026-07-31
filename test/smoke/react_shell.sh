@@ -119,21 +119,39 @@ async function waitFor(expression, label, attempts = 150) {
 
 await command('Runtime.enable');
 await command('Page.enable');
-await command('Page.navigate', { url: `${baseUrl}/login` });
-await waitFor(`document.readyState === 'complete' && location.pathname === '/login'`, 'login page');
+await command('Page.navigate', { url: `${baseUrl}/login?next=/dashboard` });
+const loginPage = await waitFor(`(() => {
+  const form=document.querySelector('.react-login-card');
+  const username=document.querySelector('input[autocomplete="username"]');
+  const password=document.querySelector('input[autocomplete="current-password"]');
+  if(document.readyState!=='complete'||location.pathname!=='/login'||!form||!username||!password)return null;
+  const resources=performance.getEntriesByType('resource').map((entry)=>entry.name);
+  return {
+    react:true,
+    legacyDocument:resources.some((name)=>name.includes('/assets/legacy-login.html')),
+    legacyScript:resources.some((name)=>name.includes('/assets/login.js')),
+    legacyStyle:resources.some((name)=>name.includes('/assets/login.css'))
+  };
+})()`, 'React login form');
+if (!loginPage.react || loginPage.legacyDocument || loginPage.legacyScript || loginPage.legacyStyle) {
+  throw new Error(`React login ownership invalid: ${JSON.stringify(loginPage)}`);
+}
+const credentialsSet = await evaluate(`(() => {
+  const setValue=(selector,value)=>{
+    const input=document.querySelector(selector);
+    if(!input)return false;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+    return true;
+  };
+  return setValue('input[autocomplete="username"]',${JSON.stringify(process.env.TEST_USERNAME)})
+    && setValue('input[autocomplete="current-password"]',${JSON.stringify(process.env.AUTH_INPUT)});
+})()`);
+if (!credentialsSet) throw new Error('Could not populate the React login form.');
+await evaluate(`document.querySelector('.react-login-card').requestSubmit(); true`);
+await waitFor(`location.pathname === '/dashboard' && Boolean(document.querySelector('#app-shell'))`, 'React form login redirect');
 
-const loginResult = await evaluate(`fetch('/api/auth/login', {
-  method: 'POST',
-  headers: {'Content-Type': 'application/json'},
-  credentials: 'same-origin',
-  body: JSON.stringify({
-    username: ${JSON.stringify(process.env.TEST_USERNAME)},
-    password: ${JSON.stringify(process.env.AUTH_INPUT)}
-  })
-}).then(async (response) => ({status: response.status, body: await response.text()}))`);
-if (loginResult.status !== 200) throw new Error(`Login failed with status ${loginResult.status}`);
-
-await command('Page.navigate', { url: `${baseUrl}/dashboard` });
 const dashboard = await waitFor(`(() => {
   const root = document.querySelector('#screen-root');
   const page = root?.querySelector('[data-react-dashboard="true"]');
@@ -616,6 +634,6 @@ const sessionStatus = await evaluate(`fetch('/api/auth/me', {credentials:'same-o
 if (sessionStatus !== 401) throw new Error(`Logout session status is ${sessionStatus}, want 401`);
 if (browserErrors.length) throw new Error(`Browser runtime errors: ${browserErrors.join(' | ')}`);
 
-process.stdout.write(`${JSON.stringify({ dashboard, preferences, i18n: {original: i18nOriginalLanguage, english: i18nEnglish, boundary: i18nBoundary, vietnamese: i18nVietnamese, restored: i18nOriginalRestored}, containers, navigation: {back, forward, backAgain}, notificationHealthPolling, friendsPolling, friends, friendsQuick, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), themeBefore, themeAfter, themeState, logout: true })}\n`);
+process.stdout.write(`${JSON.stringify({ loginPage, dashboard, preferences, i18n: {original: i18nOriginalLanguage, english: i18nEnglish, boundary: i18nBoundary, vietnamese: i18nVietnamese, restored: i18nOriginalRestored}, containers, navigation: {back, forward, backAgain}, notificationHealthPolling, friendsPolling, friends, friendsQuick, commandPalette, feedback, feedbackToast, feedbackCancel, feedbackModalHost: Boolean(feedbackModalHost), notifications, notificationUnread, notificationOpen, containerView: Boolean(containerView), imageView: Boolean(imageView), themeBefore, themeAfter, themeState, logout: true })}\n`);
 socket.close();
 NODE

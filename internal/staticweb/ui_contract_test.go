@@ -44,6 +44,11 @@ func readRetiredLegacyIndex(t *testing.T) string {
 	return readUIFile(t, filepath.Join(uiRootForTest(t), "retired"), "index.html")
 }
 
+func readRetiredLegacyLogin(t *testing.T, name string) string {
+	t.Helper()
+	return readUIFile(t, filepath.Join(uiRootForTest(t), "retired"), name)
+}
+
 func TestLegacyAppAssetIsRetired(t *testing.T) {
 	legacyRoot := uiRootForTest(t)
 	active := filepath.Join(legacyRoot, "app.js")
@@ -82,6 +87,36 @@ func TestLegacyIndexAssetIsRetired(t *testing.T) {
 	}
 	if strings.Contains(vite, "legacy-index.html") || strings.Contains(vite, "resolve(legacyRoot, 'index.html')") {
 		t.Fatal("Vite still publishes the retired legacy index")
+	}
+}
+
+func TestLegacyLoginAssetsAreRetired(t *testing.T) {
+	legacyRoot := uiRootForTest(t)
+	for _, name := range []string{"login.html", "login.js", "login.css"} {
+		active := filepath.Join(legacyRoot, name)
+		if _, err := os.Stat(active); !os.IsNotExist(err) {
+			t.Fatalf("active legacy login asset must be retired: %s", active)
+		}
+	}
+	for name, marker := range map[string]string{
+		"login.html": `id="login-form"`,
+		"login.js":   "rememberLoginStorageKey",
+		"login.css":  ".login-card",
+	} {
+		if !strings.Contains(readRetiredLegacyLogin(t, name), marker) {
+			t.Fatalf("retired %s must preserve migration history marker %q", name, marker)
+		}
+	}
+	vite := readUIFile(t, reactUIRoot(t), "vite.config.ts")
+	for _, forbidden := range []string{"legacy-login.html", "'login.js'", "'login.css'", "resolve(legacyRoot, 'login.html')"} {
+		if strings.Contains(vite, forbidden) {
+			t.Fatalf("Vite still publishes retired login asset via %q", forbidden)
+		}
+	}
+	for _, marker := range []string{"decoded === 'retired'", "decoded.startsWith('retired/')"} {
+		if !strings.Contains(vite, marker) {
+			t.Fatalf("Vite dev compatibility server must reject retired assets via %q", marker)
+		}
 	}
 }
 
@@ -300,7 +335,7 @@ func TestAuthenticatedI18nLifecycleIsOwnedByReact(t *testing.T) {
 	legacyApplication := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "LegacyApplication.tsx")
 	preferencesDOM := readUIFile(t, filepath.Join(reactRoot, "src", "features", "preferences"), "preferences-dom.ts")
 	engine := readUIFile(t, legacyRoot, "i18n.js")
-	login := readUIFile(t, legacyRoot, "login.js")
+	login := readUIFile(t, filepath.Join(reactRoot, "src", "features", "login"), "LoginPage.tsx")
 
 	for _, marker := range []string{
 		"useUiPreferences", "runtime.setLanguage(language, { persist: false })", "#app-shell",
@@ -363,9 +398,14 @@ func TestAuthenticatedI18nLifecycleIsOwnedByReact(t *testing.T) {
 			t.Errorf("legacy i18n engine still owns global translation lifecycle %q", forbidden)
 		}
 	}
-	for _, marker := range []string{"data-language-select", "RemoteeI18n?.translate?.(document)", "RemoteeI18n?.setLanguage", "remotee-language-change"} {
+	for _, marker := range []string{"const [language, setLanguage]", "document.documentElement.lang = language", "window.localStorage.setItem('remotee-language', language)", `<option value="vi">`, `<option value="en">`} {
 		if !strings.Contains(login, marker) {
-			t.Errorf("legacy login explicit translation boundary missing %q", marker)
+			t.Errorf("React login language ownership missing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"RemoteeI18n", "data-i18n", "remotee-language-change"} {
+		if strings.Contains(login, forbidden) {
+			t.Errorf("React login still depends on legacy i18n lifecycle via %q", forbidden)
 		}
 	}
 	for _, forbidden := range []string{"RemoteeI18n", "root.dataset.language", "root.lang"} {
@@ -1881,10 +1921,8 @@ func TestUserFacingStorageBrandDoesNotExposeSamba(t *testing.T) {
 		}
 	}
 
-	for _, name := range []string{"login.html", "i18n-catalog.js"} {
-		check(root, name)
-	}
-	for _, name := range []string{"index.html", "app.js"} {
+	check(root, "i18n-catalog.js")
+	for _, name := range []string{"index.html", "app.js", "login.html", "login.js"} {
 		check(filepath.Join(root, "retired"), name)
 	}
 	entries, err := os.ReadDir(filepath.Join(root, "screens"))
@@ -1920,7 +1958,7 @@ func TestEveryReferencedI18nKeyExistsInBothCatalogs(t *testing.T) {
 		}
 	}
 	collectHTML(filepath.Join(root, "retired"), "index.html")
-	collectHTML(root, "login.html")
+	collectHTML(filepath.Join(root, "retired"), "login.html")
 	entries, err := os.ReadDir(filepath.Join(root, "screens"))
 	if err != nil {
 		t.Fatalf("read UI screens: %v", err)
@@ -1991,57 +2029,45 @@ func TestAPIRequestsAdvertiseSelectedLanguage(t *testing.T) {
 }
 
 func TestLanguageSelectorsOfferOnlySupportedLocales(t *testing.T) {
-	legacyRoot := uiRootForTest(t)
-	login := readUIFile(t, legacyRoot, "login.html")
-	selector := regexp.MustCompile(`(?s)<select[^>]*data-language-select[^>]*>(.*?)</select>`).FindStringSubmatch(login)
-	if len(selector) != 2 {
-		t.Fatal("login.html does not contain a language selector")
-	}
-	values := regexp.MustCompile(`<option[^>]*value="([^"]+)"`).FindAllStringSubmatch(selector[1], -1)
-	if len(values) != 2 || values[0][1] != "vi" || values[1][1] != "en" {
-		t.Fatalf("login.html language options = %v, want [vi en]", optionValues(values))
+	login := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "login"), "LoginPage.tsx")
+	vi := strings.Index(login, `<option value="vi">`)
+	en := strings.Index(login, `<option value="en">`)
+	if vi < 0 || en <= vi {
+		t.Fatal("React Login language selector must offer exactly vi then en")
 	}
 
 	settings := readUIFile(t, filepath.Join(reactUIRoot(t), "src", "features", "settings", "components"), "GeneralSettings.tsx")
-	vi := strings.Index(settings, `<option value="vi">`)
-	en := strings.Index(settings, `<option value="en">`)
+	vi = strings.Index(settings, `<option value="vi">`)
+	en = strings.Index(settings, `<option value="en">`)
 	if vi < 0 || en <= vi {
 		t.Fatal("React Settings language selector must offer exactly vi then en")
 	}
 }
 
-func optionValues(matches [][]string) []string {
-	values := make([]string, 0, len(matches))
-	for _, match := range matches {
-		if len(match) > 1 {
-			values = append(values, match[1])
-		}
-	}
-	return values
-}
-
-func TestLoginDocumentIsIsolatedFromAuthenticatedUI(t *testing.T) {
-	root := uiRootForTest(t)
-	login := readUIFile(t, root, "login.html")
-	index := readRetiredLegacyIndex(t)
-	for _, forbidden := range []string{`id="app-shell"`, `class="modal-backdrop`, `id="chat-pip"`, `/assets/app.js`, `/assets/chat.js`, `/assets/private-drive.js`, `/assets/command-palette.js`} {
-		if strings.Contains(login, forbidden) {
-			t.Fatalf("login.html must not include authenticated UI marker %q", forbidden)
-		}
-	}
-	for _, required := range []string{`id="login-form"`, `/assets/login.css`, `/assets/login.js`} {
+func TestReactLoginIsIsolatedFromAuthenticatedUI(t *testing.T) {
+	reactRoot := reactUIRoot(t)
+	login := readUIFile(t, filepath.Join(reactRoot, "src", "features", "login"), "LoginPage.tsx")
+	app := readUIFile(t, filepath.Join(reactRoot, "src"), "App.tsx")
+	vite := readUIFile(t, reactRoot, "vite.config.ts")
+	for _, required := range []string{"authApi.login", "safeNextPath", "rememberLoginStorageKey", `className="react-login-card"`, `autoComplete="username"`, `autoComplete="current-password"`} {
 		if !strings.Contains(login, required) {
-			t.Fatalf("login.html missing isolated login marker %q", required)
+			t.Fatalf("React Login missing isolated ownership marker %q", required)
 		}
 	}
-	if strings.Contains(index, `id="login-form"`) || strings.Contains(index, `id="login-screen"`) {
-		t.Fatal("index.html must not embed the login document")
+	for _, forbidden := range []string{"AuthenticatedShell", "RemoteeCommandBridge", "app-shell", "/assets/login.js", "/assets/login.css"} {
+		if strings.Contains(login, forbidden) {
+			t.Fatalf("React Login includes authenticated or retired compatibility marker %q", forbidden)
+		}
 	}
-	catalogIndex := strings.Index(login, "/assets/i18n-catalog.js")
-	engineIndex := strings.Index(login, "/assets/i18n.js")
-	loginScriptIndex := strings.Index(login, "/assets/login.js")
-	if catalogIndex < 0 || engineIndex <= catalogIndex || loginScriptIndex <= engineIndex {
-		t.Fatal("login i18n catalog and engine must load before login.js")
+	for _, marker := range []string{"pathname === '/login'", "<LoginPage />"} {
+		if !strings.Contains(app, marker) {
+			t.Fatalf("React app does not route /login through LoginPage via %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"legacy-login.html", "'login.js'", "'login.css'"} {
+		if strings.Contains(vite, forbidden) {
+			t.Fatalf("Vite still publishes retired login compatibility asset %q", forbidden)
+		}
 	}
 }
 
