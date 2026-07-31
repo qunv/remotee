@@ -22,10 +22,21 @@ export class ApiError extends Error {
   }
 }
 
+let redirectingToLogin = false;
+
 function currentLanguage(): string {
   return window.localStorage.getItem('remotee-language')
     ?? document.documentElement.lang
     ?? 'vi';
+}
+
+function redirectToLogin(): void {
+  if (redirectingToLogin || window.location.pathname === '/login') return;
+  redirectingToLogin = true;
+  const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  const appRoute = /^\/(?:dashboard|containers|files|chat|members|users|activity|profile|settings|security)(?:[/?#]|$)/;
+  const next = appRoute.test(currentPath) ? `?next=${encodeURIComponent(currentPath)}` : '';
+  window.location.replace(`/login${next}`);
 }
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}, reauthRetried = false): Promise<T> {
@@ -60,6 +71,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, rea
       await requestReauthentication();
       return apiRequest<T>(path, options, true);
     }
+    if (response.status === 401 && path !== '/api/auth/login') redirectToLogin();
     const message = typeof payload.error === 'string' ? payload.error : 'Yêu cầu không thành công.';
     const code = typeof payload.code === 'string' ? payload.code : '';
     throw new ApiError(message, response.status, code);
@@ -73,4 +85,5 @@ export const authApi = {
     method: 'POST',
     body: JSON.stringify(credentials),
   }),
+  logout: () => apiRequest<Record<string, never>>('/api/auth/logout', { method: 'POST' }),
 };

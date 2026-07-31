@@ -147,6 +147,9 @@ const dashboard = await waitFor(`(() => {
     reactQueryStatus: root.querySelector('.react-dashboard-toolbar .muted')?.textContent || '',
     legacyDashboardRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/screens/dashboard.html')),
     legacyStorageCssRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/storage-workspace.css')),
+    legacyAppRequested: performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/app.js')),
+    legacyGlobals: Boolean(window.RemoteeLegacyBootstrap || window.RemoteeLegacyScreenAdapter),
+    commandBridge: Boolean(window.RemoteeCommandBridge),
     navigationAdapter: Boolean(window.RemoteeNavigation),
     route: window.RemoteeNavigation?.getRoute?.().screen || '',
     activeCount: document.querySelectorAll('.nav-item.active').length,
@@ -155,7 +158,7 @@ const dashboard = await waitFor(`(() => {
     title: document.querySelector('#page-title')?.textContent || ''
   };
 })()`, 'dashboard shell');
-if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.legacyContainsShell || !dashboard.dashboardMounted || dashboard.gauges !== 4 || dashboard.legacyDashboardRequested || dashboard.legacyStorageCssRequested || !dashboard.reactQueryStatus.includes('React Query') || !dashboard.navigationAdapter || dashboard.route !== 'dashboard' || dashboard.activeCount !== 1 || dashboard.activeScreen !== 'dashboard' || dashboard.ariaCurrent !== 'page' || !dashboard.title) {
+if (dashboard.shellCount !== 1 || dashboard.reactShell !== 'true' || dashboard.legacyContainsShell || !dashboard.dashboardMounted || dashboard.gauges !== 4 || dashboard.legacyDashboardRequested || dashboard.legacyStorageCssRequested || dashboard.legacyAppRequested || dashboard.legacyGlobals || !dashboard.commandBridge || !dashboard.reactQueryStatus.includes('React Query') || !dashboard.navigationAdapter || dashboard.route !== 'dashboard' || dashboard.activeCount !== 1 || dashboard.activeScreen !== 'dashboard' || dashboard.ariaCurrent !== 'page' || !dashboard.title) {
   throw new Error(`Dashboard shell invalid: ${JSON.stringify(dashboard)}`);
 }
 await evaluate(`(() => {

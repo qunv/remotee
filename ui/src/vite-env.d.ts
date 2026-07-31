@@ -113,12 +113,6 @@ interface RemoteeNavigationApi {
   getRoute: () => RemoteeScreenRoute;
 }
 
-interface RemoteeLegacyScreenAdapter {
-  beforeUnmount?: (screen: RemoteeScreenRoute['screen']) => Promise<void> | void;
-  syncRoute?: (route: RemoteeScreenRoute) => void;
-  handleLocationChange?: (route: RemoteeScreenRoute) => Promise<void> | void;
-}
-
 interface RemoteeFeedbackToastOptions {
   duration?: number;
   title?: string;
@@ -184,7 +178,7 @@ interface RemoteeCommandBridge {
   toast?: (message: string, type?: 'success' | 'warning' | 'error') => void;
   isAuthenticated?: () => boolean;
   canOpenScreen?: (screen: string) => boolean;
-  navigate?: (screen: string) => Promise<unknown>;
+  navigate?: (screen: string, options?: RemoteeNavigationOptions) => Promise<unknown>;
   refresh?: () => Promise<unknown>;
   toggleTheme?: () => unknown;
   openContainer?: (name: string) => Promise<unknown>;
@@ -222,14 +216,9 @@ declare global {
       close: () => void;
       clearCache: () => void;
     };
-    RemoteeLegacyRuntimeLoaded?: boolean;
-    RemoteeLegacyDependenciesReady?: boolean;
-    RemoteeLegacyBootstrapped?: boolean;
-    RemoteeLegacyBootstrap?: (user?: RemoteeScreenUser) => Promise<void>;
     RemoteeReactScreens?: RemoteeReactScreens;
     RemoteeReactSecurity?: RemoteeReactSecurity;
     RemoteeNavigation?: RemoteeNavigationApi;
-    RemoteeLegacyScreenAdapter?: RemoteeLegacyScreenAdapter;
     RemoteeUIFeedback?: RemoteeFeedbackApi;
     RemoteeModalHost?: RemoteeModalHostApi;
     systemToast?: RemoteeFeedbackApi['toast'];

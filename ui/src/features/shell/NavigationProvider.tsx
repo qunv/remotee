@@ -70,6 +70,12 @@ function renderError(host: HTMLElement, error: unknown): void {
   host.replaceChildren(notice);
 }
 
+function closeScreenModalHosts(host: HTMLElement): void {
+  host.querySelectorAll<HTMLElement>('[data-modal-host]').forEach((modalHost) => {
+    window.RemoteeModalHost?.closeHost(modalHost, { restoreFocus: false });
+  });
+}
+
 export function NavigationProvider({ user, screens, children }: { user: RemoteeUser; screens: ScreenLifecycleAdapter; children: ReactNode }) {
   const { language, t } = useI18n();
   const initialRoute = useMemo(() => routeFromLocation(user), [user]);
@@ -93,27 +99,18 @@ export function NavigationProvider({ user, screens, children }: { user: RemoteeU
     routeRef.current = nextRoute;
     setRoute(nextRoute);
 
-    if (routesEqual(currentMounted, nextRoute)) {
-      window.RemoteeLegacyScreenAdapter?.syncRoute?.(nextRoute);
-      return true;
-    }
+    if (routesEqual(currentMounted, nextRoute)) return true;
 
     if (currentMounted?.screen === 'files' && nextRoute.screen === 'files') {
       screens.navigateFiles(nextRoute.fileVolumeId, nextRoute.filePath);
       mountedRouteRef.current = nextRoute;
       dispatchNavigation(nextRoute);
-      window.RemoteeLegacyScreenAdapter?.syncRoute?.(nextRoute);
-      await window.RemoteeLegacyScreenAdapter?.handleLocationChange?.(nextRoute);
       return true;
     }
 
     dispatchNavigation(nextRoute);
     if (currentMounted) {
-      try {
-        await window.RemoteeLegacyScreenAdapter?.beforeUnmount?.(currentMounted.screen);
-      } catch (error) {
-        console.error('Legacy screen cleanup failed.', error);
-      }
+      closeScreenModalHosts(screenHost);
       unmountScreen(screens, currentMounted.screen);
       mountedRouteRef.current = null;
     }
@@ -123,7 +120,6 @@ export function NavigationProvider({ user, screens, children }: { user: RemoteeU
       mountScreen(screens, screenHost, user, nextRoute);
       mountedRouteRef.current = nextRoute;
       screenHost.setAttribute('aria-busy', 'false');
-      window.RemoteeLegacyScreenAdapter?.syncRoute?.(nextRoute);
       return true;
     } catch (error) {
       renderError(screenHost, error);

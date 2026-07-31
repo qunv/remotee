@@ -183,6 +183,7 @@ func TestUiPreferencesLifecycleIsOwnedByReact(t *testing.T) {
 	settingsHook := readUIFile(t, filepath.Join(reactRoot, "src", "features", "settings", "hooks"), "useSettingsPreferences.ts")
 	notifications := readUIFile(t, filepath.Join(reactRoot, "src", "features", "notifications"), "NotificationProvider.tsx")
 	legacy := readUIFile(t, legacyRoot, "app.js")
+	compatibility := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "CompatibilityBridge.tsx")
 
 	for _, marker := range []string{"useSettings", "settingsApi.update", "loadCachedPreferences", "persistCachedPreferences", "applyPreferencesToDocument", "broadcastPreferences", "window.RemoteePreferences", "prefers-color-scheme: dark", "350"} {
 		if !strings.Contains(provider, marker) {
@@ -231,8 +232,8 @@ func TestUiPreferencesLifecycleIsOwnedByReact(t *testing.T) {
 		}
 	}
 	for _, delegate := range []string{"toggleTheme: () => window.RemoteePreferences?.toggleTheme()", "getUiSettings: () => window.RemoteePreferences?.get()", "window.RemoteePreferences?.preview"} {
-		if !strings.Contains(legacy, delegate) {
-			t.Errorf("legacy compatibility bridge missing preferences delegate %q", delegate)
+		if !strings.Contains(compatibility, delegate) {
+			t.Errorf("typed compatibility bridge missing preferences delegate %q", delegate)
 		}
 	}
 }
@@ -292,9 +293,14 @@ func TestAuthenticatedI18nLifecycleIsOwnedByReact(t *testing.T) {
 	if !strings.Contains(commandPalette, "useI18n") || strings.Contains(commandPalette, "commandPaletteLanguage()") || strings.Contains(commandPalette, "remotee-language-change") {
 		t.Error("Command Palette must consume React language context without a duplicate event-backed language state")
 	}
-	for _, marker := range []string{"i18nScripts", "loadI18nRuntime", "i18nReady", "/assets/i18n-catalog.js", "/assets/i18n.js", "/assets/app.js"} {
+	for _, marker := range []string{"i18nScripts", "loadI18nRuntime", "i18nReady", "/assets/i18n-catalog.js", "/assets/i18n.js"} {
 		if !strings.Contains(legacyApplication, marker) {
 			t.Errorf("authenticated bootstrap missing i18n sequencing %q", marker)
+		}
+	}
+	for _, forbidden := range []string{"/assets/app.js", "loadLegacyRuntime", "RemoteeLegacyBootstrap", "RemoteeLegacyRuntimeLoaded"} {
+		if strings.Contains(legacyApplication, forbidden) {
+			t.Errorf("authenticated bootstrap still loads legacy runtime via %q", forbidden)
 		}
 	}
 	for _, marker := range []string{"function translate(root = document)", "function syncDocumentLanguage", "remotee-language-change", "remotee-i18n-ready"} {
@@ -334,7 +340,7 @@ func TestNavigationLifecycleIsOwnedByReact(t *testing.T) {
 
 	for _, marker := range []string{
 		"window.RemoteeNavigation", "window.addEventListener('popstate'", "document.addEventListener('click'",
-		"remotee-navigation-change", "RemoteeLegacyScreenAdapter", "history.pushState", "history.replaceState",
+		"remotee-navigation-change", "closeScreenModalHosts", "RemoteeModalHost?.closeHost", "history.pushState", "history.replaceState",
 		"routeFromLocation", "routeForScreen", "mountScreen", "unmountScreen", "refreshScreen",
 	} {
 		if !strings.Contains(provider, marker) {
@@ -384,12 +390,9 @@ func TestNavigationLifecycleIsOwnedByReact(t *testing.T) {
 			t.Errorf("legacy app still owns navigation or screen lifecycle %q", forbidden)
 		}
 	}
-	for _, marker := range []string{
-		"window.RemoteeLegacyScreenAdapter", "beforeUnmount: beforeUnmountLegacyScreen", "syncRoute: syncLegacyRoute",
-		"handleLocationChange: handleLegacyLocationChange", "window.RemoteeNavigation?.navigate", "window.RemoteeNavigation?.refresh",
-	} {
-		if !strings.Contains(legacy, marker) {
-			t.Errorf("legacy compatibility adapter missing %q", marker)
+	for _, forbidden := range []string{"RemoteeLegacyScreenAdapter", "beforeUnmountLegacyScreen", "syncLegacyRoute", "handleLegacyLocationChange"} {
+		if strings.Contains(provider, forbidden) || strings.Contains(legacyApplication, forbidden) {
+			t.Errorf("authenticated React runtime still depends on legacy navigation adapter %q", forbidden)
 		}
 	}
 	for _, marker := range []string{"reactScreens", "screens={reactScreens}", "window.RemoteeReactScreens = reactScreens"} {
@@ -410,6 +413,7 @@ func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
 	styles := readUIFile(t, featureRoot, "notifications.css")
 	shell := readUIFile(t, filepath.Join(reactRoot, "src", "features", "shell"), "AuthenticatedShell.tsx")
 	legacyApp := readUIFile(t, legacyRoot, "app.js")
+	compatibility := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "CompatibilityBridge.tsx")
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
 	legacyStyles := readUIFile(t, legacyRoot, "styles.css")
 
@@ -447,8 +451,8 @@ func TestNotificationsAndHealthMonitoringAreOwnedByReactQuery(t *testing.T) {
 		}
 	}
 	for _, bridge := range []string{"RemoteeNotifications?.notifyChat", "RemoteeNotifications?.reportDocker", "RemoteeNotifications?.reportMetrics", "RemoteeNotifications?.reportMetricsError"} {
-		if !strings.Contains(legacyApp, bridge) {
-			t.Errorf("legacy compatibility bridge missing %q", bridge)
+		if !strings.Contains(compatibility, bridge) {
+			t.Errorf("typed compatibility bridge missing %q", bridge)
 		}
 	}
 	if strings.Contains(legacyIndex, `id="notification-center"`) {
@@ -477,6 +481,7 @@ func TestFriendsAndPresenceAreOwnedByReactQuery(t *testing.T) {
 	membersActions := readUIFile(t, filepath.Join(reactRoot, "src", "features", "members", "hooks"), "useMemberActions.ts")
 	profileActions := readUIFile(t, filepath.Join(reactRoot, "src", "features", "profile", "hooks"), "useProfileFriendship.ts")
 	legacyApp := readUIFile(t, legacyRoot, "app.js")
+	compatibility := readUIFile(t, filepath.Join(reactRoot, "src", "features", "legacy"), "CompatibilityBridge.tsx")
 	legacyIndex := readUIFile(t, legacyRoot, "index.html")
 	legacyCSS := readUIFile(t, legacyRoot, "styles.css") + readUIFile(t, legacyRoot, "shell.css") + readUIFile(t, legacyRoot, "motion.css") + readUIFile(t, legacyRoot, "quality.css")
 
@@ -533,9 +538,9 @@ func TestFriendsAndPresenceAreOwnedByReactQuery(t *testing.T) {
 			t.Errorf("legacy app still contains Friends/Presence ownership %q", forbidden)
 		}
 	}
-	for _, adapter := range []string{"RemoteeFriends?.refresh", "RemoteeFriends?.closePanels"} {
-		if !strings.Contains(legacyApp, adapter) {
-			t.Errorf("legacy compatibility layer missing Friends adapter %q", adapter)
+	for _, adapter := range []string{"RemoteeFriends?.refresh"} {
+		if !strings.Contains(compatibility, adapter) {
+			t.Errorf("typed compatibility bridge missing Friends adapter %q", adapter)
 		}
 	}
 	for _, id := range []string{"friends-quick-center", "friends-sidebar", "activity-visibility-toggle"} {

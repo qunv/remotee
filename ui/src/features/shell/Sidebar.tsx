@@ -9,7 +9,12 @@ import {
   type ScreenName,
 } from './navigation';
 
-export function Sidebar({ user, activeScreen }: { user: RemoteeUser; activeScreen: ScreenName }) {
+export function Sidebar({ user, activeScreen, loggingOut, onLogout }: {
+  user: RemoteeUser;
+  activeScreen: ScreenName;
+  loggingOut: boolean;
+  onLogout: () => void;
+}) {
   const chat = useChatShell();
   const { language, t } = useI18n();
   return (
@@ -36,7 +41,7 @@ export function Sidebar({ user, activeScreen }: { user: RemoteeUser; activeScree
       <div className="sidebar-footer">
         <div className="sidebar-account-actions">
           {accountNavigation.map((item) => <NavigationLink item={item} active={activeScreen === item.screen} key={item.screen} />)}
-          <button id="logout-button" className="nav-item nav-danger" type="button">
+          <button id="logout-button" className="nav-item nav-danger" type="button" disabled={loggingOut} aria-busy={loggingOut} onClick={onLogout}>
             <span className="nav-icon" aria-hidden="true"><LogOut /></span>
             <span>{t('nav.signOut', {}, { defaultValue: 'Đăng xuất' })}</span>
           </button>

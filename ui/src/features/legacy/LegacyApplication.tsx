@@ -30,8 +30,6 @@ const i18nScripts = [
   '/assets/i18n.js',
 ] as const;
 
-const legacyScripts = ['/assets/app.js'] as const;
-
 const reactScreens: ScreenLifecycleAdapter = Object.freeze({
   mountDashboard,
   unmountDashboard,
@@ -110,16 +108,6 @@ async function loadI18nRuntime(): Promise<void> {
   if (!window.RemoteeI18n) throw new Error('I18n runtime is unavailable.');
 }
 
-async function loadLegacyRuntime(user: RemoteeUser): Promise<void> {
-  if (!window.RemoteeLegacyRuntimeLoaded) {
-    for (const script of legacyScripts) await loadScript(script);
-    window.RemoteeLegacyRuntimeLoaded = true;
-    window.RemoteeLegacyDependenciesReady = true;
-  }
-  if (!window.RemoteeLegacyBootstrap) throw new Error('Legacy compatibility bootstrap is unavailable.');
-  await window.RemoteeLegacyBootstrap(user);
-}
-
 export function LegacyApplication() {
   const legacySurfaces = useMemo(() => extractLegacySurfaces(legacyDocument), []);
   const [i18nReady, setI18nReady] = useState(Boolean(window.RemoteeI18n));
@@ -153,15 +141,6 @@ export function LegacyApplication() {
       .catch((error: unknown) => {
         if (active) setRuntimeError(error instanceof Error ? error : new Error(String(error)));
       });
-    return () => { active = false; };
-  }, [i18nReady, sessionQuery.data?.user.id]);
-
-  useEffect(() => {
-    if (!sessionQuery.data?.user || !i18nReady) return;
-    let active = true;
-    loadLegacyRuntime(sessionQuery.data.user).catch((error: unknown) => {
-      if (active) setRuntimeError(error instanceof Error ? error : new Error(String(error)));
-    });
     return () => { active = false; };
   }, [i18nReady, sessionQuery.data?.user.id]);
 
