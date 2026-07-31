@@ -9,15 +9,15 @@ import { PrivateDriveDialog } from './PrivateDriveDialog';
 
 function toast(message: string, type: 'success' | 'error' = 'success'): void { window.RemoteeCommandBridge?.toast?.(message, type); }
 
-export function FileRequestDialog({ destinationPath, onClose }: { destinationPath: string; onClose: () => void }) {
+export function FileRequestDialog({ initialPath, onClose }: { initialPath: string; onClose: () => void }) {
   const client = useQueryClient();
-  const [form, setForm] = useState<PrivateDriveFileRequestInput>(() => fileRequestDefaults(destinationPath));
+  const [form, setForm] = useState<PrivateDriveFileRequestInput>(() => fileRequestDefaults(initialPath));
   const update = <K extends keyof PrivateDriveFileRequestInput>(key: K, value: PrivateDriveFileRequestInput[K]) => setForm((current) => ({ ...current, [key]: value }));
   const mutation = useMutation({
     mutationFn: () => privateDriveApi.createFileRequest({ ...form, destinationPath: form.destinationPath.trim(), title: form.title.trim(), description: form.description.trim(), allowedExtensions: form.allowedExtensions.trim(), expiresAt: toApiExpiry(form.expiresAt), companyName: form.companyName.trim(), logoUrl: form.logoUrl.trim(), password: form.password }),
     onSuccess: async (result) => {
-      await client.invalidateQueries({ queryKey: privateDriveKeys.view('requests') });
-      try { await navigator.clipboard.writeText(result.url); toast(fileTx('files.requestCreatedCopied', 'Đã tạo yêu cầu upload và sao chép link.', 'Upload request created and link copied.')); }
+      await client.invalidateQueries({ queryKey: privateDriveKeys.requests() });
+      try { await navigator.clipboard.writeText(new URL(result.path, location.origin).toString()); toast(fileTx('files.requestCreatedCopied', 'Đã tạo yêu cầu upload và sao chép link.', 'Upload request created and link copied.')); }
       catch { toast(fileTx('files.requestCreated', 'Đã tạo yêu cầu upload.', 'Upload request created.')); }
       onClose();
     },

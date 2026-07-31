@@ -73,14 +73,14 @@ if (!root.commandbar || !root.sharing || root.workflows || root.legacyViewerHost
 if (await evaluate(`Boolean(document.querySelector('#react-file-drop-overlay'))`)) {
   throw new Error('File drop overlay is visible before an external drag starts.');
 }
-const dropOverlayOpened = await evaluate(`(() => {
+await evaluate(`(() => {
   const page = document.querySelector('[data-react-files="true"]');
   const transfer = new DataTransfer();
   transfer.items.add(new File(['drop smoke'], 'drop-smoke.txt', { type: 'text/plain' }));
   page.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: transfer }));
-  return Boolean(document.querySelector('#react-file-drop-overlay'));
+  return true;
 })()`);
-if (!dropOverlayOpened) throw new Error('File drop overlay did not open for an external file drag.');
+await waitFor(`Boolean(document.querySelector('#react-file-drop-overlay'))`, 'file drop overlay open');
 await evaluate(`(() => {
   const page = document.querySelector('[data-react-files="true"]');
   page.dispatchEvent(new DragEvent('dragleave', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
@@ -164,10 +164,20 @@ await waitFor(`Boolean(document.querySelector('#react-file-mutation-modal'))`, '
 await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
 await waitFor(`!document.querySelector('#react-file-mutation-modal')`, 'React modal close');
 
-await evaluate(`document.querySelector('[data-private-drive-view="recent"]').click(); true`);
-await waitFor(`Boolean(document.querySelector('.react-private-drive-view-dialog .private-drive-modal-heading .icon-button'))`, 'React Private Drive recent dialog');
-await evaluate(`document.querySelector('.react-private-drive-view-dialog .private-drive-modal-heading .icon-button').click(); true`);
-await waitFor(`!document.querySelector('.react-private-drive-view-dialog')`, 'React Private Drive close');
+const privateDriveViews = ['recent', 'starred', 'tags', 'trash', 'requests', 'duplicates'];
+for (const view of privateDriveViews) {
+  await evaluate(`document.querySelector('[data-private-drive-view="${view}"]').click(); true`);
+  const viewState = await waitFor(`(() => {
+    const dialog = document.querySelector('.react-private-drive-view-dialog');
+    const content = dialog?.querySelector('[data-private-drive-view-content="${view}"]');
+    const title = dialog?.querySelector('#react-file-workspace-dialog-title')?.textContent?.trim() || '';
+    if (!dialog || !content || !title) return null;
+    return { view: ${JSON.stringify(view)}, title, content: true, page: Boolean(document.querySelector('[data-react-files="true"]')) };
+  })()`, `React Private Drive ${view} content`);
+  if (!viewState.page || !viewState.content) throw new Error(`Private Drive ${view} lost its content: ${JSON.stringify(viewState)}`);
+  await evaluate(`document.querySelector('.react-private-drive-view-dialog .private-drive-modal-heading .icon-button').click(); true`);
+  await waitFor(`!document.querySelector('.react-private-drive-view-dialog')`, `React Private Drive ${view} close`);
+}
 
 await evaluate(`history.back(); true`);
 await waitFor(`!location.search.includes('path=react-files-smoke') && Boolean(document.querySelector('[data-file-item-path="react-files-smoke"]'))`, 'browser Back root');
