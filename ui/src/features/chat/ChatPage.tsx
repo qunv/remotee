@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MessageSquarePlus, RefreshCw } from 'lucide-react';
 import type { RemoteeUser } from '../../lib/api';
+import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
 import { QueryNotice, WorkspaceHeader } from '../../components/ui';
 import type { ChatAttachment, ChatConversation, ChatMessage, SendChatMessageInput } from './chat-api';
 import { confirmChatAction, chatToast } from './chat-feedback';
@@ -16,6 +17,7 @@ import { MessageTimeline } from './components/MessageTimeline';
 import { NewConversationDialog } from './components/NewConversationDialog';
 
 export function ChatPage({ user }: { user: RemoteeUser }) {
+  useStandaloneI18n();
   const conversationsQuery = useChatConversations();
   const conversations = conversationsQuery.data?.conversations ?? [];
   const [selectedId, setSelectedId] = useState<number | null>(null);
