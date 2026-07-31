@@ -17,8 +17,9 @@ export function useFileNavigation() {
     if (nextVolume !== 'samba') search.set('volume', nextVolume);
     if (normalized) search.set('path', normalized);
     const target = `/files${search.size ? `?${search}` : ''}`;
+    const current = `${window.location.pathname}${window.location.search}`;
     if (history === 'replace') window.history.replaceState({ screen: 'files', fileVolumeId: nextVolume, filePath: normalized }, '', target);
-    else window.history.pushState({ screen: 'files', fileVolumeId: nextVolume, filePath: normalized }, '', target);
+    else if (current !== target) window.history.pushState({ screen: 'files', fileVolumeId: nextVolume, filePath: normalized }, '', target);
     setVolumeState(nextVolume);
     setPathState(normalized);
   }, []);

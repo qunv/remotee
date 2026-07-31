@@ -85,23 +85,15 @@ const preview = await waitFor(`(() => {
 await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
 await waitFor(`!document.querySelector('#react-file-preview-modal')`, 'preview close');
 
-await evaluate(`(() => {
-  const probe=document.createElement('button');
-  probe.id='legacy-file-preview-adapter-probe';
-  probe.type='button';
-  probe.dataset.filePreview='text';
-  probe.dataset.filePreviewPath='react-files-smoke/readme.txt';
-  document.body.append(probe);
-  probe.click();
-  return true;
-})()`);
+const previewRequested = await evaluate(`window.RemoteeCommandBridge?.previewFile?.('react-files-smoke/readme.txt','samba')`);
+if (previewRequested !== true) throw new Error('Typed Files preview adapter is unavailable.');
 const previewAdapter = await waitFor(`(() => {
   const modal=document.querySelector('#react-file-preview-modal');
   const text=document.querySelector('.react-text-preview')?.textContent||'';
   return modal&&text.includes('Remotee React Files smoke fixture')?{reactModal:true,legacyHosts:Boolean(document.querySelector('#file-text-modal, #file-image-viewer-modal, #file-video-viewer-modal'))}:null;
-})()`, 'legacy preview adapter delegates to React');
+})()`, 'typed preview adapter delegates to React');
 if (previewAdapter.legacyHosts) throw new Error(`Legacy viewer host returned: ${JSON.stringify(previewAdapter)}`);
-await evaluate(`document.querySelector('#legacy-file-preview-adapter-probe')?.remove(); document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
+await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
 await waitFor(`!document.querySelector('#react-file-preview-modal')`, 'adapter preview close');
 
 await evaluate(`(() => {

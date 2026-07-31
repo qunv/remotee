@@ -1501,6 +1501,7 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	overlays := readUIFile(t, filepath.Join(featureRoot, "components"), "FilesOverlays.tsx")
 	dialog := readUIFile(t, filepath.Join(featureRoot, "components"), "FileWorkspaceDialog.tsx")
 	workspaceData := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFilesWorkspaceData.ts")
+	fileNavigation := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFileNavigation.ts")
 	filesBridgeHook := readUIFile(t, filepath.Join(featureRoot, "hooks"), "useFilesBridge.ts")
 	api := readUIFile(t, featureRoot, "files-api.ts")
 	bridge := readUIFile(t, featureRoot, "files-bridge.tsx")
@@ -1537,6 +1538,11 @@ func TestFilesReadBrowserIsOwnedByReactQuery(t *testing.T) {
 	}
 	if strings.Contains(filesBridgeHook, "syncFilesState") {
 		t.Error("React Files bridge must not synchronize listing state back into legacy app.js")
+	}
+	for _, marker := range []string{"const current = `${window.location.pathname}${window.location.search}`", "else if (current !== target) window.history.pushState"} {
+		if !strings.Contains(fileNavigation, marker) {
+			t.Errorf("React Files navigation must avoid duplicate history entries via %q", marker)
+		}
 	}
 	for _, endpoint := range []string{"/api/storage/volumes", "/api/files", "/api/files/search", "/api/files/info", "/api/files/text", "/api/files/media", "/api/files/download", "/api/files/video-progress", "/api/drive/office-preview"} {
 		if !strings.Contains(api, endpoint) {
