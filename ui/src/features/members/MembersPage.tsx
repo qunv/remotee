@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RefreshCw, UserCog, Users } from 'lucide-react';
 import type { RemoteeUser } from '../../lib/api';
+import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
 import { QueryNotice, SearchField, WorkspaceHeader } from '../../components/ui';
 import { filterMembers } from './members-model';
 import { useMembers } from './hooks/useMembers';
@@ -9,6 +10,7 @@ import { MemberGrid } from './components/MemberGrid';
 import './members.css';
 
 export function MembersPage({ user }: { user: RemoteeUser }) {
+  useStandaloneI18n();
   const membersQuery = useMembers();
   const [search, setSearch] = useState('');
   const friendAction = useMemberActions();
