@@ -100,7 +100,7 @@ if (!accountCache || accountCache.accent !== 'emerald' || accountCache.density !
 
 const reloadMarker = `smokeReload=${Date.now()}`;
 await command('Page.navigate', { url: `${baseUrl}/settings?${reloadMarker}` });
-await waitFor(`location.pathname==='/settings'&&location.search.includes(${JSON.stringify(reloadMarker)})&&Boolean(document.querySelector('[data-react-settings="true"]'))&&Boolean(document.querySelector('#settings-open-profile'))&&document.querySelector('#settings-density')?.value==='compact'&&document.querySelector('#settings-dashboard-refresh')?.value==='10'&&document.querySelector('#settings-language')?.value==='en'&&document.documentElement.dataset.accent==='emerald'`, 'Settings persistence after reload');
+await waitFor(`location.pathname==='/settings'&&location.search===''&&Boolean(document.querySelector('[data-react-settings="true"]'))&&Boolean(document.querySelector('#settings-open-profile'))&&document.querySelector('#settings-density')?.value==='compact'&&document.querySelector('#settings-dashboard-refresh')?.value==='10'&&document.querySelector('#settings-language')?.value==='en'&&document.documentElement.dataset.accent==='emerald'`, 'Settings persistence after canonical reload');
 
 await evaluate(`document.querySelector('#settings-open-profile').click(); true`);
 await waitFor(`location.pathname==='/profile'&&Boolean(document.querySelector('[data-react-profile="true"]'))`, 'Settings to Profile navigation');
