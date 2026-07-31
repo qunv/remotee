@@ -11,6 +11,7 @@
   const originalAttributes = new WeakMap();
   const pluralRules = new Map();
   const formatterCache = new Map();
+  const catalogTextMaps = buildCatalogTextMaps();
   let currentLanguage = detectInitialLanguage();
   let translating = false;
 
@@ -87,6 +88,33 @@
     return String(value || '').trim().replace(/\s+/gu, ' ');
   }
 
+  function buildCatalogTextMaps() {
+    const viToEn = new Map();
+    const enToVi = new Map();
+    const viMessages = catalog.messages.vi || {};
+    const enMessages = catalog.messages.en || {};
+    for (const key of Object.keys(viMessages)) {
+      const vi = viMessages[key];
+      const en = enMessages[key];
+      if (typeof vi !== 'string' || typeof en !== 'string' || vi.includes('{{') || en.includes('{{')) continue;
+      const normalizedVi = compact(vi);
+      const normalizedEn = compact(en);
+      if (normalizedVi && normalizedEn && normalizedVi !== normalizedEn) {
+        if (!viToEn.has(normalizedVi)) viToEn.set(normalizedVi, normalizedEn);
+        if (!enToVi.has(normalizedEn)) enToVi.set(normalizedEn, normalizedVi);
+      }
+    }
+    for (const [vi, en] of Object.entries(catalog.legacy?.en || {})) {
+      const normalizedVi = compact(vi);
+      const normalizedEn = compact(en);
+      if (normalizedVi && normalizedEn && normalizedVi !== normalizedEn) {
+        viToEn.set(normalizedVi, normalizedEn);
+        if (!enToVi.has(normalizedEn)) enToVi.set(normalizedEn, normalizedVi);
+      }
+    }
+    return { viToEn, enToVi };
+  }
+
   function preserveWhitespace(source, translated) {
     const leading = String(source).match(/^\s*/u)?.[0] || '';
     const trailing = String(source).match(/\s*$/u)?.[0] || '';
@@ -96,10 +124,13 @@
   function translateLegacy(value, language = currentLanguage) {
     const source = String(value ?? '');
     const normalizedLanguage = normalizeLanguage(language);
-    if (normalizedLanguage === 'vi') return source;
     const normalized = compact(source);
     if (!normalized) return source;
-    const direct = catalog.legacy.en[normalized];
+    if (normalizedLanguage === 'vi') {
+      const direct = catalogTextMaps.enToVi.get(normalized);
+      return direct ? preserveWhitespace(source, direct) : source;
+    }
+    const direct = catalogTextMaps.viToEn.get(normalized);
     if (direct) return preserveWhitespace(source, direct);
     for (const [pattern, replacement] of legacyDynamicPatterns) {
       if (pattern.test(normalized)) return preserveWhitespace(source, normalized.replace(pattern, replacement));
@@ -310,6 +341,9 @@
     if (options.persist !== false) {
       try { window.localStorage.setItem(languageStorageKey, next); } catch (_) { /* Optional cache. */ }
     }
+    if (changed) {
+      window.requestAnimationFrame(() => translate(document));
+    }
     if (changed && options.dispatch !== false) {
       document.dispatchEvent(new CustomEvent('remotee-language-change', {
         detail: { language: next, locale: localeTag(next) }
@@ -334,7 +368,25 @@
     compare
   });
 
+  const observer = new MutationObserver((records) => {
+    if (translating) return;
+    const roots = new Set();
+    for (const record of records) {
+      if (record.type === 'characterData') {
+        if (record.target.parentElement) roots.add(record.target.parentElement);
+        continue;
+      }
+      for (const node of record.addedNodes) {
+        if (node instanceof Element) roots.add(node);
+        else if (node.parentElement) roots.add(node.parentElement);
+      }
+    }
+    for (const root of roots) translate(root);
+  });
+  if (document.documentElement) observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+
   syncDocumentLanguage();
+  translate(document);
   window.dispatchEvent(new CustomEvent('remotee-i18n-ready', {
     detail: { language: currentLanguage, locale: localeTag(currentLanguage) }
   }));

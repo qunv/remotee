@@ -66,4 +66,7 @@ func TestTextUsesRequestLanguage(t *testing.T) {
 	if got := Text(request, "stack.createDeployed"); got != "Stack created and deployed." {
 		t.Fatalf("unexpected English stack message: %q", got)
 	}
+	if got := Text(request, "security.sessionRevoked"); got != "Sign-in session revoked." {
+		t.Fatalf("unexpected English security message: %q", got)
+	}
 }
