@@ -1,0 +1,75 @@
+internal/privatedrive/directories.go:Không thể đọc danh sách thư mục.
+internal/privatedrive/directories.go:Thư mục không hợp lệ.
+internal/privatedrive/file_requests_http.go:Bạn không có quyền tạo File Request.
+internal/privatedrive/file_requests_http.go:Dữ liệu upload không hợp lệ.
+internal/privatedrive/file_requests_http.go:File Request không hợp lệ.
+internal/privatedrive/file_requests_http.go:File Request đã hết hạn hoặc bị tắt.
+internal/privatedrive/file_requests_http.go:Hãy nhập họ tên và email người gửi.
+internal/privatedrive/file_requests_http.go:Không tìm thấy File Request hoặc bạn không có quyền.
+internal/privatedrive/file_requests_http.go:Mật khẩu File Request không đúng.
+internal/privatedrive/file_requests_http.go:Số lượng file không hợp lệ.
+internal/privatedrive/file_requests_http.go:Thư mục nhận file không còn tồn tại.
+internal/privatedrive/file_requests_http.go:Thư mục nhận file không hợp lệ.
+internal/privatedrive/file_requests_http.go:Token không hợp lệ.
+internal/privatedrive/office_preview.go:Bản PDF preview không còn tồn tại.
+internal/privatedrive/office_preview.go:Chức năng xem trước Office chưa được cấu hình.
+internal/privatedrive/office_preview.go:LibreOffice chưa sẵn sàng để tạo preview.
+internal/privatedrive/paths.go:Chỉ được dùng đường dẫn trong File Workspace.
+internal/privatedrive/paths.go:Không hỗ trợ symbolic link.
+internal/privatedrive/paths.go:Không thể thao tác thư mục gốc.
+internal/privatedrive/paths.go:Không tìm thấy tệp hoặc thư mục.
+internal/privatedrive/paths.go:Đường dẫn chứa tên không hợp lệ hoặc vùng hệ thống.
+internal/privatedrive/paths.go:Đường dẫn không hợp lệ.
+internal/privatedrive/search.go:Chỉ mục tìm kiếm chưa khả dụng. Hãy thử lại sau ít phút.
+internal/privatedrive/service.go:Bạn không có quyền khôi phục phiên bản.
+internal/privatedrive/service.go:Bạn không có quyền tạo phiên bản.
+internal/privatedrive/service.go:Dữ liệu phiên bản không còn tồn tại.
+internal/privatedrive/service.go:Dữ liệu tag không hợp lệ.
+internal/privatedrive/service.go:Dữ liệu đánh dấu sao không hợp lệ.
+internal/privatedrive/service.go:Không tìm thấy tệp.
+internal/privatedrive/service.go:Phiên bản không hợp lệ.
+internal/privatedrive/service.go:Đường dẫn tệp không hợp lệ.
+internal/privatedrive/trash_http.go:Bạn không có quyền khôi phục file.
+internal/privatedrive/trash_http.go:Bạn không có quyền xoá vĩnh viễn.
+internal/privatedrive/trash_http.go:Mã thùng rác không hợp lệ.
+internal/privatedrive/trash_http.go:Thư mục khôi phục không hợp lệ.
+internal/sharing/admin.go:Chỉ có thể tạo link chia sẻ cho tệp hoặc thư mục thông thường.
+internal/sharing/admin.go:Host không hợp lệ.
+internal/sharing/admin.go:Không thể lưu link chia sẻ. Hãy kiểm tra migration database.
+internal/sharing/admin.go:Không thể thu hồi link chia sẻ.
+internal/sharing/admin.go:Không thể đọc link chia sẻ.
+internal/sharing/admin.go:Không thể đọc lịch sử link chia sẻ.
+internal/sharing/admin.go:Không thể đọc tuỳ chọn link chia sẻ.
+internal/sharing/admin.go:Không tìm thấy link chia sẻ hoặc bạn không có quyền thu hồi.
+internal/sharing/admin.go:Không tìm thấy tệp hoặc thư mục.
+internal/sharing/admin.go:Link chia sẻ công khai hiện chỉ hỗ trợ File Workspace.
+internal/sharing/admin.go:Link chia sẻ không hợp lệ.
+internal/sharing/admin.go:Token không hợp lệ.
+internal/sharing/admin.go:Tệp, thời hạn hoặc phạm vi chia sẻ không hợp lệ. Link riêng tư phải có ít nhất một người nhận.
+internal/sharing/admin.go:Vai trò hiện tại chỉ có quyền xem và tải tệp.
+internal/sharing/paths.go:Không thể chuẩn bị thư mục được chia sẻ.
+internal/sharing/paths.go:Không thể đọc nội dung được chia sẻ.
+internal/sharing/paths.go:Không thể đọc thư mục được chia sẻ.
+internal/sharing/paths.go:Không tìm thấy nội dung được chia sẻ.
+internal/sharing/paths.go:Không tìm thấy tệp được chia sẻ.
+internal/sharing/paths.go:Nội dung được chia sẻ không còn tồn tại.
+internal/sharing/public.go:Dữ liệu mật khẩu không hợp lệ.
+internal/sharing/public.go:Dữ liệu upload không hợp lệ.
+internal/sharing/public.go:Hãy chọn từ 1 đến 100 file.
+internal/sharing/public.go:Không thể giữ lượt tải cho link chia sẻ.
+internal/sharing/public.go:Không thể kiểm tra quyền truy cập link chia sẻ.
+internal/sharing/public.go:Không thể lưu phiên mở khoá.
+internal/sharing/public.go:Không thể xác thực link chia sẻ.
+internal/sharing/public.go:Không thể xác thực mật khẩu link.
+internal/sharing/public.go:Không thể đọc tuỳ chọn link chia sẻ.
+internal/sharing/public.go:Không tìm thấy thư mục được chia sẻ.
+internal/sharing/public.go:Không tìm thấy tệp được chia sẻ.
+internal/sharing/public.go:Link này không cho phép upload ngược.
+internal/sharing/public.go:Link tải tệp không nhận đường dẫn con.
+internal/sharing/public.go:Link upload-only không cho phép tải nội dung.
+internal/sharing/public.go:Link upload-only phải trỏ tới một thư mục.
+internal/sharing/public.go:Nội dung được chia sẻ không còn tồn tại.
+internal/sharing/public.go:Thư mục upload không hợp lệ.
+internal/sharing/public.go:Thư mục được chia sẻ không còn tồn tại.
+internal/sharing/public.go:Tài khoản của bạn không được cấp quyền truy cập link chia sẻ này.
+internal/sharing/public.go:Tên hoặc dung lượng file upload không hợp lệ.
