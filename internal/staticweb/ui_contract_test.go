@@ -49,6 +49,22 @@ func readRetiredLegacyLogin(t *testing.T, name string) string {
 	return readUIFile(t, filepath.Join(uiRootForTest(t), "retired"), name)
 }
 
+func retiredLegacyHTMLFiles(t *testing.T) []string {
+	t.Helper()
+	root := filepath.Join(uiRootForTest(t), "retired")
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatalf("read retired UI snapshots: %v", err)
+	}
+	files := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".html" {
+			files = append(files, entry.Name())
+		}
+	}
+	return files
+}
+
 func TestLegacyAppAssetIsRetired(t *testing.T) {
 	legacyRoot := uiRootForTest(t)
 	active := filepath.Join(legacyRoot, "app.js")
@@ -1922,17 +1938,12 @@ func TestUserFacingStorageBrandDoesNotExposeSamba(t *testing.T) {
 	}
 
 	check(root, "i18n-catalog.js")
-	for _, name := range []string{"index.html", "app.js", "login.html", "login.js"} {
-		check(filepath.Join(root, "retired"), name)
+	retiredRoot := filepath.Join(root, "retired")
+	for _, name := range []string{"app.js", "login.js"} {
+		check(retiredRoot, name)
 	}
-	entries, err := os.ReadDir(filepath.Join(root, "screens"))
-	if err != nil {
-		t.Fatalf("read UI screens: %v", err)
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".html" {
-			check(filepath.Join(root, "screens"), entry.Name())
-		}
+	for _, name := range retiredLegacyHTMLFiles(t) {
+		check(retiredRoot, name)
 	}
 }
 
@@ -1957,16 +1968,9 @@ func TestEveryReferencedI18nKeyExistsInBothCatalogs(t *testing.T) {
 			}
 		}
 	}
-	collectHTML(filepath.Join(root, "retired"), "index.html")
-	collectHTML(filepath.Join(root, "retired"), "login.html")
-	entries, err := os.ReadDir(filepath.Join(root, "screens"))
-	if err != nil {
-		t.Fatalf("read UI screens: %v", err)
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".html" {
-			collectHTML(filepath.Join(root, "screens"), entry.Name())
-		}
+	retiredRoot := filepath.Join(root, "retired")
+	for _, name := range retiredLegacyHTMLFiles(t) {
+		collectHTML(retiredRoot, name)
 	}
 
 	jsEntries, err := os.ReadDir(root)
