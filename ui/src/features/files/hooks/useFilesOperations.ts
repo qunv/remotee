@@ -7,7 +7,7 @@ import { useFileTransfer } from './useFileTransfer';
 
 export type FileMutationModalState = { mode: 'create'; path: string } | { mode: 'rename'; item: FileItem } | null;
 
-export function useFilesOperations(volume: string, currentPath: string) {
+export function useFilesOperations(volume: string, currentPath: string, refreshWorkspace: () => Promise<unknown>) {
   const [mutationModal, setMutationModal] = useState<FileMutationModalState>(null);
   const [moveItem, setMoveItem] = useState<FileItem | null>(null);
   const [editorItem, setEditorItem] = useState<FileItem | null>(null);
@@ -20,7 +20,7 @@ export function useFilesOperations(volume: string, currentPath: string) {
     move: (payload) => mutations.move.mutate(payload),
     busy: mutationBusy,
   });
-  const transfer = useFileTransfer({ volume, currentPath, invalidate: mutations.invalidate });
+  const transfer = useFileTransfer({ volume, currentPath, invalidate: refreshWorkspace });
 
   const createDirectory = (path: string, name: string) => mutations.createDirectory.mutate({ path, name }, { onSuccess: () => setMutationModal(null) });
   const rename = (item: FileItem, name: string) => mutations.rename.mutate({ path: item.path, name }, { onSuccess: () => setMutationModal(null) });

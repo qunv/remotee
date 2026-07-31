@@ -24,7 +24,7 @@ export function FilesPage({ user }: { user: RemoteeUser }) {
   const navigation = useFileNavigation();
   const clientActive = navigation.volume === 'client';
   const data = useFilesWorkspaceData({ user, volume: navigation.volume, path: navigation.path });
-  const operations = useFilesOperations(navigation.volume, navigation.path);
+  const operations = useFilesOperations(navigation.volume, navigation.path, data.refresh);
   const clientDrive = useClientDrive(user.username, navigation.path);
   const clientOperations = useClientDriveOperations(clientDrive.rootHandle, navigation.path);
   const [previewItem, setPreviewItem] = useState<FileItem | null>(null);

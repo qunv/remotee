@@ -1703,7 +1703,7 @@ func TestFilesServerMutationsAreOwnedByReact(t *testing.T) {
 	legacy := readRetiredLegacyApp(t)
 
 	mutationComposition := strings.Join([]string{page, overlays, operations}, "\n")
-	for _, marker := range []string{"useFilesOperations", "FileMutationModal", "MovePickerModal", "TextEditorModal", "TransferPanel", "FileDropOverlay"} {
+	for _, marker := range []string{"useFilesOperations(navigation.volume, navigation.path, data.refresh)", "FileMutationModal", "MovePickerModal", "TextEditorModal", "TransferPanel", "FileDropOverlay"} {
 		if !strings.Contains(mutationComposition, marker) {
 			t.Errorf("React Files mutation composition missing %q", marker)
 		}
@@ -1716,6 +1716,11 @@ func TestFilesServerMutationsAreOwnedByReact(t *testing.T) {
 	for _, marker := range []string{"useQueryClient", "createDirectory", "rename", "deleteItem", "confirmFileAction"} {
 		if !strings.Contains(mutations, marker) {
 			t.Errorf("React Files mutation hook missing %q", marker)
+		}
+	}
+	for _, marker := range []string{"refreshWorkspace", "invalidate: refreshWorkspace"} {
+		if !strings.Contains(operations, marker) {
+			t.Errorf("React Files operations hook missing workspace refresh ownership %q", marker)
 		}
 	}
 	for _, marker := range []string{"XMLHttpRequest", "FormData", "reauthRequired", "overwrite", "pause", "resume", "cancel"} {
