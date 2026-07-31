@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Globe2, RefreshCw, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import type { RemoteeUser } from '../../lib/api';
+import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
 import { QueryNotice, SegmentedTabs, WorkspaceHeader } from '../../components/ui';
 import type { AccessUser, ManagedSite, SiteEditorInput, UserEditorInput } from './access-api';
 import { filterAccessUsers } from './access-model';
@@ -20,6 +21,7 @@ type EditorState<T> = { open: false; value: null } | { open: true; value: T | nu
 const closedEditor = { open: false, value: null } as const;
 
 export function AccessPage({ user }: { user: RemoteeUser }) {
+  useStandaloneI18n();
   const { usersQuery, sitesQuery } = useAccessControl();
   const users = usersQuery.data?.items ?? [];
   const sites = sitesQuery.data?.items ?? [];
