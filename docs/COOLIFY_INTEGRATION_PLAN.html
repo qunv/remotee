@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Kế hoạch tích hợp các năng lực kiểu Coolify vào Remotee">
+  <title>Remotee × Coolify — Integration Roadmap</title>
+  <style>
+    :root{color-scheme:light;--ink:#142033;--muted:#617087;--line:#dce3ec;--surface:#fff;--soft:#f5f8fc;--brand:#315fcf;--brand-soft:#eaf0ff;--success:#0e8a63;--warning:#b36b00;--danger:#c9364a;--shadow:0 18px 50px rgba(24,42,72,.10)}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);background:linear-gradient(180deg,#eef4ff 0,#f7f9fc 340px,#f7f9fc 100%);font:15px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:var(--brand);text-decoration:none}a:hover{text-decoration:underline}code{padding:.15rem .35rem;border-radius:.35rem;background:#edf2f8;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}.shell{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1500px;margin:auto}.sidebar{position:sticky;top:0;height:100vh;padding:28px 22px;border-right:1px solid rgba(49,95,207,.14);background:rgba(255,255,255,.82);backdrop-filter:blur(14px)}.brand{display:flex;align-items:center;gap:11px;margin-bottom:24px}.brand-mark{display:grid;width:38px;height:38px;place-items:center;border-radius:12px;color:#fff;background:linear-gradient(135deg,#315fcf,#3c8df0);font-weight:900;box-shadow:0 10px 24px rgba(49,95,207,.28)}.brand strong,.brand small{display:block}.brand small{color:var(--muted);font-size:11px}.nav{display:grid;gap:4px}.nav a{padding:8px 10px;border-radius:8px;color:#44536a;font-size:13px;font-weight:650}.nav a:hover{background:var(--brand-soft);text-decoration:none}.sidebar-note{margin-top:24px;padding:12px;border:1px solid var(--line);border-radius:12px;color:var(--muted);background:var(--soft);font-size:12px}.main{min-width:0;padding:48px clamp(24px,5vw,72px) 80px}.hero{padding:38px;border:1px solid rgba(49,95,207,.18);border-radius:24px;background:linear-gradient(135deg,rgba(255,255,255,.97),rgba(237,244,255,.94));box-shadow:var(--shadow)}.eyebrow{margin:0;color:var(--brand);font-size:12px;font-weight:850;letter-spacing:.13em;text-transform:uppercase}.hero h1{max-width:900px;margin:10px 0 12px;font-size:clamp(30px,4vw,52px);line-height:1.08;letter-spacing:-.045em}.hero p{max-width:850px;margin:0;color:var(--muted);font-size:17px}.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}.chip{padding:6px 10px;border:1px solid rgba(49,95,207,.18);border-radius:999px;color:#294fae;background:var(--brand-soft);font-size:12px;font-weight:750}.section{scroll-margin-top:24px;margin-top:36px}.section>h2{margin:0 0 14px;font-size:25px;letter-spacing:-.025em}.section>p{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.card{padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 8px 25px rgba(24,42,72,.05)}.card h3,.card h4{margin:0 0 8px}.card p{margin:0;color:var(--muted)}.principles{counter-reset:item}.principles article{position:relative;padding-left:58px}.principles article:before{counter-increment:item;content:counter(item);position:absolute;top:18px;left:18px;display:grid;width:27px;height:27px;place-items:center;border-radius:9px;color:#fff;background:var(--brand);font-size:12px;font-weight:900}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 8px 25px rgba(24,42,72,.05)}table{width:100%;border-collapse:collapse;min-width:850px}th,td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}th{position:sticky;top:0;color:#40506a;background:#eef3fa;font-size:12px;text-transform:uppercase;letter-spacing:.045em}tbody tr:last-child td{border-bottom:0}.phase{margin-top:18px;border:1px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden;box-shadow:0 8px 25px rgba(24,42,72,.05)}.phase-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;background:linear-gradient(90deg,#f0f5ff,#fafcff)}.phase-head h3{margin:0}.phase-number{display:grid;width:34px;height:34px;place-items:center;border-radius:11px;color:#fff;background:var(--brand);font-weight:900}.phase-title{display:flex;align-items:center;gap:12px}.status{padding:5px 9px;border-radius:999px;font-size:11px;font-weight:850;text-transform:uppercase}.status.progress{color:#875300;background:#fff0cf}.status.planned{color:#476078;background:#eaf0f5}.status.done{color:#086b4b;background:#dff6ed}.phase-body{padding:5px 20px 20px}.feature{padding:16px 0;border-bottom:1px solid var(--line)}.feature:last-child{border-bottom:0}.feature h4{margin:0 0 5px}.feature p{margin:0;color:var(--muted)}.feature ul{margin:9px 0 0;padding-left:20px}.feature li{margin:4px 0}.callout{padding:18px 20px;border-left:4px solid var(--warning);border-radius:10px;color:#634208;background:#fff7e6}.decision-list{display:grid;gap:10px;counter-reset:decision}.decision{position:relative;padding:14px 16px 14px 52px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}.decision:before{counter-increment:decision;content:counter(decision);position:absolute;left:15px;top:14px;display:grid;width:25px;height:25px;place-items:center;border-radius:8px;color:var(--brand);background:var(--brand-soft);font-weight:900}.checklist{columns:2;column-gap:28px;padding-left:20px}.checklist li{break-inside:avoid;margin:7px 0}.footer{margin-top:42px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}@media(max-width:980px){.shell{display:block}.sidebar{position:relative;width:auto;height:auto;border-right:0;border-bottom:1px solid var(--line)}.nav{grid-template-columns:repeat(3,minmax(0,1fr))}.sidebar-note{display:none}.main{padding-top:28px}}@media(max-width:680px){.nav{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{padding:25px}.grid{grid-template-columns:1fr}.phase-head{align-items:flex-start}.checklist{columns:1}.main{padding-inline:16px}}@media print{body{background:#fff}.shell{display:block}.sidebar{display:none}.main{padding:0}.hero,.card,.phase,.table-wrap{box-shadow:none}.phase{break-inside:avoid}.section{break-before:auto}}
+  </style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">R</span><span><strong>Remotee Roadmap</strong><small>Coolify capability integration</small></span></div>
+    <nav class="nav" aria-label="Mục lục">
+      <a href="#overview">Tổng quan</a><a href="#comparison">Đối chiếu</a><a href="#review">Tự review</a><a href="#phase-0">Phase 0</a><a href="#phase-1">Phase 1</a><a href="#phase-2">Phase 2</a><a href="#phase-3">Phase 3</a><a href="#phase-4">Phase 4</a><a href="#milestones">Milestones</a><a href="#done">Definition of done</a>
+    </nav>
+    <div class="sidebar-note">Tài liệu HTML độc lập. Có thể mở trực tiếp bằng trình duyệt, in PDF hoặc lưu cùng release artifacts.</div>
+  </aside>
+  <main class="main">
+    <header class="hero" id="overview">
+      <p class="eyebrow">Product & Engineering Roadmap</p>
+      <h1>Tích hợp các năng lực kiểu Coolify vào Remotee</h1>
+      <p>Remotee không cần trở thành một bản sao của Coolify. Roadmap này mở rộng nền tảng quản trị server hiện có thành một deployment operations platform, giữ nguyên modular monolith Go, React UI, RBAC, audit và các boundary bảo mật hiện tại.</p>
+      <div class="hero-meta"><span class="chip">Foundation-first</span><span class="chip">Incremental migrations</span><span class="chip">Secret-safe</span><span class="chip">Phase-by-phase commits</span></div>
+    </header>
+
+    <section class="section">
+      <h2>Nguyên tắc thực hiện</h2>
+      <div class="grid principles">
+        <article class="card"><h3>Mở rộng domain hiện tại</h3><p>Dùng domain <code>stacks</code>, repository và Compose boundary hiện có; không port kiến trúc Laravel/PHP của Coolify.</p></article>
+        <article class="card"><h3>Nền dữ liệu trước automation</h3><p>Deployment state, queue và outbox phải có trước webhook, notification và external API.</p></article>
+        <article class="card"><h3>Operation safety</h3><p>Mọi Docker/SSH operation có timeout, cancellation, output cap, audit, RBAC và bounded concurrency.</p></article>
+        <article class="card"><h3>Secret isolation</h3><p>Secret không xuất hiện trong log, deployment output, webhook payload, process arguments hoặc UI response.</p></article>
+        <article class="card"><h3>Release theo lát dọc</h3><p>Mỗi milestone gồm migration, Go API, React UI, unit test và smoke test end-to-end.</p></article>
+        <article class="card"><h3>Threat model trước scale-out</h3><p>Multi-server và browser terminal chỉ triển khai sau resource-scoped authorization và server identity.</p></article>
+      </div>
+    </section>
+
+    <section class="section" id="comparison">
+      <h2>Đối chiếu năng lực</h2>
+      <div class="table-wrap"><table><thead><tr><th>Năng lực</th><th>Coolify</th><th>Remotee hiện tại</th><th>Khoảng trống</th></tr></thead><tbody>
+        <tr><td>Compose lifecycle</td><td>Đầy đủ</td><td>Create/import/version/deploy/rollback/logs</td><td>Deployment run, queue, idempotency, provenance</td></tr>
+        <tr><td>Git push-to-deploy</td><td>Có</td><td>Chưa có</td><td>Source model, signed webhook, commit metadata</td></tr>
+        <tr><td>Notifications</td><td>Đa kênh</td><td>Health notification cục bộ</td><td>Durable event, delivery provider, retry/dead-letter</td></tr>
+        <tr><td>Health monitoring</td><td>Application-aware</td><td>Docker/host metrics</td><td>Health policy, incident timeline, remediation</td></tr>
+        <tr><td>Domain, proxy, TLS</td><td>Có</td><td>Managed-site access catalog</td><td>Routing, proxy adapter, certificate lifecycle</td></tr>
+        <tr><td>Resource backup</td><td>S3-compatible</td><td>System-level backup scripts</td><td>Per-resource schedule, retention, restore run</td></tr>
+        <tr><td>One-click catalog</td><td>Lớn</td><td>Stack builder nhỏ</td><td>Versioned manifest, schema, upgrade strategy</td></tr>
+        <tr><td>Source build</td><td>Git/Dockerfile/buildpacks</td><td>Local Compose build</td><td>Build workspace, commit provenance, registry push</td></tr>
+        <tr><td>Preview environments</td><td>Có</td><td>Chưa có</td><td>Environment model, ephemeral domain, cleanup</td></tr>
+        <tr><td>Multi-server</td><td>SSH</td><td>Một Docker target</td><td>Server inventory, credentials, executor abstraction</td></tr>
+        <tr><td>Browser terminal</td><td>Có</td><td>Chưa có</td><td>PTY gateway, capability token, session audit</td></tr>
+        <tr><td>Project/environment RBAC</td><td>Có</td><td>Global user/site RBAC</td><td>Ownership, scoped role, quota</td></tr>
+      </tbody></table></div>
+    </section>
+
+    <section class="section" id="review">
+      <h2>Vòng tự review và cải tiến</h2>
+      <div class="callout"><strong>Plan ban đầu sai thứ tự phụ thuộc.</strong> Git webhook, notification, domain/TLS và catalog rất hấp dẫn cho demo, nhưng nếu chưa có deployment entity, queue và outbox thì trạng thái, retry, chống chạy trùng và truy vết lỗi đều không đáng tin cậy.</div>
+      <div class="decision-list" style="margin-top:14px">
+        <div class="decision"><strong>Deployment foundation đứng đầu.</strong> Đây là dependency chung cho Git automation, notifications, stable API và debugging.</div>
+        <div class="decision"><strong>Không sửa migration cũ.</strong> Schema mới luôn dùng migration tăng dần để giữ checksum và upgrade path.</div>
+        <div class="decision"><strong>Notification không chạy trong HTTP request.</strong> Delivery phải đi qua transactional outbox.</div>
+        <div class="decision"><strong>Catalog bắt đầu nhỏ và versioned.</strong> 10–15 service chuẩn hóa tốt hơn một catalog lớn khó nâng cấp.</div>
+        <div class="decision"><strong>Terminal triển khai cuối.</strong> Chỉ mở sau resource-scoped auth, server identity và threat model.</div>
+      </div>
+    </section>
+
+    <section class="section phase" id="phase-0">
+      <header class="phase-head"><div class="phase-title"><span class="phase-number">0</span><div><p class="eyebrow">Deployment foundation</p><h3>Nguồn sự thật cho mọi lần triển khai</h3></div></div><span class="status done">Đã hoàn thành</span></header>
+      <div class="phase-body">
+        <div class="feature"><h4>F0.1 Deployment runs & history · hoàn thành</h4><p>Bảng deployment, trạng thái, actor, version, duration, output/error được giới hạn và redact secret; React timeline trong stack detail.</p></div>
+        <div class="feature"><h4>F0.2 Durable operation queue & idempotency · hoàn thành</h4><ul><li>Request dài trả <code>202 Accepted</code> cùng deployment ID.</li><li>Worker do app lifecycle quản lý, operation lock theo stack.</li><li>Idempotency key, cancel/retry và startup reconciliation.</li></ul></div>
+        <div class="feature"><h4>F0.3 Transactional event outbox · hoàn thành</h4><ul><li>Event <code>deployment.queued/started/succeeded/failed/cancelled</code>.</li><li>Claim bằng <code>FOR UPDATE SKIP LOCKED</code>, retry/backoff và dead-letter metadata.</li><li>Schema-versioned payload, không chứa secret.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="section phase" id="phase-1">
+      <header class="phase-head"><div class="phase-title"><span class="phase-number">1</span><div><p class="eyebrow">Automation</p><h3>Git, notification, health và backup</h3></div></div><span class="status planned">Planned</span></header>
+      <div class="phase-body">
+        <div class="feature"><h4>Git source & push-to-deploy</h4><p>Generic Git URL + deploy key trước; signed webhook, commit SHA/author/message, debounce và duplicate protection.</p></div>
+        <div class="feature"><h4>Notification delivery</h4><p>Generic webhook trước, sau đó Slack/Discord/Telegram/email; subscription theo event/resource, retry và test delivery.</p></div>
+        <div class="feature"><h4>Health policy & incidents</h4><p>Docker health hoặc HTTP endpoint, incident open/resolved, notification và auto-restart opt-in có cooldown.</p></div>
+        <div class="feature"><h4>Resource backup schedules</h4><p>PostgreSQL/MySQL/MariaDB/MongoDB adapters, S3-compatible destination, retention, checksum và restore drill.</p></div>
+      </div>
+    </section>
+
+    <section class="section phase" id="phase-2">
+      <header class="phase-head"><div class="phase-title"><span class="phase-number">2</span><div><p class="eyebrow">Networking & DX</p><h3>Public routing và developer workflow</h3></div></div><span class="status planned">Planned</span></header>
+      <div class="phase-body">
+        <div class="feature"><h4>Domain, reverse proxy & TLS</h4><p>Domain ownership, service/port target, adapter cho một proxy provider, dry-run, certificate status và rollback.</p></div>
+        <div class="feature"><h4>Versioned one-click catalog</h4><p>Manifest khai báo variables, secrets, volumes, health check và version pinning; upgrade tạo stack version mới.</p></div>
+        <div class="feature"><h4>Scheduled container tasks</h4><p>Cron/timezone validation, execution history, timeout, cancel và notification; host shell bị cấm mặc định.</p></div>
+        <div class="feature"><h4>Build from source</h4><p>Dockerfile trước, buildpack/Railpack sau; isolated workspace, quota, image digest và commit provenance.</p></div>
+      </div>
+    </section>
+
+    <section class="section phase" id="phase-3">
+      <header class="phase-head"><div class="phase-title"><span class="phase-number">3</span><div><p class="eyebrow">Controlled scale-out</p><h3>Ownership, multi-server và preview</h3></div></div><span class="status planned">Planned</span></header>
+      <div class="phase-body">
+        <div class="feature"><h4>Projects, environments & scoped RBAC</h4><p>Project/environment ownership, scoped roles, quota và audit target có boundary rõ ràng.</p></div>
+        <div class="feature"><h4>Multi-server</h4><p>Server inventory, health, encrypted SSH credential hoặc Remotee agent, target abstraction và bounded concurrency.</p></div>
+        <div class="feature"><h4>Preview environments</h4><p>PR/MR webhook, deterministic key, ephemeral domain, TTL cleanup, fork security và Git status callback.</p></div>
+        <div class="feature"><h4>Browser terminal</h4><p>Container exec trước host SSH; PTY WebSocket, short-lived capability token, idle timeout và session audit.</p></div>
+      </div>
+    </section>
+
+    <section class="section phase" id="phase-4">
+      <header class="phase-head"><div class="phase-title"><span class="phase-number">4</span><div><p class="eyebrow">External ecosystem</p><h3>Stable API và provider integrations</h3></div></div><span class="status planned">Planned</span></header>
+      <div class="phase-body">
+        <div class="feature"><h4>Versioned deployment API & outgoing webhooks</h4><p>Scoped tokens, idempotency key, status endpoint, signed webhook và stable schema.</p></div>
+        <div class="feature"><h4>Provider integrations & MCP</h4><p>GitHub/GitLab apps, registry providers, object storage profiles; MCP chỉ expose high-level safe operations.</p></div>
+      </div>
+    </section>
+
+    <section class="section" id="milestones">
+      <h2>Thứ tự delivery</h2>
+      <div class="table-wrap"><table><thead><tr><th>Milestone</th><th>Nội dung</th><th>Phụ thuộc</th><th>Rủi ro</th><th>Kết quả nhìn thấy</th></tr></thead><tbody>
+        <tr><td>M1</td><td>Deployment history</td><td>Stack/version</td><td>Thấp</td><td>Timeline deploy và lỗi</td></tr>
+        <tr><td>M2</td><td>Async queue + outbox</td><td>M1</td><td>Trung bình</td><td>202, cancel/retry, durable events</td></tr>
+        <tr><td>M3</td><td>Generic Git webhook</td><td>M2</td><td>Trung bình</td><td>Push-to-deploy</td></tr>
+        <tr><td>M4</td><td>Webhook/Slack notifications</td><td>M2</td><td>Thấp</td><td>Deploy alerts</td></tr>
+        <tr><td>M5</td><td>Health incidents</td><td>M2/M4</td><td>Trung bình</td><td>Running ≠ healthy</td></tr>
+        <tr><td>M6</td><td>Resource backups</td><td>M2/M4</td><td>Cao</td><td>Scheduled DB backup</td></tr>
+        <tr><td>M7</td><td>Domain + TLS</td><td>M5</td><td>Cao</td><td>Public application routing</td></tr>
+        <tr><td>M8</td><td>Catalog v1</td><td>M1/M5</td><td>Trung bình</td><td>Standardized service creation</td></tr>
+        <tr><td>M9</td><td>Dockerfile source build</td><td>M2/M3</td><td>Cao</td><td>Deploy app from source</td></tr>
+        <tr><td>M10</td><td>Project/environment RBAC</td><td>M3–M9</td><td>Cao</td><td>Resource ownership</td></tr>
+        <tr><td>M11</td><td>Multi-server</td><td>M10</td><td>Rất cao</td><td>Multiple host management</td></tr>
+        <tr><td>M12</td><td>Preview + terminal</td><td>M7/M10/M11</td><td>Rất cao</td><td>Complete developer workflow</td></tr>
+      </tbody></table></div>
+    </section>
+
+    <section class="section" id="done">
+      <h2>Definition of done chung</h2>
+      <ul class="checklist">
+        <li>Migration tương thích nâng cấp và data-safe.</li><li>Go và TypeScript API contracts có type.</li><li>RBAC và read-only policy được giữ.</li><li>Timeout, cancellation và bounded concurrency.</li><li>Output cap và secret redaction.</li><li>Audit hoặc domain event tương ứng.</li><li>Unit tests và repository tests.</li><li>UI typecheck và production build.</li><li>Migration và feature smoke tests.</li><li>Loading, error, empty và responsive UI.</li><li>Diff review và security scan.</li><li>Tài liệu vận hành được cập nhật.</li>
+      </ul>
+    </section>
+
+    <footer class="footer">Nguồn chuẩn dạng Markdown: <code>docs/COOLIFY_INTEGRATION_PLAN.md</code> · HTML standalone: <code>docs/COOLIFY_INTEGRATION_PLAN.html</code></footer>
+  </main>
+</div>
+</body>
+</html>

@@ -164,6 +164,22 @@ func (m *ComposeManager) Materialize(ctx context.Context, key, composeYAML strin
 	return "Đã lưu cấu hình stack.", nil
 }
 
+func (m *ComposeManager) Deploy(ctx context.Context, key, composeYAML string, environment, secrets map[string]string, action string) (string, error) {
+	release, err := m.acquireKey(ctx, key)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	directory, err := m.ProjectDirectory(key)
+	if err != nil {
+		return "", err
+	}
+	if err := writeProjectFiles(directory, composeYAML, environment, secrets); err != nil {
+		return "", err
+	}
+	return m.actionProject(ctx, key, directory, action)
+}
+
 func (m *ComposeManager) Action(ctx context.Context, key, action string) (string, error) {
 	release, err := m.acquireKey(ctx, key)
 	if err != nil {
@@ -174,6 +190,10 @@ func (m *ComposeManager) Action(ctx context.Context, key, action string) (string
 	if err != nil {
 		return "", err
 	}
+	return m.actionProject(ctx, key, directory, action)
+}
+
+func (m *ComposeManager) actionProject(ctx context.Context, key, directory, action string) (string, error) {
 	var timeout time.Duration
 	var arguments []string
 	switch action {

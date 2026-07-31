@@ -18,7 +18,7 @@ Native Go hiện gồm:
 - File Requests với password, sender metadata, extension/size quotas và submission history;
 - managed ZIP archive jobs, cancellation, TTL cleanup và drag-download;
 - Office Preview qua isolated LibreOffice worker, cache revision và resource limits;
-- Docker stacks và Compose lifecycle qua Docker API proxy kiểm tra endpoint lẫn mutation body;
+- Docker stacks, version/rollback, hàng đợi deployment bền vững có idempotency/cancel/retry, transactional outbox và Compose lifecycle qua Docker API proxy kiểm tra endpoint lẫn mutation body;
 - build/release metadata, authenticated Prometheus metrics và admin operations snapshot;
 - React 19 UI viết bằng TypeScript 7 (`.tsx`), build bằng Vite 8;
 - TanStack React Query 5 cho Admin API, cache, mutation và trạng thái request;

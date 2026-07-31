@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Boxes, FileCode2, GitCompareArrows, Network, Pencil, RefreshCw, ScrollText, Trash2, X } from 'lucide-react';
+import { Boxes, FileCode2, GitCompareArrows, Network, Pencil, RefreshCw, Rocket, ScrollText, Trash2, X } from 'lucide-react';
 import type { RemoteeUser } from '../../lib/api';
 import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
 import { StatePill } from './ContainerWorkspace';
-import { dockerApi, type StackAction, type StackDetail, type StackListResponse, type StackRuntimeService } from './docker-api';
+import { dockerApi, type StackAction, type StackDeployment, type StackDetail, type StackListResponse, type StackRuntimeService } from './docker-api';
 import { confirmAction, formatDate, toast } from './docker-ui';
+import { StackDeploymentsPane } from './StackDeploymentsPane';
 
-type DetailTab = 'overview' | 'logs' | 'topology' | 'config' | 'versions';
+type DetailTab = 'overview' | 'deployments' | 'logs' | 'topology' | 'config' | 'versions';
 
 interface Props {
   id: number | null;
@@ -37,19 +38,35 @@ export function StackDetailModal({ id, user, permissions, onClose, onEdit, onDel
     queryFn: () => dockerApi.stackLogs(id!, tail),
     enabled: Boolean(id && tab === 'logs'),
   });
+  const deploymentsQuery = useQuery({
+    queryKey: ['docker', 'stack', id, 'deployments'],
+    queryFn: () => dockerApi.stackDeployments(id!),
+    enabled: Boolean(id && tab === 'deployments'),
+    refetchInterval: tab === 'deployments' ? 3_000 : false,
+  });
   const canOperate = Boolean(permissions?.canOperate && !permissions.readOnly && permissions.composeAvailable);
   const actionMutation = useMutation({
     mutationFn: ({ action }: { action: StackAction }) => dockerApi.stackAction(id!, action),
     onSuccess: async (result) => {
       toast(result.message || tx('stack.actionComplete', 'Docker Compose đã hoàn tất thao tác.', 'Docker Compose completed the operation.'), 'success');
-      await Promise.all([detailQuery.refetch(), onRefresh()]);
+      await Promise.all([detailQuery.refetch(), deploymentsQuery.refetch(), onRefresh()]);
     },
     onError: (error) => toast(error instanceof Error ? error.message : tx('docker.stackActionFailed', 'Không thể thao tác stack.', 'Unable to operate the stack.')),
   });
   const rollbackMutation = useMutation({
     mutationFn: (versionId: number) => dockerApi.rollbackStack(id!, versionId),
-    onSuccess: async (result) => { toast(result.message || tx('docker.stackRolledBack', 'Đã rollback stack.', 'Stack rolled back.'), 'success'); await Promise.all([detailQuery.refetch(), onRefresh()]); },
+    onSuccess: async (result) => { toast(result.message || tx('docker.stackRolledBack', 'Đã rollback stack.', 'Stack rolled back.'), 'success'); await Promise.all([detailQuery.refetch(), deploymentsQuery.refetch(), onRefresh()]); },
     onError: (error) => toast(error instanceof Error ? error.message : tx('docker.rollbackFailed', 'Không thể rollback stack.', 'Unable to roll back the stack.')),
+  });
+  const cancelDeploymentMutation = useMutation({
+    mutationFn: (deploymentId: number) => dockerApi.cancelStackDeployment(id!, deploymentId),
+    onSuccess: async (result) => { toast(result.message || tx('docker.deploymentCancelRequested', 'Đã yêu cầu huỷ deployment.', 'Deployment cancellation requested.'), 'warning'); await deploymentsQuery.refetch(); },
+    onError: (error) => toast(error instanceof Error ? error.message : tx('docker.deploymentCancelFailed', 'Không thể huỷ deployment.', 'Unable to cancel deployment.')),
+  });
+  const retryDeploymentMutation = useMutation({
+    mutationFn: (deploymentId: number) => dockerApi.retryStackDeployment(id!, deploymentId),
+    onSuccess: async (result) => { toast(result.message || tx('docker.deploymentQueued', 'Đã đưa deployment vào hàng đợi.', 'Deployment queued.'), 'success'); await deploymentsQuery.refetch(); },
+    onError: (error) => toast(error instanceof Error ? error.message : tx('docker.deploymentRetryFailed', 'Không thể thử lại deployment.', 'Unable to retry deployment.')),
   });
   const deleteMutation = useMutation({
     mutationFn: () => dockerApi.deleteStack(id!),
@@ -75,6 +92,14 @@ export function StackDetailModal({ id, user, permissions, onClose, onEdit, onDel
     if (!await confirmAction({ title: tx('docker.rollbackVersionTitle', 'Rollback phiên bản', 'Roll back version'), message: tx('docker.rollbackVersionMessage', 'Rollback về phiên bản này và deploy ngay?', 'Roll back to this version and deploy it now?'), detail: tx('docker.rollbackVersionDetail', 'Phiên bản hiện tại vẫn được giữ trong lịch sử.', 'The current version remains in history.'), confirmText: tx('docker.rollbackDeploy', 'Rollback và deploy', 'Roll back and deploy'), tone: 'warning' })) return;
     rollbackMutation.mutate(versionId);
   };
+  const cancelDeployment = async (deployment: StackDeployment) => {
+    if (!await confirmAction({ title: tx('docker.cancelDeploymentTitle', 'Huỷ deployment', 'Cancel deployment'), message: tx('docker.cancelDeploymentMessage', 'Huỷ deployment #{{id}}?', 'Cancel deployment #{{id}}?', { id: deployment.id }), detail: tx('docker.cancelDeploymentDetail', 'Compose command đang chạy sẽ nhận tín hiệu huỷ; container đã tạo trước đó có thể vẫn tồn tại.', 'The running Compose command will be cancelled; containers created before cancellation may remain.'), confirmText: tx('common.cancel', 'Huỷ', 'Cancel'), tone: 'warning' })) return;
+    cancelDeploymentMutation.mutate(deployment.id);
+  };
+  const retryDeployment = async (deployment: StackDeployment) => {
+    if (!await confirmAction({ title: tx('docker.retryDeploymentTitle', 'Thử lại deployment', 'Retry deployment'), message: tx('docker.retryDeploymentMessage', 'Tạo một lần thử mới cho deployment #{{id}}?', 'Create a new attempt for deployment #{{id}}?', { id: deployment.id }), detail: tx('docker.retryDeploymentDetail', 'Remotee giữ nguyên bản ghi lỗi và tạo deployment mới cho cùng phiên bản.', 'Remotee keeps the failed record and creates a new deployment for the same version.'), confirmText: tx('common.retry', 'Thử lại', 'Retry'), tone: 'warning' })) return;
+    retryDeploymentMutation.mutate(deployment.id);
+  };
   const remove = async () => {
     if (!await confirmAction({ title: tx('docker.deleteStackTitle', 'Xoá Docker stack', 'Delete Docker stack'), message: tx('docker.deleteStackMessage', 'Bạn có chắc muốn xoá stack “{{name}}”?', 'Delete stack “{{name}}”?', { name: detail?.name || id }), detail: tx('docker.deleteStackDetail', 'Container và network sẽ được gỡ. Named volume được giữ lại để tránh mất dữ liệu.', 'Containers and networks will be removed. Named volumes are retained to prevent data loss.'), confirmText: tx('docker.deleteStack', 'Xoá stack', 'Delete stack'), tone: 'danger' })) return;
     deleteMutation.mutate();
@@ -83,7 +108,7 @@ export function StackDetailModal({ id, user, permissions, onClose, onEdit, onDel
   return <div className="modal-backdrop react-modal-backdrop react-stack-detail-backdrop" role="presentation"><div id="stack-detail-modal" className="modal-panel react-modal-panel" role="dialog" aria-modal="true" aria-labelledby="stack-detail-title"><div className="modal-card stack-detail-card"><header className="stack-detail-header"><div className="stack-detail-title-row"><span className="stack-detail-icon"><Boxes /></span><div><p className="eyebrow">{tx('docker.composeApplication', 'ỨNG DỤNG COMPOSE', 'COMPOSE APPLICATION')}</p><h3 id="stack-detail-title">{detail?.name || tx('docker.dockerStack', 'Docker stack', 'Docker stack')}</h3><p id="stack-detail-subtitle" className="muted">{detail ? tx('docker.stackVersionSummary', '{{key}} · phiên bản v{{version}}{{pending}}', '{{key}} · version v{{version}}{{pending}}', { key: detail.key, version: detail.version, pending: detail.hasPendingVersion ? tx('docker.pendingCurrentVersion', ' · phiên bản hiện tại chưa deploy', ' · current version not deployed') : '' }) : tx('docker.loadingStackConfig', 'Đang tải cấu hình…', 'Loading configuration…')}</p></div></div><button type="button" className="icon-button" onClick={onClose} aria-label={tx('common.close', 'Đóng', 'Close')}><X /></button></header>
     {detailQuery.isPending ? <div id="stack-detail-loading" className="stack-detail-loading"><span className="upload-spinner" /><strong>{tx('docker.loadingApplication', 'Đang tải ứng dụng…', 'Loading application…')}</strong></div> : null}
     {detailQuery.error ? <div className="notice react-stack-detail-error">{detailQuery.error instanceof Error ? detailQuery.error.message : tx('docker.stackLoadFailed', 'Không thể tải stack.', 'Unable to load the stack.')}<button className="button button-secondary button-small" type="button" onClick={() => void detailQuery.refetch()}>{tx('common.retry', 'Thử lại', 'Retry')}</button></div> : null}
-    {detail ? <div id="stack-detail-content"><div id="stack-detail-actions" className="stack-detail-actions">{canOperate ? <StackActions detail={detail} busy={actionMutation.isPending} onAction={(action) => void operate(action)} onLogs={() => setTab('logs')} onEdit={() => onEdit(detail.id)} /> : <span className="muted">{tx('docker.viewOnlyApplication', 'Tài khoản hiện tại chỉ có quyền xem ứng dụng.', 'The current account can only view the application.')}</span>}</div><nav className="stack-detail-tabs" aria-label={tx('docker.stackDetails', 'Chi tiết stack', 'Stack details')}>{([['overview', <Boxes />, tx('docker.overview', 'Tổng quan', 'Overview')], ['logs', <ScrollText />, tx('docker.logs', 'Log', 'Logs')], ['topology', <Network />, tx('docker.topology', 'Sơ đồ', 'Topology')], ['config', <FileCode2 />, tx('docker.config', 'Cấu hình', 'Config')], ['versions', <GitCompareArrows />, tx('docker.versions', 'Phiên bản', 'Versions')]] as Array<[DetailTab, ReactNode, string]>).map(([value, icon, label]) => <button className={tab === value ? 'is-active' : ''} type="button" onClick={() => setTab(value)} key={value}>{icon}{label}</button>)}</nav><div className="react-stack-detail-panes">{tab === 'overview' ? <OverviewPane detail={detail} /> : null}{tab === 'logs' ? <LogsPane tail={tail} onTail={setTail} loading={logsQuery.isFetching} data={logsQuery.data?.logs} status={logsQuery.data ? tx('docker.loadedLogLines', 'Đã tải {{count}} dòng gần nhất', 'Loaded the latest {{count}} lines', { count: logsQuery.data.tail }) : tx('docker.refreshLogsHint', 'Chọn Làm mới để đọc log', 'Select Refresh to load logs')} onRefresh={() => void logsQuery.refetch()} /> : null}{tab === 'topology' ? <TopologyPane detail={detail} /> : null}{tab === 'config' ? <ConfigPane detail={detail} /> : null}{tab === 'versions' ? <VersionsPane detail={detail} canOperate={canOperate} busy={rollbackMutation.isPending} onRollback={(versionId) => void rollback(versionId)} /> : null}</div></div> : null}
+    {detail ? <div id="stack-detail-content"><div id="stack-detail-actions" className="stack-detail-actions">{canOperate ? <StackActions detail={detail} busy={actionMutation.isPending} onAction={(action) => void operate(action)} onLogs={() => setTab('logs')} onEdit={() => onEdit(detail.id)} /> : <span className="muted">{tx('docker.viewOnlyApplication', 'Tài khoản hiện tại chỉ có quyền xem ứng dụng.', 'The current account can only view the application.')}</span>}</div><nav className="stack-detail-tabs" aria-label={tx('docker.stackDetails', 'Chi tiết stack', 'Stack details')}>{([['overview', <Boxes />, tx('docker.overview', 'Tổng quan', 'Overview')], ['deployments', <Rocket />, tx('docker.deployments', 'Triển khai', 'Deployments')], ['logs', <ScrollText />, tx('docker.logs', 'Log', 'Logs')], ['topology', <Network />, tx('docker.topology', 'Sơ đồ', 'Topology')], ['config', <FileCode2 />, tx('docker.config', 'Cấu hình', 'Config')], ['versions', <GitCompareArrows />, tx('docker.versions', 'Phiên bản', 'Versions')]] as Array<[DetailTab, ReactNode, string]>).map(([value, icon, label]) => <button className={tab === value ? 'is-active' : ''} type="button" onClick={() => setTab(value)} key={value}>{icon}{label}</button>)}</nav><div className="react-stack-detail-panes">{tab === 'overview' ? <OverviewPane detail={detail} /> : null}{tab === 'deployments' ? <StackDeploymentsPane data={deploymentsQuery.data} loading={deploymentsQuery.isFetching} error={deploymentsQuery.error} canOperate={canOperate} busyDeploymentId={cancelDeploymentMutation.isPending ? cancelDeploymentMutation.variables : retryDeploymentMutation.isPending ? retryDeploymentMutation.variables : undefined} onRefresh={() => void deploymentsQuery.refetch()} onCancel={(deployment) => void cancelDeployment(deployment)} onRetry={(deployment) => void retryDeployment(deployment)} /> : null}{tab === 'logs' ? <LogsPane tail={tail} onTail={setTail} loading={logsQuery.isFetching} data={logsQuery.data?.logs} status={logsQuery.data ? tx('docker.loadedLogLines', 'Đã tải {{count}} dòng gần nhất', 'Loaded the latest {{count}} lines', { count: logsQuery.data.tail }) : tx('docker.refreshLogsHint', 'Chọn Làm mới để đọc log', 'Select Refresh to load logs')} onRefresh={() => void logsQuery.refetch()} /> : null}{tab === 'topology' ? <TopologyPane detail={detail} /> : null}{tab === 'config' ? <ConfigPane detail={detail} /> : null}{tab === 'versions' ? <VersionsPane detail={detail} canOperate={canOperate} busy={rollbackMutation.isPending} onRollback={(versionId) => void rollback(versionId)} /> : null}</div></div> : null}
     <footer className="stack-detail-footer"><span className="muted small">{tx('docker.policyLabel', 'Chính sách:', 'Policy:')} {user.role === 'admin' ? tx('docker.adminComposePolicy', 'Đặc quyền Compose của quản trị viên', 'Admin Compose privileges') : tx('docker.operatorComposePolicy', 'Chính sách Compose an toàn cho vận hành viên', 'Operator-safe Compose policy')}</span>{canOperate && detail ? <button id="stack-delete-button" className="button button-danger" type="button" onClick={() => void remove()} disabled={deleteMutation.isPending}><Trash2 />{deleteMutation.isPending ? tx('docker.deletingStack', 'Đang xoá…', 'Deleting…') : tx('docker.deleteStack', 'Xoá stack', 'Delete stack')}</button> : null}</footer></div></div></div>;
 }
 

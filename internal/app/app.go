@@ -82,10 +82,19 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("initialize Docker Compose manager: %w", err)
 	}
-	stacks.NewService(
+	stackService := stacks.NewService(
 		stacks.NewRepository(db.Pool(), cfg.Docker.StackSecretKey), composeManager,
-		dockerClient, auditService, cfg.Docker,
-	).Register(native, authService.Authorize)
+		dockerClient, auditService, cfg.Docker, logger,
+	)
+	stackService.Register(native, authService.Authorize)
+	stackService.Start(ctx)
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), cfg.Server.ShutdownTimeout())
+		defer cancel()
+		if err := stackService.Close(closeCtx); err != nil {
+			logger.Warn("close stack deployment workers", "error", err)
+		}
+	}()
 	chatService, err := chat.New(db.Pool(), cfg.Files.Root, cfg.Files.MaxUploadBytes)
 	if err != nil {
 		return fmt.Errorf("initialize chat storage: %w", err)

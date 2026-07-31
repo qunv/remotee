@@ -2,6 +2,7 @@ package stacks
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -21,11 +22,16 @@ type Service struct {
 	compose    *ComposeManager
 	engine     Engine
 	audit      Auditor
+	logger     *slog.Logger
 	readOnly   bool
+	lifecycle  deploymentLifecycle
 }
 
-func NewService(repository *Repository, compose *ComposeManager, engine Engine, audit Auditor, cfg config.DockerConfig) *Service {
-	return &Service{repository: repository, compose: compose, engine: engine, audit: audit, readOnly: cfg.ReadOnly}
+func NewService(repository *Repository, compose *ComposeManager, engine Engine, audit Auditor, cfg config.DockerConfig, logger *slog.Logger) *Service {
+	return &Service{
+		repository: repository, compose: compose, engine: engine, audit: audit,
+		logger: serviceLogger(logger), readOnly: cfg.ReadOnly, lifecycle: newDeploymentLifecycle(),
+	}
 }
 
 func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, bool) http.Handler) {
@@ -33,6 +39,9 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 	mux.Handle("POST /api/docker/stacks", authorize(s.create, false))
 	mux.Handle("POST /api/docker/stacks/import", authorize(s.importStack, false))
 	mux.Handle("GET /api/docker/stacks/{id}", authorize(s.detail, false))
+	mux.Handle("GET /api/docker/stacks/{id}/deployments", authorize(s.deployments, false))
+	mux.Handle("POST /api/docker/stacks/{id}/deployments/{deploymentId}/cancel", authorize(s.cancelDeployment, false))
+	mux.Handle("POST /api/docker/stacks/{id}/deployments/{deploymentId}/retry", authorize(s.retryDeployment, false))
 	mux.Handle("PUT /api/docker/stacks/{id}", authorize(s.update, false))
 	mux.Handle("DELETE /api/docker/stacks/{id}", authorize(s.delete, false))
 	mux.Handle("POST /api/docker/stacks/{id}/actions/{action}", authorize(s.action, false))

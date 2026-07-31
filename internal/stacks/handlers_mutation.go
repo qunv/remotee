@@ -32,30 +32,30 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) error {
 	if !created {
 		return httpx.Conflict(platformi18n.Text(r, "stack.duplicate"))
 	}
-	operation := ""
+	var deployment Deployment
+	deploymentCreated := false
 	if deploy {
-		if _, err := s.compose.Materialize(r.Context(), stack.Key, stack.ComposeYAML, stack.Environment, stack.Secrets); err != nil {
-			return composeError(r, http.StatusInternalServerError, err)
-		}
-		operation, err = s.compose.Action(r.Context(), stack.Key, "start")
+		deployment, deploymentCreated, err = s.enqueueDeployment(r, stack, "create", principal.ID)
 		if err != nil {
-			return composeError(r, http.StatusBadGateway, err)
-		}
-		if err := s.repository.MarkDeployed(r.Context(), stack.ID, stack.CurrentVersionID); err != nil {
-			return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
+			return err
 		}
 	}
-	details := map[string]any{"stackId": stack.ID, "version": stack.VersionNumber, "deployed": deploy}
+	details := map[string]any{"stackId": stack.ID, "version": stack.VersionNumber, "deployRequested": deploy}
+	if deploy {
+		details["deploymentId"] = deployment.ID
+		details["reused"] = !deploymentCreated
+	}
 	s.writeAudit(r.Context(), principal.ID, "docker.stack.create", stack.Key, details)
-	output := map[string]any{
+	if deploy {
+		output := queuedDeploymentResponse(deployment, deploymentCreated, platformi18n.Text(r, "stack.deploymentQueued"))
+		output["id"], output["key"], output["version"] = stack.ID, stack.Key, stack.VersionNumber
+		output["deployed"] = false
+		return httpx.JSON(w, http.StatusAccepted, output)
+	}
+	return httpx.JSON(w, http.StatusCreated, map[string]any{
 		"ok": true, "id": stack.ID, "key": stack.Key, "version": stack.VersionNumber,
-		"deployed": deploy, "message": map[bool]string{true: platformi18n.Text(r, "stack.createDeployed"), false: platformi18n.Text(r, "stack.createSaved")}[deploy],
-		"messageKey": map[bool]string{true: "stack.createDeployed", false: "stack.createSaved"}[deploy],
-	}
-	if operation != "" {
-		output["output"] = operation
-	}
-	return httpx.JSON(w, http.StatusCreated, output)
+		"deployed": false, "message": platformi18n.Text(r, "stack.createSaved"), "messageKey": "stack.createSaved",
+	})
 }
 
 func (s *Service) update(w http.ResponseWriter, r *http.Request) error {
@@ -95,26 +95,28 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request) error {
 	if !updated {
 		return httpx.NotFound(platformi18n.Text(r, "stack.notFound"))
 	}
+	var deployment Deployment
+	deploymentCreated := false
 	if deploy {
-		if _, err := s.compose.Materialize(r.Context(), stack.Key, stack.ComposeYAML, stack.Environment, stack.Secrets); err != nil {
-			return composeError(r, http.StatusInternalServerError, err)
-		}
-		if _, err := s.compose.Action(r.Context(), stack.Key, "start"); err != nil {
-			return composeError(r, http.StatusBadGateway, err)
-		}
-		if err := s.repository.MarkDeployed(r.Context(), stack.ID, stack.CurrentVersionID); err != nil {
-			return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
+		deployment, deploymentCreated, err = s.enqueueDeployment(r, stack, "update", principal.ID)
+		if err != nil {
+			return err
 		}
 	}
-	details := map[string]any{"stackId": stack.ID, "version": stack.VersionNumber, "deployed": deploy}
+	details := map[string]any{"stackId": stack.ID, "version": stack.VersionNumber, "deployRequested": deploy}
+	if deploy {
+		details["deploymentId"] = deployment.ID
+		details["reused"] = !deploymentCreated
+	}
 	s.writeAudit(r.Context(), principal.ID, "docker.stack.version.create", stack.Key, details)
-	messageKey := "stack.updateSaved"
 	if deploy {
-		messageKey = "stack.updateDeployed"
+		output := queuedDeploymentResponse(deployment, deploymentCreated, platformi18n.Text(r, "stack.deploymentQueued"))
+		output["id"], output["version"], output["deployed"] = stack.ID, stack.VersionNumber, false
+		return httpx.JSON(w, http.StatusAccepted, output)
 	}
-	message := platformi18n.Text(r, messageKey)
 	return httpx.OK(w, map[string]any{
-		"ok": true, "id": stack.ID, "version": stack.VersionNumber, "deployed": deploy, "message": message, "messageKey": messageKey,
+		"ok": true, "id": stack.ID, "version": stack.VersionNumber, "deployed": false,
+		"message": platformi18n.Text(r, "stack.updateSaved"), "messageKey": "stack.updateSaved",
 	})
 }
 
@@ -138,19 +140,19 @@ func (s *Service) action(w http.ResponseWriter, r *http.Request) error {
 	if !ok {
 		return notFoundStack(r)
 	}
-	if action == "start" || action == "rebuild" || action == "redeploy" {
-		if _, err := s.compose.Materialize(r.Context(), stack.Key, stack.ComposeYAML, stack.Environment, stack.Secrets); err != nil {
-			return composeError(r, http.StatusInternalServerError, err)
+	if trackedDeploymentAction(action) {
+		deployment, created, err := s.enqueueDeployment(r, stack, action, principal.ID)
+		if err != nil {
+			return err
 		}
+		details := operationDetails(stack, action)
+		details["deploymentId"], details["reused"] = deployment.ID, !created
+		s.writeAudit(r.Context(), principal.ID, "docker.stack."+action, stack.Key, details)
+		return httpx.JSON(w, http.StatusAccepted, queuedDeploymentResponse(deployment, created, platformi18n.Text(r, "stack.deploymentQueued")))
 	}
 	output, err := s.compose.Action(r.Context(), stack.Key, action)
 	if err != nil {
 		return composeError(r, http.StatusBadGateway, err)
-	}
-	if action == "start" || action == "rebuild" || action == "redeploy" {
-		if err := s.repository.MarkDeployed(r.Context(), stack.ID, stack.CurrentVersionID); err != nil {
-			return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
-		}
 	}
 	s.writeAudit(r.Context(), principal.ID, "docker.stack."+action, stack.Key, operationDetails(stack, action))
 	return httpx.OK(w, map[string]any{
@@ -189,24 +191,28 @@ func (s *Service) rollback(w http.ResponseWriter, r *http.Request) error {
 	if !ok {
 		return httpx.NotFound(platformi18n.Text(r, "stack.versionNotFound"))
 	}
+	var deployment Deployment
+	deploymentCreated := false
 	if deploy {
-		if _, err := s.compose.Materialize(r.Context(), stack.Key, stack.ComposeYAML, stack.Environment, stack.Secrets); err != nil {
-			return composeError(r, http.StatusInternalServerError, err)
-		}
-		if _, err := s.compose.Action(r.Context(), stack.Key, "start"); err != nil {
-			return composeError(r, http.StatusBadGateway, err)
-		}
-		if err := s.repository.MarkDeployed(r.Context(), stack.ID, stack.CurrentVersionID); err != nil {
-			return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
+		deployment, deploymentCreated, err = s.enqueueDeployment(r, stack, "rollback", principal.ID)
+		if err != nil {
+			return err
 		}
 	}
-	details := map[string]any{"stackId": stack.ID, "version": stack.VersionNumber, "deployed": deploy}
+	details := map[string]any{"stackId": stack.ID, "version": stack.VersionNumber, "deployRequested": deploy}
+	if deploy {
+		details["deploymentId"], details["reused"] = deployment.ID, !deploymentCreated
+	}
 	s.writeAudit(r.Context(), principal.ID, "docker.stack.rollback", stack.Key, details)
-	messageKey := "stack.rollbackSelected"
 	if deploy {
-		messageKey = "stack.rollbackDeployed"
+		output := queuedDeploymentResponse(deployment, deploymentCreated, platformi18n.Text(r, "stack.deploymentQueued"))
+		output["version"], output["deployed"] = stack.VersionNumber, false
+		return httpx.JSON(w, http.StatusAccepted, output)
 	}
-	return httpx.OK(w, map[string]any{"ok": true, "version": stack.VersionNumber, "deployed": deploy, "message": platformi18n.Text(r, messageKey), "messageKey": messageKey})
+	return httpx.OK(w, map[string]any{
+		"ok": true, "version": stack.VersionNumber, "deployed": false,
+		"message": platformi18n.Text(r, "stack.rollbackSelected"), "messageKey": "stack.rollbackSelected",
+	})
 }
 
 func (s *Service) delete(w http.ResponseWriter, r *http.Request) error {
@@ -224,6 +230,13 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request) error {
 	}
 	if !ok {
 		return notFoundStack(r)
+	}
+	active, err := s.repository.HasActiveDeployment(r.Context(), stack.ID)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
+	if active {
+		return httpx.Conflict(platformi18n.Text(r, "stack.deploymentActive"))
 	}
 	if stack.DeployedVersionID != 0 {
 		if _, err := s.compose.Action(r.Context(), stack.Key, "down"); err != nil {

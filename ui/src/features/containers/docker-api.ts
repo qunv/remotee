@@ -65,6 +65,34 @@ export interface StackVersion {
   deployed: boolean;
 }
 
+export type StackDeploymentStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+
+export interface StackDeployment {
+  id: number;
+  stackId: number;
+  versionId: number;
+  version: number;
+  parentDeploymentId: number;
+  attempt: number;
+  action: string;
+  status: StackDeploymentStatus;
+  output: string;
+  errorMessage: string;
+  actor: string;
+  startedAt: string;
+  claimedAt: string;
+  finishedAt: string;
+  cancelRequestedAt: string;
+  durationMs: number;
+  cancellable: boolean;
+  retryable: boolean;
+}
+
+export interface StackDeploymentsResponse {
+  items: StackDeployment[];
+  limit: number;
+}
+
 export interface StackDetail {
   id: number;
   key: string;
@@ -113,6 +141,10 @@ export interface DockerMutationResponse {
   deployed?: boolean;
   started?: boolean;
   startRequested?: boolean;
+  queued?: boolean;
+  deploymentId?: number;
+  deploymentStatus?: StackDeploymentStatus;
+  reused?: boolean;
 }
 
 export interface StackLogsResponse {
@@ -180,6 +212,9 @@ export interface ImageListResponse {
 export const dockerApi = {
   stacks: () => apiRequest<StackListResponse>('/api/docker/stacks'),
   stack: (id: number) => apiRequest<StackDetail>(`/api/docker/stacks/${id}`),
+  stackDeployments: (id: number, limit = 25) => apiRequest<StackDeploymentsResponse>(`/api/docker/stacks/${id}/deployments?limit=${limit}`),
+  cancelStackDeployment: (stackId: number, deploymentId: number) => apiRequest<{ ok: boolean; deployment: StackDeployment; message?: string }>(`/api/docker/stacks/${stackId}/deployments/${deploymentId}/cancel`, { method: 'POST' }),
+  retryStackDeployment: (stackId: number, deploymentId: number) => apiRequest<DockerMutationResponse>(`/api/docker/stacks/${stackId}/deployments/${deploymentId}/retry`, { method: 'POST' }),
   stackLogs: (id: number, tail: number) => apiRequest<StackLogsResponse>(`/api/docker/stacks/${id}/logs?tail=${tail}`),
   createStack: (payload: StackPayload) => apiRequest<DockerMutationResponse>('/api/docker/stacks', { method: 'POST', body: JSON.stringify(payload) }),
   updateStack: (id: number, payload: StackPayload) => apiRequest<DockerMutationResponse>(`/api/docker/stacks/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),

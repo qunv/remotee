@@ -12,7 +12,7 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql"}
+	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql"}
 	if len(entries) != len(wantMigrations) {
 		t.Fatalf("migration files = %#v, want %v", entries, wantMigrations)
 	}
@@ -44,6 +44,28 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	}
 	if regexp.MustCompile(`\b(update|delete\s+from)\s+audit_logs\b`).MatchString(auditRetentionSource) {
 		t.Fatal("audit actor retention migration must not rewrite immutable audit rows")
+	}
+
+	deploymentHistory, err := Migrations.ReadFile("migrations/003_docker_stack_deployments.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deploymentHistorySource := strings.ToLower(string(deploymentHistory))
+	if !strings.Contains(deploymentHistorySource, "create table if not exists docker_stack_deployments") {
+		t.Fatal("deployment history migration must create docker_stack_deployments")
+	}
+	if strings.Contains(deploymentHistorySource, "alter table docker_stack_versions") {
+		t.Fatal("deployment history migration must not rewrite stack version storage")
+	}
+	deploymentQueue, err := Migrations.ReadFile("migrations/004_docker_stack_deployment_queue.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deploymentQueueSource := strings.ToLower(string(deploymentQueue))
+	for _, required := range []string{"alter table docker_stack_deployments", "create table if not exists event_outbox", "idempotency_key", "cancel_requested_at", "status in ('queued', 'running', 'succeeded', 'failed', 'cancelled')"} {
+		if !strings.Contains(deploymentQueueSource, required) {
+			t.Fatalf("deployment queue migration is missing %q", required)
+		}
 	}
 
 	for _, table := range []string{
