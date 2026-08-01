@@ -15,11 +15,12 @@ type deploymentLifecycle struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 
-	deploymentWake chan struct{}
-	outboxWake     chan struct{}
-	automationWake chan struct{}
-	webhookWake    chan struct{}
-	targetWake     chan struct{}
+	deploymentWake   chan struct{}
+	outboxWake       chan struct{}
+	automationWake   chan struct{}
+	webhookWake      chan struct{}
+	notificationWake chan struct{}
+	targetWake       chan struct{}
 
 	activeMu    sync.Mutex
 	active      map[int64]context.CancelFunc
@@ -28,13 +29,14 @@ type deploymentLifecycle struct {
 
 func newDeploymentLifecycle() deploymentLifecycle {
 	return deploymentLifecycle{
-		deploymentWake: make(chan struct{}, 1),
-		outboxWake:     make(chan struct{}, 1),
-		automationWake: make(chan struct{}, 1),
-		webhookWake:    make(chan struct{}, 1),
-		targetWake:     make(chan struct{}, 1),
-		active:         map[int64]context.CancelFunc{},
-		activeTasks:    map[int64]context.CancelFunc{},
+		deploymentWake:   make(chan struct{}, 1),
+		outboxWake:       make(chan struct{}, 1),
+		automationWake:   make(chan struct{}, 1),
+		webhookWake:      make(chan struct{}, 1),
+		notificationWake: make(chan struct{}, 1),
+		targetWake:       make(chan struct{}, 1),
+		active:           map[int64]context.CancelFunc{},
+		activeTasks:      map[int64]context.CancelFunc{},
 	}
 }
 
@@ -69,15 +71,17 @@ func (s *Service) Start(parent context.Context) {
 			go s.deploymentWorker(ctx, worker+1)
 		}
 	}
-	s.lifecycle.wg.Add(4)
+	s.lifecycle.wg.Add(5)
 	go s.outboxWorker(ctx)
 	go s.automationWorker(ctx)
 	go s.webhookDeliveryWorker(ctx)
+	go s.notificationDeliveryWorker(ctx)
 	go s.targetHealthWorker(ctx)
 	s.signalDeployments()
 	s.signalOutbox()
 	s.signalAutomation()
 	s.signalWebhooks()
+	s.signalNotifications()
 	s.signalTargets()
 }
 
@@ -123,6 +127,13 @@ func (s *Service) signalAutomation() {
 func (s *Service) signalWebhooks() {
 	select {
 	case s.lifecycle.webhookWake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Service) signalNotifications() {
+	select {
+	case s.lifecycle.notificationWake <- struct{}{}:
 	default:
 	}
 }
@@ -271,17 +282,27 @@ func (s *Service) publishNextOutboxEvent(ctx context.Context) (bool, error) {
 	if err != nil || !ok {
 		return ok, err
 	}
-	deliveries, prepareErr := s.repository.PrepareWebhookDeliveries(ctx, event)
+	webhookDeliveries, prepareErr := s.repository.PrepareWebhookDeliveries(ctx, event)
+	if prepareErr == nil {
+		var notificationDeliveries int64
+		notificationDeliveries, prepareErr = s.repository.PrepareNotificationDeliveries(ctx, event)
+		if prepareErr == nil {
+			s.logger.Info("domain event", "event_type", event.EventType, "aggregate_type", event.AggregateType,
+				"aggregate_id", event.AggregateID, "schema_version", event.SchemaVersion,
+				"webhook_deliveries", webhookDeliveries, "notification_deliveries", notificationDeliveries,
+				"payload", event.Payload)
+			if webhookDeliveries > 0 {
+				s.signalWebhooks()
+			}
+			if notificationDeliveries > 0 {
+				s.signalNotifications()
+			}
+		}
+	}
 	if prepareErr != nil {
 		delay := time.Duration(1<<min(event.Attempts, 6)) * time.Second
 		_ = s.repository.FailOutboxEvent(context.WithoutCancel(ctx), event.ID, prepareErr, delay)
 		return true, prepareErr
-	}
-	s.logger.Info("domain event", "event_type", event.EventType, "aggregate_type", event.AggregateType,
-		"aggregate_id", event.AggregateID, "schema_version", event.SchemaVersion,
-		"webhook_deliveries", deliveries, "payload", event.Payload)
-	if deliveries > 0 {
-		s.signalWebhooks()
 	}
 	completeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()

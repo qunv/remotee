@@ -56,6 +56,14 @@ func (s *Service) automationDetail(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 	}
+	notificationRoutes, err := s.repository.NotificationRoutes(r.Context(), stackID)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
+	notificationDeliveries, err := s.repository.NotificationDeliveries(r.Context(), stackID, 50)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
 	policy, hasPolicy, err := s.repository.HealthPolicy(r.Context(), stackID)
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
@@ -83,7 +91,9 @@ func (s *Service) automationDetail(w http.ResponseWriter, r *http.Request) error
 	output := map[string]any{
 		"stackId": stack.ID, "stackKey": stack.Key,
 		"source": nil, "webhooks": webhookSubscriptionViews(subscriptions),
-		"deliveries": webhookDeliveryViews(deliveries), "healthPolicy": nil,
+		"deliveries":             webhookDeliveryViews(deliveries),
+		"notificationRoutes":     notificationRouteViews(notificationRoutes),
+		"notificationDeliveries": notificationDeliveryViews(notificationDeliveries), "healthPolicy": nil,
 		"incidents": healthIncidentViews(incidents), "backupSchedules": []map[string]any{},
 		"backupRuns": backupRunViews(runs), "restoreRuns": restoreRunViews(restoreRuns),
 		"restoreDrillPolicies": restoreDrillPolicyViews(drillPolicies),

@@ -12,7 +12,7 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql", "008_external_ecosystem.sql", "009_backup_restore.sql", "010_restore_drills.sql"}
+	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql", "008_external_ecosystem.sql", "009_backup_restore.sql", "010_restore_drills.sql", "011_notification_routing.sql"}
 	if len(entries) != len(wantMigrations) {
 		t.Fatalf("migration files = %#v, want %v", entries, wantMigrations)
 	}
@@ -187,6 +187,23 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	} {
 		if !strings.Contains(drillSource, required) {
 			t.Fatalf("restore drill migration is missing %q", required)
+		}
+	}
+
+	notifications, err := Migrations.ReadFile("migrations/011_notification_routing.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	notificationSource := strings.ToLower(string(notifications))
+	for _, required := range []string{
+		"create table if not exists notification_routes",
+		"create table if not exists notification_deliveries",
+		"provider_kind in ('github','gitlab','registry','s3','slack','telegram','smtp')",
+		"notification_deliveries_pending_idx",
+		"unique(route_id,outbox_event_id)",
+	} {
+		if !strings.Contains(notificationSource, required) {
+			t.Fatalf("notification routing migration is missing %q", required)
 		}
 	}
 

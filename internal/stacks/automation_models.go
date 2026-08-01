@@ -54,6 +54,61 @@ type WebhookSubscription struct {
 	UpdatedAt     string
 }
 
+type NotificationRoute struct {
+	ID            int64
+	ProjectID     int64
+	StackID       int64
+	ProfileID     int64
+	ProfileName   string
+	ProviderKind  string
+	Name          string
+	EventPatterns []string
+	Config        map[string]any
+	Enabled       bool
+	CreatedBy     int64
+	CreatedAt     string
+	UpdatedAt     string
+}
+
+type NotificationDelivery struct {
+	ID                int64
+	RouteID           int64
+	OutboxEventID     int64
+	RouteName         string
+	ProviderKind      string
+	ProfileID         int64
+	ProfileName       string
+	ProfileConfig     map[string]any
+	CredentialsCipher []byte
+	RouteConfig       map[string]any
+	EventType         string
+	AggregateType     string
+	AggregateID       string
+	SchemaVersion     int16
+	Payload           map[string]any
+	ProjectID         int64
+	ProjectKey        string
+	ProjectName       string
+	EnvironmentID     int64
+	EnvironmentKey    string
+	EnvironmentName   string
+	StackID           int64
+	StackKey          string
+	StackName         string
+	ServerID          int64
+	ServerKey         string
+	ServerName        string
+	Status            string
+	Attempts          int
+	ResponseStatus    int
+	ResponseBody      string
+	ProviderMessageID string
+	LastError         string
+	OccurredAt        string
+	CreatedAt         string
+	DeliveredAt       string
+}
+
 type WebhookDelivery struct {
 	ID              int64
 	APIVersion      string

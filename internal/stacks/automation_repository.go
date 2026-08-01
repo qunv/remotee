@@ -25,6 +25,11 @@ UPDATE webhook_deliveries SET status='failed',claimed_at=NULL,available_at=NOW()
 WHERE status='sending'`); err != nil {
 		return err
 	}
+	if _, err := tx.Exec(ctx, `
+UPDATE notification_deliveries SET status='failed',claimed_at=NULL,available_at=NOW(),last_error='Remotee restarted during delivery.'
+WHERE status='sending'`); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE stack_health_policies SET claimed_at=NULL,next_check_at=LEAST(next_check_at,NOW()) WHERE claimed_at IS NOT NULL`); err != nil {
 		return err
 	}

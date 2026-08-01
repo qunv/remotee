@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -203,6 +205,35 @@ func integrationString(config map[string]any, key string) string {
 	return strings.TrimSpace(value)
 }
 
+func integrationIntValue(config map[string]any, key string) (int, bool) {
+	switch value := config[key].(type) {
+	case float64:
+		if value == float64(int(value)) && value >= 1 && value <= 65535 {
+			return int(value), true
+		}
+	case int:
+		if value >= 1 && value <= 65535 {
+			return value, true
+		}
+	case json.Number:
+		if parsed, err := strconv.Atoi(value.String()); err == nil && parsed >= 1 && parsed <= 65535 {
+			return parsed, true
+		}
+	case string:
+		if parsed, err := strconv.Atoi(strings.TrimSpace(value)); err == nil && parsed >= 1 && parsed <= 65535 {
+			return parsed, true
+		}
+	}
+	return 0, false
+}
+
+func integrationInt(config map[string]any, key string, fallback int) int {
+	if value, ok := integrationIntValue(config, key); ok {
+		return value
+	}
+	return fallback
+}
+
 func integrationConfigContainsSecret(value any) bool {
 	sensitive := []string{"password", "secret", "token", "privatekey", "accesskey", "credential"}
 	switch current := value.(type) {
@@ -288,6 +319,59 @@ func validateIntegrationProfile(input integrationProfileInput, creating bool) (i
 		}
 		if creating && (strings.TrimSpace(input.Credentials["accessKey"]) == "" || strings.TrimSpace(input.Credentials["secretKey"]) == "") {
 			return input, fmt.Errorf("object storage accessKey and secretKey are required")
+		}
+	case "slack":
+		webhookURL := strings.TrimSpace(input.Credentials["webhookUrl"])
+		if creating && webhookURL == "" {
+			return input, fmt.Errorf("Slack webhookUrl is required")
+		}
+		if webhookURL != "" && validateAutomationURL(webhookURL, true) != nil {
+			return input, fmt.Errorf("Slack webhookUrl is invalid")
+		}
+		if len(integrationString(input.Config, "username")) > 80 || len(integrationString(input.Config, "iconEmoji")) > 80 {
+			return input, fmt.Errorf("Slack display configuration is invalid")
+		}
+	case "telegram":
+		apiBase := integrationString(input.Config, "apiBaseUrl")
+		if apiBase == "" {
+			apiBase = "https://api.telegram.org"
+			input.Config["apiBaseUrl"] = apiBase
+		}
+		if validateAutomationURL(apiBase, true) != nil {
+			return input, fmt.Errorf("Telegram apiBaseUrl is invalid")
+		}
+		if creating && strings.TrimSpace(input.Credentials["botToken"]) == "" {
+			return input, fmt.Errorf("Telegram botToken is required")
+		}
+		if len(integrationString(input.Config, "defaultChatId")) > 128 {
+			return input, fmt.Errorf("Telegram defaultChatId is invalid")
+		}
+	case "smtp":
+		host := integrationString(input.Config, "host")
+		port, validPort := integrationIntValue(input.Config, "port")
+		if _, configured := input.Config["port"]; !configured {
+			port, validPort = 587, true
+		}
+		fromAddress := integrationString(input.Config, "fromAddress")
+		fromName := integrationString(input.Config, "fromName")
+		encryption := strings.ToLower(integrationString(input.Config, "encryption"))
+		if encryption == "" {
+			encryption = "starttls"
+			input.Config["encryption"] = encryption
+		}
+		input.Config["port"] = port
+		parsedFrom, parseErr := mail.ParseAddress(fromAddress)
+		if host == "" || len(host) > 253 || strings.ContainsAny(host, " /\\\t\r\n@") ||
+			!validPort || parseErr != nil || parsedFrom.Address != fromAddress ||
+			len(fromName) > 100 || (encryption != "tls" && encryption != "starttls" && encryption != "none") {
+			return input, fmt.Errorf("SMTP host, port, sender, or encryption is invalid")
+		}
+		if ip := net.ParseIP(host); ip != nil && forbiddenAutomationIP(ip) {
+			return input, fmt.Errorf("SMTP host is forbidden")
+		}
+		username, password := strings.TrimSpace(input.Credentials["username"]), input.Credentials["password"]
+		if (username == "") != (password == "") {
+			return input, fmt.Errorf("SMTP username and password must be configured together")
 		}
 	default:
 		return input, fmt.Errorf("provider kind is invalid")

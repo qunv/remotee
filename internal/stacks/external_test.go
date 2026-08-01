@@ -14,6 +14,9 @@ func TestValidateIntegrationProfiles(t *testing.T) {
 		{Key: "gitlab-prod", Name: "GitLab production", Kind: "gitlab", Config: map[string]any{"baseUrl": "https://gitlab.com", "applicationId": "123", "redirectUri": "https://remotee.example.com/api/integrations/callback/gitlab"}, Credentials: map[string]string{"applicationSecret": "secret"}},
 		{Key: "registry-prod", Name: "Registry production", Kind: "registry", Config: map[string]any{"endpoint": "https://registry.example.com"}, Credentials: map[string]string{"token": "secret"}},
 		{Key: "s3-prod", Name: "S3 production", Kind: "s3", Config: map[string]any{"endpoint": "https://s3.example.com", "bucket": "backups", "region": "us-east-1"}, Credentials: map[string]string{"accessKey": "key", "secretKey": "secret"}},
+		{Key: "slack-ops", Name: "Slack operations", Kind: "slack", Config: map[string]any{"username": "Remotee"}, Credentials: map[string]string{"webhookUrl": "https://hooks.slack.com/services/example"}},
+		{Key: "telegram-ops", Name: "Telegram operations", Kind: "telegram", Config: map[string]any{"defaultChatId": "-1001234567890"}, Credentials: map[string]string{"botToken": "123456:token"}},
+		{Key: "smtp-ops", Name: "SMTP operations", Kind: "smtp", Config: map[string]any{"host": "smtp.example.com", "port": 587, "fromAddress": "remotee@example.com", "fromName": "Remotee", "encryption": "starttls"}, Credentials: map[string]string{"username": "remotee", "password": "secret"}},
 	}
 	for _, input := range tests {
 		if _, err := validateIntegrationProfile(input, true); err != nil {
@@ -26,6 +29,9 @@ func TestValidateIntegrationProfiles(t *testing.T) {
 		{Key: "s3-bad", Name: "bad", Kind: "s3", Config: map[string]any{"endpoint": "https://s3.example.com", "bucket": ""}, Credentials: map[string]string{"accessKey": "x", "secretKey": "y"}},
 		{Key: "shell", Name: "bad", Kind: "ssh", Config: map[string]any{}, Credentials: map[string]string{"password": "x"}},
 		{Key: "leaky", Name: "bad", Kind: "registry", Config: map[string]any{"endpoint": "https://registry.example.com", "nested": map[string]any{"accessToken": "must-not-be-returned"}}, Credentials: map[string]string{"token": "x"}},
+		{Key: "slack-bad", Name: "bad", Kind: "slack", Config: map[string]any{}, Credentials: map[string]string{"webhookUrl": "http://8.8.8.8/hook"}},
+		{Key: "telegram-bad", Name: "bad", Kind: "telegram", Config: map[string]any{"apiBaseUrl": "file:///tmp"}, Credentials: map[string]string{"botToken": "x"}},
+		{Key: "smtp-bad", Name: "bad", Kind: "smtp", Config: map[string]any{"host": "smtp.example.com", "port": 70000, "fromAddress": "bad", "encryption": "plaintext"}, Credentials: map[string]string{}},
 	}
 	for _, input := range invalid {
 		if _, err := validateIntegrationProfile(input, true); err == nil {

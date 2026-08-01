@@ -212,6 +212,49 @@ func (s *Service) processNextRestoreRun(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
+func (s *Service) notificationDeliveryWorker(ctx context.Context) {
+	defer s.lifecycle.wg.Done()
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		processed, err := s.processNextNotificationDelivery(ctx)
+		if err != nil && !errors.Is(err, context.Canceled) {
+			s.logger.Error("deliver routed notification", "error", err)
+		}
+		if processed {
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.lifecycle.notificationWake:
+		case <-ticker.C:
+		}
+	}
+}
+
+func (s *Service) processNextNotificationDelivery(ctx context.Context) (bool, error) {
+	item, ok, err := s.repository.ClaimNotificationDelivery(ctx)
+	if err != nil || !ok {
+		return ok, err
+	}
+	deliveryCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	status, body, messageID, deliveryErr := s.deliverNotification(deliveryCtx, item)
+	cancel()
+	finishCtx, finishCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer finishCancel()
+	body = truncateRunes(body, 8192)
+	messageID = truncateRunes(messageID, 255)
+	if deliveryErr == nil {
+		return true, s.repository.CompleteNotificationDelivery(finishCtx, item.ID, status, body, messageID)
+	}
+	delay := time.Duration(1<<min(item.Attempts, 6)) * time.Second
+	if err := s.repository.FailNotificationDelivery(finishCtx, item.ID, status, body, deliveryErr, delay); err != nil {
+		return true, err
+	}
+	return true, deliveryErr
+}
+
 func (s *Service) webhookDeliveryWorker(ctx context.Context) {
 	defer s.lifecycle.wg.Done()
 	ticker := time.NewTicker(2 * time.Second)
