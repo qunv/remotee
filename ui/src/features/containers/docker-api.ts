@@ -342,6 +342,35 @@ export interface StackBackupRun {
   finishedAt: string;
 }
 
+export interface StackRestoreRun {
+  id: number;
+  backupRunId: number;
+  scheduleId: number;
+  stackId: number;
+  mode: 'restore' | 'drill';
+  targetDatabaseName: string;
+  status: string;
+  expectedChecksumSha256: string;
+  actualChecksumSha256: string;
+  output: string;
+  errorMessage: string;
+  requestedBy: number;
+  startedAt: string;
+  finishedAt: string;
+}
+
+export interface StackRestoreDrillPolicy {
+  id: number;
+  scheduleId: number;
+  stackId: number;
+  intervalMinutes: number;
+  enabled: boolean;
+  nextRunAt: string;
+  lastRunAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CatalogTemplate {
   slug: string;
   name: string;
@@ -468,6 +497,8 @@ export interface StackAutomationDetail {
   incidents: StackHealthIncident[];
   backupSchedules: StackBackupSchedule[];
   backupRuns: StackBackupRun[];
+  restoreRuns: StackRestoreRun[];
+  restoreDrillPolicies: StackRestoreDrillPolicy[];
 }
 
 export interface StackDetail {
@@ -620,6 +651,9 @@ export const dockerApi = {
   createStackBackup: (id: number, payload: Omit<StackBackupSchedule, 'id' | 'stackId' | 'nextRunAt' | 'lastRunAt'>) => apiRequest<{ ok: boolean; backupSchedule: StackBackupSchedule }>(`/api/docker/stacks/${id}/automation/backups`, { method: 'POST', body: JSON.stringify(payload) }),
   deleteStackBackup: (stackId: number, scheduleId: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${stackId}/automation/backups/${scheduleId}`, { method: 'DELETE' }),
   runStackBackup: (stackId: number, scheduleId: number) => apiRequest<{ ok: boolean; runId: number; status: string }>(`/api/docker/stacks/${stackId}/automation/backups/${scheduleId}/run`, { method: 'POST' }),
+  restoreStackBackup: (stackId: number, scheduleId: number, runId: number, confirmation: string) => apiRequest<{ ok: boolean; restoreRunId: number; status: string; targetDatabaseName: string }>(`/api/docker/stacks/${stackId}/automation/backups/${scheduleId}/runs/${runId}/restore`, { method: 'POST', body: JSON.stringify({ confirmation }) }),
+  drillStackBackup: (stackId: number, scheduleId: number, runId: number) => apiRequest<{ ok: boolean; restoreRunId: number; status: string; targetDatabaseName: string; mode: 'drill' }>(`/api/docker/stacks/${stackId}/automation/backups/${scheduleId}/runs/${runId}/drill`, { method: 'POST' }),
+  saveStackRestoreDrillPolicy: (stackId: number, scheduleId: number, payload: { intervalMinutes: number; enabled: boolean }) => apiRequest<{ ok: boolean; restoreDrillPolicy: StackRestoreDrillPolicy }>(`/api/docker/stacks/${stackId}/automation/backups/${scheduleId}/drill-policy`, { method: 'PUT', body: JSON.stringify(payload) }),
   stackDeveloper: (id: number) => apiRequest<StackDeveloperDetail>(`/api/docker/stacks/${id}/developer`),
   createStackTask: (stackId: number, payload: { name: string; serviceName: string; command: string[]; cronExpression: string; timezone: string; timeoutSeconds: number; enabled: boolean }) => apiRequest<{ ok: boolean; task: StackScheduledTask }>(`/api/docker/stacks/${stackId}/developer/tasks`, { method: 'POST', body: JSON.stringify(payload) }),
   deleteStackTask: (stackId: number, taskId: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${stackId}/developer/tasks/${taskId}`, { method: 'DELETE' }),

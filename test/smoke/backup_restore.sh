@@ -44,7 +44,15 @@ REMOTEE_DATABASE_NAME="$database" \
 REMOTEE_WORKSPACE_ROOT="$workspace" \
   ./tools/backup-remotee.sh "$backup" >/dev/null
 
-# Corrupt both targets, then prove restore reverts them from the verified bundle.
+# First prove the verified bundle restores into an isolated database and is
+# cleaned up without mutating the live smoke database or Private Drive state.
+REMOTEE_DRILL_CONFIRM=DRILL \
+REMOTEE_POSTGRES_CONTAINER="$postgres_container" \
+REMOTEE_DATABASE_USER="$user" \
+REMOTEE_DATABASE_NAME="$database" \
+  ./tools/restore-drill-remotee.sh "$backup" >/dev/null
+
+# Corrupt both targets, then prove destructive restore reverts them from the verified bundle.
 docker exec "$postgres_container" psql -v ON_ERROR_STOP=1 -U "$user" -d "$database" -c \
   "UPDATE server_settings SET value='{\"value\":\"after\"}'::jsonb WHERE setting_key='backup-smoke'" >/dev/null
 printf '{"version":1,"backupSmoke":"after"}\n' >"$state"
@@ -65,4 +73,4 @@ python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["backupSmoke"]=
   sha256sum --check --strict checksums.sha256 >/dev/null
 )
 
-printf 'backup/restore smoke passed: database=%s state=restored checksums=valid\n' "$database"
+printf 'backup/restore/drill smoke passed: database=%s state=restored checksums=valid isolated_drill=passed\n' "$database"

@@ -120,7 +120,25 @@ Luồng deploy cố định:
 
 Release Compose không có trường `build:`; production deploy không thể rebuild source tại chỗ.
 
-## 5. Verify và observation window
+## 5. Backup restore và restore drill
+
+Trước change window, backup gần nhất phải có restore drill pass; việc `pg_dump` thành công một mình không chứng minh artifact restore được.
+
+```bash
+REMOTEE_DRILL_CONFIRM=DRILL \
+REMOTEE_POSTGRES_CONTAINER="$REMOTEE_POSTGRES_CONTAINER" \
+REMOTEE_DATABASE_USER="$REMOTEE_DATABASE_USER" \
+REMOTEE_DATABASE_NAME="$REMOTEE_DATABASE_NAME" \
+./tools/restore-drill-remotee.sh /secure/backups/remotee/<timestamp>
+```
+
+Drill kiểm checksum, restore PostgreSQL bundle vào database tạm, xác minh migration/core tables và drop target. Database user production phải có quyền tạo/drop database tạm hoặc operator phải dùng một credential drill riêng có phạm vi phù hợp. Drill không sửa live PostgreSQL hoặc `.private-drive/state.json`.
+
+Resource backup trong Stack Automation hỗ trợ verified restore và manual/scheduled isolated drill cho PostgreSQL, MySQL/MariaDB và MongoDB. Bật weekly drill sau khi schedule có backup thành công, route `backup.restore.*` và `backup.drill.*` qua webhook, rồi theo dõi history cho checksum, output và cleanup failure.
+
+Restore production thật phải dừng app trước và cần explicit `REMOTEE_RESTORE_CONFIRM=RESTORE`. Runbook đầy đủ nằm tại [BACKUP_RESTORE.md](BACKUP_RESTORE.md).
+
+## 6. Verify và observation window
 
 Có thể chạy verifier riêng:
 
@@ -141,7 +159,7 @@ Observation gate ghi health latency, runtime commit, app/proxy/Office-worker hea
 
 Ngoài gate tự động, theo dõi reverse proxy/TLS, PostgreSQL saturation, Samba latency, disk usage, Office Preview/archive failures, rate-limit spikes và phản hồi người dùng.
 
-## 6. Rollback readiness
+## 7. Rollback readiness
 
 Không xóa C++ source hoặc rollback image trong observation window. Trước change window:
 

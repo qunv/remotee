@@ -18,7 +18,7 @@ Native Go hiện gồm:
 - File Requests với password, sender metadata, extension/size quotas và submission history;
 - managed ZIP archive jobs, cancellation, TTL cleanup và drag-download;
 - Office Preview qua isolated LibreOffice worker, cache revision và resource limits;
-- Docker stacks, version/rollback, hàng đợi deployment bền vững có idempotency/cancel/retry, Git push trigger, webhook delivery, health incidents, logical database backups, transactional outbox và Compose lifecycle qua Docker API proxy kiểm tra endpoint lẫn mutation body;
+- Docker stacks, version/rollback, hàng đợi deployment bền vững có idempotency/cancel/retry, Git push trigger, webhook delivery, health incidents, logical database backups, verified restore, scheduled isolated restore drills, transactional outbox và Compose lifecycle qua Docker API proxy kiểm tra endpoint lẫn mutation body;
 - project/environment ownership, resource-scoped RBAC, Remotee Agent multi-server target, preview environments và one-time audited container terminal;
 - external API `/api/v1`, project/stack-scoped tokens, signed versioned webhooks, encrypted GitHub/GitLab/registry/S3 profiles và safe MCP `/api/mcp/v1` chỉ expose high-level deployment operations;
 - build/release metadata, authenticated Prometheus metrics và admin operations snapshot;
@@ -49,6 +49,7 @@ Tài liệu:
 - [UI concept và component rules](docs/UI_CONCEPT.md)
 - [Cutover, validation và rollback](docs/CUTOVER.md)
 - [Production deployment](docs/PRODUCTION_DEPLOYMENT.md)
+- [Backup, restore và restore drill](docs/BACKUP_RESTORE.md)
 - [Release validation evidence](docs/RELEASE_VALIDATION.md)
 
 ## Chạy độc lập
@@ -136,7 +137,8 @@ make external-ecosystem-smoke
 make rate-limit-smoke
 make http-limit-smoke
 make restart-smoke
-make backup-restore-smoke
+make backup-restore-smoke       # verified bundle, isolated drill, destructive restore and state verification
+REMOTEE_DRILL_CONFIRM=DRILL BACKUP_DIR=/secure/backups/remotee/<timestamp> make restore-drill
 RELEASE_MANIFEST=releases/<remotee-release>/release.json make deployment-rehearsal
 ```
 

@@ -1,4 +1,4 @@
-.PHONY: up down logs build release-build ps local-up local-down ui-install ui-dev ui-typecheck ui-build ui-check ui-shell-smoke ui-files-smoke ui-file-mutations-smoke ui-chat-smoke ui-members-smoke ui-profile-smoke ui-access-smoke ui-activity-smoke ui-settings-smoke ui-security-smoke go-test go-race compose-check smoke sharing-smoke file-request-smoke archive-smoke office-preview-smoke stacks-smoke automation-smoke developer-platform-smoke scale-out-smoke external-ecosystem-smoke observability-smoke docker-proxy-smoke migration-smoke restart-smoke rate-limit-smoke http-limit-smoke backup-restore-smoke production-soak-smoke rollback-drill-smoke release-freeze production-preflight production-deploy production-verify production-observe deployment-rehearsal standalone-check full-gate
+.PHONY: up down logs build release-build ps local-up local-down ui-install ui-dev ui-typecheck ui-build ui-check ui-shell-smoke ui-files-smoke ui-file-mutations-smoke ui-chat-smoke ui-members-smoke ui-profile-smoke ui-access-smoke ui-activity-smoke ui-settings-smoke ui-security-smoke go-test go-race compose-check smoke sharing-smoke file-request-smoke archive-smoke office-preview-smoke stacks-smoke automation-smoke developer-platform-smoke scale-out-smoke external-ecosystem-smoke observability-smoke docker-proxy-smoke migration-smoke restart-smoke rate-limit-smoke http-limit-smoke backup-restore-smoke restore-drill production-soak-smoke rollback-drill-smoke release-freeze production-preflight production-deploy production-verify production-observe deployment-rehearsal standalone-check full-gate
 
 up:
 	docker compose up -d --build --remove-orphans
@@ -154,6 +154,9 @@ http-limit-smoke:
 
 backup-restore-smoke:
 	test/smoke/backup_restore.sh
+
+restore-drill:
+	./tools/restore-drill-remotee.sh $${BACKUP_DIR:?set BACKUP_DIR to a Remotee backup bundle}
 
 stacks-smoke:
 	APP_BASE_URL=$${APP_BASE_URL:-http://127.0.0.1:8080} bash test/smoke/stacks.sh

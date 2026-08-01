@@ -245,6 +245,18 @@ body.react-domain-modal-open { overflow:hidden; }
 .stack-automation-row small { display:block; margin-top:2px; color:var(--muted); font-size:8px; overflow-wrap:anywhere; }
 .stack-automation-row .icon-button svg { width:13px; height:13px; }
 .stack-row-actions { display:flex; align-items:center; gap:4px; }
+.stack-backup-schedule { display:grid; gap:5px; }
+.stack-backup-drill-policy { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-left:12px; padding:8px 9px; border:1px dashed var(--line); border-radius:8px; background:color-mix(in srgb,var(--primary) 3%,var(--surface)); }
+.stack-backup-drill-policy>div:first-child { display:flex; min-width:0; align-items:flex-start; gap:7px; }
+.stack-backup-drill-policy>div:first-child>svg { width:14px; height:14px; flex:0 0 auto; color:var(--primary); }
+.stack-backup-drill-policy strong,.stack-backup-drill-policy small { display:block; }
+.stack-backup-drill-policy strong { color:var(--ink-soft); font-size:8px; }
+.stack-backup-drill-policy small { margin-top:2px; color:var(--muted); font-size:7px; }
+.stack-backup-drill-controls,.stack-backup-run-actions { display:flex; flex:0 0 auto; align-items:center; gap:6px; }
+.stack-backup-drill-controls label { display:grid; gap:2px; color:var(--muted); font-size:7px; font-weight:700; }
+.stack-backup-drill-controls input { width:92px; min-height:28px; }
+.stack-backup-drill-controls .stack-automation-toggle { padding-top:12px; }
+.stack-backup-run-actions .button svg { width:12px; height:12px; }
 .stack-automation-state { flex:0 0 auto; padding:3px 6px; border-radius:999px; color:var(--muted); background:var(--surface); font-size:7px; font-weight:800; text-transform:uppercase; }
 .stack-automation-state.is-succeeded,.stack-automation-state.is-resolved { color:var(--success); background:var(--success-soft); }
 .stack-automation-state.is-failed,.stack-automation-state.is-dead,.stack-automation-state.is-open { color:var(--danger); background:color-mix(in srgb,var(--danger) 10%,transparent); }
