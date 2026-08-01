@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Box, Copy, Database, Layers3, Server, X } from 'lucide-react';
+import { Box, ChevronDown, Copy, Database, Layers3, Rocket, Server, X } from 'lucide-react';
 import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
 import { dockerApi, type CatalogTemplate } from './docker-api';
 import { toast } from './docker-ui';
@@ -14,10 +14,29 @@ export function StackCatalogSection({ canOperate, onInstalled }: Props) {
   const { tx } = useStandaloneI18n();
   const query = useQuery({ queryKey: ['docker', 'catalog'], queryFn: dockerApi.catalog });
   const [selected, setSelected] = useState<CatalogTemplate | null>(null);
-  return <section className="stack-catalog-section"><header className="stack-stage-heading"><div><p className="eyebrow">SERVICE CATALOG</p><h3>{tx('docker.oneClickServices', 'Dịch vụ một chạm có version', 'Versioned one-click services')}</h3></div><span className="stack-stage-hint">{query.data ? `${query.data.items.length} templates · manifest v${query.data.version}` : tx('common.loading', 'Đang tải…', 'Loading…')}</span></header>
-    <div className="stack-catalog-grid">{query.data?.items.map((item) => <button className="stack-catalog-item" type="button" key={item.slug} onClick={() => setSelected(item)} disabled={!canOperate}><span><CatalogIcon category={item.category} /></span><div><strong>{item.name}</strong><small>{item.category} · {item.version}</small><p>{item.description}</p></div></button>)}</div>
+  const templateSummary = query.data
+    ? `${query.data.items.length} templates · manifest v${query.data.version}`
+    : tx('common.loading', 'Đang tải…', 'Loading…');
+
+  return <details className="stack-catalog-section">
+    <summary className="stack-catalog-summary">
+      <span className="stack-disclosure-icon"><Rocket /></span>
+      <span className="stack-disclosure-copy">
+        <strong>{tx('docker.oneClickServices', 'Cài nhanh từ Service Catalog', 'Quick install from Service Catalog')}</strong>
+        <small>{tx('docker.catalogDisclosureDetail', 'Mở khi cần tạo ứng dụng từ template có version.', 'Open when you need a versioned application template.')}</small>
+      </span>
+      <span className="stack-disclosure-meta">{templateSummary}</span>
+      <ChevronDown className="stack-disclosure-chevron" />
+    </summary>
+    <div className="stack-catalog-content">
+      {query.error ? <div className="notice">{query.error instanceof Error ? query.error.message : String(query.error)}</div> : null}
+      <div className="stack-catalog-grid">{query.data?.items.map((item) => <button className="stack-catalog-item" type="button" key={item.slug} onClick={() => setSelected(item)} disabled={!canOperate}>
+        <span><CatalogIcon category={item.category} /></span>
+        <div><strong>{item.name}</strong><small>{item.category} · {item.version}</small><p>{item.description}</p></div>
+      </button>)}</div>
+    </div>
     {selected ? <CatalogInstallModal template={selected} onClose={() => setSelected(null)} onInstalled={onInstalled} /> : null}
-  </section>;
+  </details>;
 }
 
 function CatalogInstallModal({ template, onClose, onInstalled }: { template: CatalogTemplate; onClose: () => void; onInstalled: (id: number) => Promise<void> }) {
