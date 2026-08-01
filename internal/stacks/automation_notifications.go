@@ -451,9 +451,18 @@ func buildSMTPMessage(from *mail.Address, recipients []mail.Address, subject, te
 }
 
 func sendSMTPMessage(ctx context.Context, host string, port int, encryption, username, password, from string, recipients []string, data []byte) error {
-	address := net.JoinHostPort(host, strconv.Itoa(port))
+	addresses, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil || len(addresses) == 0 {
+		return errors.New("resolve SMTP server failed")
+	}
+	for _, address := range addresses {
+		if forbiddenAutomationIP(address.IP) {
+			return errors.New("SMTP server resolves to a forbidden address")
+		}
+	}
+	dialAddress := net.JoinHostPort(addresses[0].IP.String(), strconv.Itoa(port))
 	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
-	connection, err := dialer.DialContext(ctx, "tcp", address)
+	connection, err := dialer.DialContext(ctx, "tcp", dialAddress)
 	if err != nil {
 		return fmt.Errorf("connect SMTP server: %w", err)
 	}

@@ -10,8 +10,12 @@ sink_dir="$(mktemp -d)"
 cookie_jar="$(mktemp)"
 stack_key="remotee-automation-$(date +%H%M%S)"
 stack_id=""
+notification_profile_ids=""
 
 cleanup() {
+  for profile_id in $notification_profile_ids; do
+    curl -sS --cookie "$cookie_jar" -X DELETE "$base_url/api/v1/projects/default/integrations/$profile_id" >/dev/null 2>&1 || true
+  done
   if [[ -n "$stack_id" ]]; then
     deployments="$(curl -sS --cookie "$cookie_jar" "$base_url/api/docker/stacks/$stack_id/deployments?limit=100" 2>/dev/null || true)"
     python3 - "$deployments" <<'PY' | while read -r deployment_id; do
@@ -158,6 +162,104 @@ PY
 webhook_created="$(curl --fail --silent --show-error --cookie "$cookie_jar" -H 'Content-Type: application/json' --data "$webhook_payload" "$base_url/api/docker/stacks/$stack_id/automation/webhooks")"
 webhook_secret="$(python3 -c 'import json,sys; value=json.load(sys.stdin); assert value["ok"] and value["secret"]; sys.stdout.write(value["secret"])' <<<"$webhook_created")"
 
+slack_profile_payload="$(python3 - "$sink_name" "$stack_key" <<'PY'
+import json,sys
+sys.stdout.write(json.dumps({
+  'key':'automation-slack-'+sys.argv[2],'name':'Automation Slack','kind':'slack',
+  'config':{'username':'Remotee Smoke','iconEmoji':':satellite:'},
+  'credentials':{'webhookUrl':f'http://{sys.argv[1]}:8080/slack-rate-limit'},'enabled':True
+}))
+PY
+)"
+slack_profile_response="$(curl --fail --silent --show-error --cookie "$cookie_jar" -H 'Content-Type: application/json' --data "$slack_profile_payload" "$base_url/api/v1/projects/default/integrations")"
+slack_profile_id="$(python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["data"]["configured"]; sys.stdout.write(str(v["data"]["id"]))' <<<"$slack_profile_response")"
+notification_profile_ids="$notification_profile_ids $slack_profile_id"
+! grep -q 'slack-rate-limit' <<<"$slack_profile_response"
+
+telegram_profile_payload="$(python3 - "$sink_name" "$stack_key" <<'PY'
+import json,sys
+sys.stdout.write(json.dumps({
+  'key':'automation-telegram-'+sys.argv[2],'name':'Automation Telegram','kind':'telegram',
+  'config':{'apiBaseUrl':f'http://{sys.argv[1]}:8080','defaultChatId':'-100123456'},
+  'credentials':{'botToken':'123456:smoke-secret-token'},'enabled':True
+}))
+PY
+)"
+telegram_profile_response="$(curl --fail --silent --show-error --cookie "$cookie_jar" -H 'Content-Type: application/json' --data "$telegram_profile_payload" "$base_url/api/v1/projects/default/integrations")"
+telegram_profile_id="$(python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["data"]["configured"]; sys.stdout.write(str(v["data"]["id"]))' <<<"$telegram_profile_response")"
+notification_profile_ids="$notification_profile_ids $telegram_profile_id"
+! grep -q 'smoke-secret-token' <<<"$telegram_profile_response"
+
+smtp_profile_payload="$(python3 - "$sink_name" "$stack_key" <<'PY'
+import json,sys
+sys.stdout.write(json.dumps({
+  'key':'automation-smtp-'+sys.argv[2],'name':'Automation SMTP','kind':'smtp',
+  'config':{'host':sys.argv[1],'port':2525,'fromAddress':'remotee@example.com','fromName':'Remotee Smoke','encryption':'none'},
+  'credentials':{},'enabled':True
+}))
+PY
+)"
+smtp_profile_response="$(curl --fail --silent --show-error --cookie "$cookie_jar" -H 'Content-Type: application/json' --data "$smtp_profile_payload" "$base_url/api/v1/projects/default/integrations")"
+smtp_profile_id="$(python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["data"]["configured"]; sys.stdout.write(str(v["data"]["id"]))' <<<"$smtp_profile_response")"
+notification_profile_ids="$notification_profile_ids $smtp_profile_id"
+
+slack_route_payload="$(python3 - "$slack_profile_id" <<'PY'
+import json,sys
+sys.stdout.write(json.dumps({
+  'profileId':int(sys.argv[1]),'name':'Slack deployment route','eventPatterns':['deployment.succeeded'],
+  'config':{'channel':'#ops','minimumSeverity':'info','cooldownSeconds':300,
+            'subjectTemplate':'{{event.severity}} · {{event.type}} · {{stack.name}}',
+            'bodyTemplate':'status={{status}} deployment={{deployment.id}} occurred={{event.occurredAt}}'},
+  'enabled':True
+}))
+PY
+)"
+slack_route_response="$(curl --fail --silent --show-error --cookie "$cookie_jar" -H 'Content-Type: application/json' --data "$slack_route_payload" "$base_url/api/docker/stacks/$stack_id/automation/notifications")"
+slack_route_id="$(python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["ok"]; sys.stdout.write(str(v["notificationRoute"]["id"]))' <<<"$slack_route_response")"
+
+telegram_route_payload="$(python3 - "$telegram_profile_id" <<'PY'
+import json,sys
+sys.stdout.write(json.dumps({'profileId':int(sys.argv[1]),'name':'Telegram critical route','eventPatterns':['deployment.succeeded'],'config':{'minimumSeverity':'critical','cooldownSeconds':0},'enabled':True}))
+PY
+)"
+telegram_route_response="$(curl --fail --silent --show-error --cookie "$cookie_jar" -H 'Content-Type: application/json' --data "$telegram_route_payload" "$base_url/api/docker/stacks/$stack_id/automation/notifications")"
+telegram_route_id="$(python3 -c 'import json,sys; sys.stdout.write(str(json.load(sys.stdin)["notificationRoute"]["id"]))' <<<"$telegram_route_response")"
+
+smtp_route_payload="$(python3 - "$smtp_profile_id" <<'PY'
+import json,sys
+sys.stdout.write(json.dumps({'profileId':int(sys.argv[1]),'name':'SMTP backup route','eventPatterns':['backup.succeeded'],'config':{'recipients':['Ops <ops@example.com>'],'minimumSeverity':'info','cooldownSeconds':0},'enabled':True}))
+PY
+)"
+smtp_route_response="$(curl --fail --silent --show-error --cookie "$cookie_jar" -H 'Content-Type: application/json' --data "$smtp_route_payload" "$base_url/api/docker/stacks/$stack_id/automation/notifications")"
+smtp_route_id="$(python3 -c 'import json,sys; sys.stdout.write(str(json.load(sys.stdin)["notificationRoute"]["id"]))' <<<"$smtp_route_response")"
+
+for route_id in "$slack_route_id" "$telegram_route_id" "$smtp_route_id"; do
+  curl --fail --silent --show-error --cookie "$cookie_jar" -X POST "$base_url/api/docker/stacks/$stack_id/automation/notifications/$route_id/test" >/dev/null
+done
+notification_test_expr="any(item['routeId']==$slack_route_id and item['eventType']=='notification.test' and item['status']=='succeeded' for item in value['notificationDeliveries']) and any(item['routeId']==$telegram_route_id and item['eventType']=='notification.test' and item['status']=='succeeded' for item in value['notificationDeliveries']) and any(item['routeId']==$smtp_route_id and item['eventType']=='notification.test' and item['status']=='succeeded' for item in value['notificationDeliveries'])"
+notification_tests="$(wait_automation_expr "$notification_test_expr" 'notification provider tests')"
+python3 - "$notification_tests" "$slack_route_id" "$telegram_route_id" "$smtp_route_id" <<'PY'
+import json,sys
+v=json.loads(sys.argv[1]); route_ids=list(map(int,sys.argv[2:]))
+items=[x for x in v['notificationDeliveries'] if x['eventType']=='notification.test' and x['routeId'] in route_ids]
+assert len({x['routeId'] for x in items if x['status']=='succeeded'})==3, items
+slack=next(x for x in items if x['routeId']==route_ids[0])
+assert slack['attempts']>=2 and slack['responseStatus']==200, slack
+text=sys.argv[1]
+assert 'smoke-secret-token' not in text and 'slack-rate-limit' not in text, text
+PY
+for _ in $(seq 1 60); do
+  test -f "$sink_dir/events.jsonl" && python3 - "$sink_dir/events.jsonl" <<'PY' && break
+import json,sys
+records=[json.loads(line) for line in open(sys.argv[1],encoding='utf-8') if line.strip()]
+assert sum(1 for x in records if x.get('path')=='/slack-rate-limit')>=2
+assert any(x.get('path','').endswith('/sendMessage') for x in records)
+assert any(x.get('method')=='SMTP' and 'ops@example.com' in ' '.join(x.get('recipients',[])) for x in records)
+PY
+  sleep 1
+done
+echo 'automation smoke: Slack retry, Telegram, SMTP test delivery passed'
+
 source_payload='{"repositoryUrl":"https://github.com/example/remotee-app.git","branch":"main","composePath":"compose.yaml","enabled":true}'
 source_saved="$(curl --fail --silent --show-error --cookie "$cookie_jar" -H 'Content-Type: application/json' -X PUT --data "$source_payload" "$base_url/api/docker/stacks/$stack_id/automation/source")"
 read -r hook_path source_secret <<<"$(python3 -c 'import json,sys; value=json.load(sys.stdin); assert value["ok"]; sys.stdout.write(value["hookPath"]+" "+value["webhookSecret"])' <<<"$source_saved")"
@@ -191,6 +293,39 @@ assert item["status"]=="succeeded" and item["sourceType"]=="git"
 assert item["sourceRevision"]==sys.argv[1] and item["sourceAuthor"]=="Automation Bot"
 PY
 echo 'automation smoke: signed Git push and provenance passed'
+
+notification_deployment_detail="$(wait_automation_expr 'any(item["routeId"]=='"$slack_route_id"' and item["eventType"]=="deployment.succeeded" and item["status"]=="succeeded" for item in value["notificationDeliveries"]) and any(item["routeId"]=='"$telegram_route_id"' and item["eventType"]=="deployment.succeeded" and item["status"]=="suppressed" for item in value["notificationDeliveries"])' 'notification deployment routing')"
+python3 - "$notification_deployment_detail" "$slack_route_id" "$telegram_route_id" <<'PY'
+import json,sys
+v=json.loads(sys.argv[1]); slack,telegram=map(int,sys.argv[2:])
+slack_item=next(x for x in v['notificationDeliveries'] if x['routeId']==slack and x['eventType']=='deployment.succeeded' and x['status']=='succeeded')
+telegram_item=next(x for x in v['notificationDeliveries'] if x['routeId']==telegram and x['eventType']=='deployment.succeeded' and x['status']=='suppressed')
+assert slack_item['severity']=='info', slack_item
+assert telegram_item['suppressedReason']=='below minimum severity', telegram_item
+PY
+
+revision_two='1123456789abcdef0123456789abcdef01234567'
+git_payload_two="$(python3 - "$revision_two" <<'PY'
+import json,sys
+sys.stdout.write(json.dumps({"ref":"refs/heads/main","after":sys.argv[1],"head_commit":{"id":sys.argv[1],"message":"Deploy cooldown check","author":{"name":"Automation Bot"}}},separators=(",",":")))
+PY
+)"
+git_signature_two="$(python3 - "$source_secret" "$git_payload_two" <<'PY'
+import hashlib,hmac,sys
+sys.stdout.write("sha256="+hmac.new(sys.argv[1].encode(),sys.argv[2].encode(),hashlib.sha256).hexdigest())
+PY
+)"
+git_cooldown="$(curl --fail --silent --show-error -H 'Content-Type: application/json' -H "X-Remotee-Signature: $git_signature_two" --data "$git_payload_two" "$base_url$hook_path")"
+cooldown_deployment_id="$(python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["ok"]; sys.stdout.write(str(v["deploymentId"]))' <<<"$git_cooldown")"
+cooldown_result="$(wait_deployment "$cooldown_deployment_id")"
+python3 -c 'import json,sys; assert json.loads(sys.argv[1])["status"]=="succeeded"' "$cooldown_result"
+cooldown_detail="$(wait_automation_expr 'any(item["routeId"]=='"$slack_route_id"' and item["eventType"]=="deployment.succeeded" and item["status"]=="suppressed" and item["suppressedReason"]=="cooldown active" for item in value["notificationDeliveries"])' 'notification cooldown suppression')"
+python3 - "$cooldown_detail" <<'PY'
+import json,sys
+v=json.loads(sys.argv[1])
+assert v['notificationSummary']['suppressed']>=2, v['notificationSummary']
+PY
+echo 'automation smoke: notification severity and cooldown suppression passed'
 
 for _ in $(seq 1 60); do
   test -f "$sink_dir/events.jsonl" && grep -q 'deployment.succeeded' "$sink_dir/events.jsonl" && break
@@ -258,6 +393,22 @@ assert len(item['sha256'])==64
 PY
 echo 'automation smoke: PostgreSQL logical backup and S3-compatible upload passed'
 
+smtp_backup_detail="$(wait_automation_expr 'any(item["routeId"]=='"$smtp_route_id"' and item["eventType"]=="backup.succeeded" and item["status"]=="succeeded" for item in value["notificationDeliveries"])' 'SMTP backup notification')"
+python3 - "$smtp_backup_detail" "$smtp_route_id" <<'PY'
+import json,sys
+v=json.loads(sys.argv[1]); route=int(sys.argv[2])
+item=next(x for x in v['notificationDeliveries'] if x['routeId']==route and x['eventType']=='backup.succeeded')
+assert item['status']=='succeeded' and item['provider']=='smtp' and item['responseStatus']==250, item
+PY
+python3 - "$sink_dir/events.jsonl" <<'PY'
+import json,sys
+records=[json.loads(line) for line in open(sys.argv[1],encoding='utf-8') if line.strip()]
+emails=[x for x in records if x.get('method')=='SMTP' and 'ops@example.com' in ' '.join(x.get('recipients',[]))]
+assert len(emails)>=2, emails
+assert any('backup.succeeded' in x.get('body','') for x in emails), emails
+PY
+echo 'automation smoke: backup event routed through SMTP passed'
+
 final_detail="$(wait_automation_expr 'any(item["status"]=="succeeded" for item in value["deliveries"]) and any(item["eventType"]=="backup.succeeded" for item in value["deliveries"])' 'delivery history')"
 python3 - "$final_detail" <<'PY'
 import json,sys
@@ -265,6 +416,11 @@ value=json.loads(sys.argv[1])
 assert value['source']['lastRevision']
 assert value['backupSchedules'][0]['destination']['secretKey']=='__REMOTEE_KEEP_SECRET__'
 assert any(item['status']=='succeeded' for item in value['deliveries'])
+assert value['notificationSummary']['succeeded']>=4
+assert value['notificationSummary']['suppressed']>=2
+assert any(item['eventType']=='backup.succeeded' and item['provider']=='smtp' and item['status']=='succeeded' for item in value['notificationDeliveries'])
+text=sys.argv[1]
+assert 'smoke-secret-token' not in text and 'super-secret-automation' not in text and 'slack-rate-limit' not in text
 PY
 
 curl --fail --silent --show-error --cookie "$cookie_jar" -X DELETE "$base_url/api/docker/stacks/$stack_id" >/dev/null

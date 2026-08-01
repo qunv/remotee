@@ -5,7 +5,7 @@ import { apiRequest } from '../../lib/api';
 import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
 import { toast } from './docker-ui';
 
-type IntegrationKind = 'github' | 'gitlab' | 'registry' | 's3';
+type IntegrationKind = 'github' | 'gitlab' | 'registry' | 's3' | 'slack' | 'telegram' | 'smtp';
 interface ProjectOption { key: string; name: string }
 interface IntegrationProfile {
   id: number;
@@ -26,6 +26,9 @@ const defaults: Record<IntegrationKind, { config: Record<string, unknown>; crede
   gitlab: { config: { baseUrl: 'https://gitlab.com', applicationId: '', redirectUri: '' }, credentials: { applicationSecret: '' } },
   registry: { config: { endpoint: 'https://registry.example.com' }, credentials: { username: '', password: '' } },
   s3: { config: { endpoint: 'https://s3.example.com', bucket: '', region: '' }, credentials: { accessKey: '', secretKey: '' } },
+  slack: { config: { username: 'Remotee', iconEmoji: ':satellite:' }, credentials: { webhookUrl: '' } },
+  telegram: { config: { apiBaseUrl: 'https://api.telegram.org', defaultChatId: '' }, credentials: { botToken: '' } },
+  smtp: { config: { host: 'smtp.example.com', port: 587, fromAddress: 'remotee@example.com', fromName: 'Remotee', encryption: 'starttls' }, credentials: { username: '', password: '' } },
 };
 
 export function IntegrationProfilesCard({ projects }: { projects: ProjectOption[] }) {
@@ -63,7 +66,7 @@ export function IntegrationProfilesCard({ projects }: { projects: ProjectOption[
   return <article className="stack-members-card"><header className="stack-scale-card-title"><span><CloudCog /></span><strong>{tx('docker.integrationProfiles', 'Integration profiles', 'Integration profiles')}</strong></header>
     <select value={projectKey} onChange={(event) => setProjectKey(event.target.value)}>{projects.map((item) => <option value={item.key} key={item.key}>{item.name}</option>)}</select>
     <div className="stack-scale-list">{query.data?.data.items.map((item) => <div className="stack-member-row" key={item.id}><div><strong>{item.name}</strong><small>{item.key} · {item.kind} · {item.connectionStatus}{item.lastError ? ` · ${item.lastError}` : ''}</small></div><div className="stack-profile-actions">{item.kind === 'github' || item.kind === 'gitlab' ? <button className="icon-button" type="button" onClick={() => connect.mutate(item.id)} aria-label="Connect"><ExternalLink /></button> : null}<button className="icon-button" type="button" onClick={() => remove.mutate(item.id)} aria-label="Delete"><Trash2 /></button></div></div>)}{query.data && !query.data.data.items.length ? <div><small>{tx('docker.noIntegrations', 'Chưa có integration profile.', 'No integration profiles yet.')}</small></div> : null}</div>
-    <div className="stack-inline-form"><select value={kind} onChange={(event) => setKind(event.target.value as IntegrationKind)}><option value="github">GitHub App</option><option value="gitlab">GitLab App/OAuth</option><option value="registry">Registry</option><option value="s3">S3-compatible</option></select><input placeholder="profile-key" value={key} onChange={(event) => setKey(event.target.value)} /><input placeholder={tx('common.name', 'Tên', 'Name')} value={name} onChange={(event) => setName(event.target.value)} /><label>Config JSON<textarea rows={5} value={configText} onChange={(event) => setConfigText(event.target.value)} /></label><label>{tx('docker.credentialsWriteOnly', 'Credentials JSON (write-only)', 'Credentials JSON (write-only)')}<textarea rows={5} value={credentialsText} onChange={(event) => setCredentialsText(event.target.value)} /></label><button className="button button-primary button-small" type="button" disabled={!projectKey || !key.trim() || !name.trim() || create.isPending} onClick={() => create.mutate()}><Plus />{tx('common.add', 'Thêm', 'Add')}</button></div>
+    <div className="stack-inline-form"><select value={kind} onChange={(event) => setKind(event.target.value as IntegrationKind)}><option value="github">GitHub App</option><option value="gitlab">GitLab App/OAuth</option><option value="registry">Registry</option><option value="s3">S3-compatible</option><option value="slack">Slack webhook</option><option value="telegram">Telegram bot</option><option value="smtp">SMTP email</option></select><input placeholder="profile-key" value={key} onChange={(event) => setKey(event.target.value)} /><input placeholder={tx('common.name', 'Tên', 'Name')} value={name} onChange={(event) => setName(event.target.value)} /><label>Config JSON<textarea rows={5} value={configText} onChange={(event) => setConfigText(event.target.value)} /></label><label>{tx('docker.credentialsWriteOnly', 'Credentials JSON (write-only)', 'Credentials JSON (write-only)')}<textarea rows={5} value={credentialsText} onChange={(event) => setCredentialsText(event.target.value)} /></label><button className="button button-primary button-small" type="button" disabled={!projectKey || !key.trim() || !name.trim() || create.isPending} onClick={() => create.mutate()}><Plus />{tx('common.add', 'Thêm', 'Add')}</button></div>
     {query.error ? <div className="notice">{errorText(query.error)}</div> : null}
   </article>;
 }

@@ -470,7 +470,7 @@ export interface EdgeProxyPreview {
   status?: string;
 }
 
-export type IntegrationProfileKind = 'github' | 'gitlab' | 'registry' | 's3';
+export type IntegrationProfileKind = 'github' | 'gitlab' | 'registry' | 's3' | 'slack' | 'telegram' | 'smtp';
 export interface IntegrationProfile {
   id: number;
   project: { id: number; key: string; name: string };
@@ -487,12 +487,63 @@ export interface IntegrationProfile {
 }
 export interface ExternalEnvelope<T> { apiVersion: 'v1'; data: T }
 
+export interface StackNotificationRoute {
+  id: number;
+  projectId: number;
+  stackId: number;
+  profileId: number;
+  profileName: string;
+  provider: 'slack' | 'telegram' | 'smtp';
+  name: string;
+  eventPatterns: string[];
+  config: Record<string, unknown>;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StackNotificationDelivery {
+  id: number;
+  routeId: number;
+  routeName: string;
+  profileId: number;
+  profileName: string;
+  provider: 'slack' | 'telegram' | 'smtp';
+  eventType: string;
+  status: 'pending' | 'sending' | 'succeeded' | 'failed' | 'dead' | 'suppressed';
+  severity: 'info' | 'warning' | 'critical';
+  attempts: number;
+  availableAt: string;
+  suppressedReason: string;
+  responseStatus: number;
+  responseBody: string;
+  providerMessageId: string;
+  lastError: string;
+  occurredAt: string;
+  createdAt: string;
+  deliveredAt: string;
+}
+
+export interface StackNotificationSummary {
+  pending: number;
+  sending: number;
+  succeeded: number;
+  failed: number;
+  dead: number;
+  suppressed: number;
+  lastSucceededAt: string;
+  lastFailedAt: string;
+}
+
 export interface StackAutomationDetail {
   stackId: number;
   stackKey: string;
   source: StackGitSource | null;
   webhooks: StackWebhookSubscription[];
   deliveries: StackWebhookDelivery[];
+  notificationRoutes: StackNotificationRoute[];
+  notificationDeliveries: StackNotificationDelivery[];
+  notificationSummary: StackNotificationSummary;
   healthPolicy: StackHealthPolicy | null;
   incidents: StackHealthIncident[];
   backupSchedules: StackBackupSchedule[];
@@ -647,6 +698,10 @@ export const dockerApi = {
   deleteStackSource: (id: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${id}/automation/source`, { method: 'DELETE' }),
   createStackWebhook: (id: number, payload: { name: string; targetUrl: string; secret?: string; eventPatterns: string[]; enabled: boolean }) => apiRequest<{ ok: boolean; webhook: StackWebhookSubscription; secret?: string }>(`/api/docker/stacks/${id}/automation/webhooks`, { method: 'POST', body: JSON.stringify(payload) }),
   deleteStackWebhook: (stackId: number, subscriptionId: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${stackId}/automation/webhooks/${subscriptionId}`, { method: 'DELETE' }),
+  createStackNotificationRoute: (stackId: number, payload: { profileId: number; name: string; eventPatterns: string[]; config: Record<string, unknown>; enabled: boolean }) => apiRequest<{ ok: boolean; notificationRoute: StackNotificationRoute }>(`/api/docker/stacks/${stackId}/automation/notifications`, { method: 'POST', body: JSON.stringify(payload) }),
+  deleteStackNotificationRoute: (stackId: number, routeId: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${stackId}/automation/notifications/${routeId}`, { method: 'DELETE' }),
+  testStackNotificationRoute: (stackId: number, routeId: number) => apiRequest<{ ok: boolean; eventId: number; status: string }>(`/api/docker/stacks/${stackId}/automation/notifications/${routeId}/test`, { method: 'POST' }),
+  retryStackNotificationDelivery: (stackId: number, deliveryId: number) => apiRequest<{ ok: boolean; deliveryId: number; status: string }>(`/api/docker/stacks/${stackId}/automation/notifications/deliveries/${deliveryId}/retry`, { method: 'POST' }),
   saveStackHealth: (id: number, payload: Omit<StackHealthPolicy, 'stackId' | 'consecutiveFailures' | 'consecutiveSuccesses' | 'lastStatus' | 'lastError' | 'lastCheckedAt' | 'nextCheckAt'>) => apiRequest<{ ok: boolean; healthPolicy: StackHealthPolicy }>(`/api/docker/stacks/${id}/automation/health`, { method: 'PUT', body: JSON.stringify(payload) }),
   createStackBackup: (id: number, payload: Omit<StackBackupSchedule, 'id' | 'stackId' | 'nextRunAt' | 'lastRunAt'>) => apiRequest<{ ok: boolean; backupSchedule: StackBackupSchedule }>(`/api/docker/stacks/${id}/automation/backups`, { method: 'POST', body: JSON.stringify(payload) }),
   deleteStackBackup: (stackId: number, scheduleId: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${stackId}/automation/backups/${scheduleId}`, { method: 'DELETE' }),

@@ -138,7 +138,24 @@ Resource backup trong Stack Automation hỗ trợ verified restore và manual/sc
 
 Restore production thật phải dừng app trước và cần explicit `REMOTEE_RESTORE_CONFIRM=RESTORE`. Runbook đầy đủ nằm tại [BACKUP_RESTORE.md](BACKUP_RESTORE.md).
 
-## 6. Verify và observation window
+## 6. Notification routing
+
+Trước change window, tạo project-level Integration Profiles cho Slack, Telegram hoặc SMTP, sau đó tạo stack-level routes. Credential nằm trong encrypted `integration_profiles.credentials_cipher`; không đặt webhook URL, bot token hoặc SMTP password trong Compose, `.env`, route config hoặc release manifest.
+
+Production checklist:
+
+1. dùng service credential riêng và scope tối thiểu;
+2. SMTP phải dùng `tls` hoặc `starttls`; `none` chỉ dành cho isolated relay test;
+3. chạy **Send test** cho từng provider;
+4. trigger event thật có kiểm soát và kiểm delivery history;
+5. route failure/incident/restore events với minimum severity phù hợp;
+6. cấu hình cooldown để giảm alert storm nhưng không suppress event bắt buộc;
+7. kiểm `pending`, `failed`, `dead`, `suppressed`, attempts và last success trong observation window;
+8. ghi rotation owner cho từng integration profile.
+
+Slack/Telegram rate-limit dùng provider `Retry-After`; SMTP và lỗi transport dùng exponential backoff, tối đa tám attempts. HTTP delivery có at-least-once semantics nên provider có thể thấy duplicate khi request đã được nhận nhưng response bị mất. Runbook đầy đủ nằm tại [NOTIFICATION_ROUTING.md](NOTIFICATION_ROUTING.md).
+
+## 7. Verify và observation window
 
 Có thể chạy verifier riêng:
 
@@ -159,7 +176,7 @@ Observation gate ghi health latency, runtime commit, app/proxy/Office-worker hea
 
 Ngoài gate tự động, theo dõi reverse proxy/TLS, PostgreSQL saturation, Samba latency, disk usage, Office Preview/archive failures, rate-limit spikes và phản hồi người dùng.
 
-## 7. Rollback readiness
+## 8. Rollback readiness
 
 Không xóa C++ source hoặc rollback image trong observation window. Trước change window:
 

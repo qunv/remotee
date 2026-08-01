@@ -18,9 +18,9 @@ Native Go hiện gồm:
 - File Requests với password, sender metadata, extension/size quotas và submission history;
 - managed ZIP archive jobs, cancellation, TTL cleanup và drag-download;
 - Office Preview qua isolated LibreOffice worker, cache revision và resource limits;
-- Docker stacks, version/rollback, hàng đợi deployment bền vững có idempotency/cancel/retry, Git push trigger, webhook delivery, health incidents, logical database backups, verified restore, scheduled isolated restore drills, transactional outbox và Compose lifecycle qua Docker API proxy kiểm tra endpoint lẫn mutation body;
+- Docker stacks, version/rollback, hàng đợi deployment bền vững có idempotency/cancel/retry, Git push trigger, signed webhook delivery, Slack/Telegram/SMTP notification routing với severity/cooldown/template/retry, health incidents, logical database backups, verified restore, scheduled isolated restore drills, transactional outbox và Compose lifecycle qua Docker API proxy kiểm tra endpoint lẫn mutation body;
 - project/environment ownership, resource-scoped RBAC, Remotee Agent multi-server target, preview environments và one-time audited container terminal;
-- external API `/api/v1`, project/stack-scoped tokens, signed versioned webhooks, encrypted GitHub/GitLab/registry/S3 profiles và safe MCP `/api/mcp/v1` chỉ expose high-level deployment operations;
+- external API `/api/v1`, project/stack-scoped tokens, signed versioned webhooks, encrypted GitHub/GitLab/registry/S3/Slack/Telegram/SMTP profiles và safe MCP `/api/mcp/v1` chỉ expose high-level deployment operations;
 - build/release metadata, authenticated Prometheus metrics và admin operations snapshot;
 - React 19 UI viết bằng TypeScript 7 (`.tsx`), build bằng Vite 8;
 - TanStack React Query 5 cho Admin API, cache, mutation và trạng thái request;
@@ -50,6 +50,7 @@ Tài liệu:
 - [Cutover, validation và rollback](docs/CUTOVER.md)
 - [Production deployment](docs/PRODUCTION_DEPLOYMENT.md)
 - [Backup, restore và restore drill](docs/BACKUP_RESTORE.md)
+- [Slack, Telegram và email notification routing](docs/NOTIFICATION_ROUTING.md)
 - [Release validation evidence](docs/RELEASE_VALIDATION.md)
 
 ## Chạy độc lập
