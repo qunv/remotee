@@ -3,6 +3,7 @@ package stacks
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"sort"
@@ -11,6 +12,9 @@ import (
 
 type Engine interface {
 	Do(context.Context, string, string, url.Values, any, any) error
+	DoWithHeaders(context.Context, string, string, url.Values, http.Header, any, any) error
+	DoRaw(context.Context, string, string, url.Values, string, io.Reader, io.Writer) error
+	DoRawWithHeaders(context.Context, string, string, url.Values, http.Header, string, io.Reader, io.Writer) error
 	ReadOnly() bool
 }
 

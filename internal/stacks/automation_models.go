@@ -3,19 +3,26 @@ package stacks
 import "time"
 
 type GitSource struct {
-	StackID             int64
-	RepositoryURL       string
-	Branch              string
-	ComposePath         string
-	Enabled             bool
-	CreatedBy           int64
-	WebhookSecretCipher []byte
-	LastRevision        string
-	LastAuthor          string
-	LastMessage         string
-	LastReceivedAt      string
-	CreatedAt           string
-	UpdatedAt           string
+	StackID                int64
+	RepositoryURL          string
+	Branch                 string
+	ComposePath            string
+	Enabled                bool
+	CreatedBy              int64
+	WebhookSecretCipher    []byte
+	BuildEnabled           bool
+	DockerfilePath         string
+	BuildContext           string
+	BuildService           string
+	ImageRepository        string
+	RegistryUsername       string
+	RegistryPasswordCipher []byte
+	LastRevision           string
+	LastAuthor             string
+	LastMessage            string
+	LastReceivedAt         string
+	CreatedAt              string
+	UpdatedAt              string
 }
 
 type GitSourceSecrets struct {

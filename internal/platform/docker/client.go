@@ -85,6 +85,10 @@ func New(endpoint string, readOnly bool, timeout time.Duration) (*Client, error)
 func (c *Client) ReadOnly() bool { return c.readOnly }
 
 func (c *Client) Do(ctx context.Context, method, endpoint string, query url.Values, body any, output any) error {
+	return c.DoWithHeaders(ctx, method, endpoint, query, nil, body, output)
+}
+
+func (c *Client) DoWithHeaders(ctx context.Context, method, endpoint string, query url.Values, headers http.Header, body any, output any) error {
 	if c.readOnly && method != http.MethodGet && method != http.MethodHead {
 		return fmt.Errorf("Docker integration is read-only")
 	}
@@ -111,6 +115,11 @@ func (c *Client) Do(ctx context.Context, method, endpoint string, query url.Valu
 	req, err := http.NewRequestWithContext(ctx, method, u, reader)
 	if err != nil {
 		return err
+	}
+	for name, values := range headers {
+		for _, value := range values {
+			req.Header.Add(name, value)
+		}
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -141,6 +150,62 @@ func (c *Client) Do(ctx context.Context, method, endpoint string, query url.Valu
 		return err
 	}
 	return json.NewDecoder(limited).Decode(output)
+}
+
+func (c *Client) DoRaw(ctx context.Context, method, endpoint string, query url.Values, contentType string, body io.Reader, output io.Writer) error {
+	return c.DoRawWithHeaders(ctx, method, endpoint, query, nil, contentType, body, output)
+}
+
+func (c *Client) DoRawWithHeaders(ctx context.Context, method, endpoint string, query url.Values, headers http.Header, contentType string, body io.Reader, output io.Writer) error {
+	if c.readOnly && method != http.MethodGet && method != http.MethodHead {
+		return fmt.Errorf("Docker integration is read-only")
+	}
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline && c.defaultTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, c.defaultTimeout)
+		defer cancel()
+	}
+	if !strings.HasPrefix(endpoint, "/") {
+		endpoint = "/" + endpoint
+	}
+	u := c.baseURL + endpoint
+	if len(query) > 0 {
+		u += "?" + query.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, body)
+	if err != nil {
+		return err
+	}
+	for name, values := range headers {
+		for _, value := range values {
+			req.Header.Add(name, value)
+		}
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+		message := strings.TrimSpace(string(data))
+		var dockerError struct {
+			Message string `json:"message"`
+		}
+		if json.Unmarshal(data, &dockerError) == nil && dockerError.Message != "" {
+			message = dockerError.Message
+		}
+		return &APIError{Method: method, Endpoint: endpoint, Status: resp.StatusCode, Message: message}
+	}
+	if output == nil {
+		_, err = io.Copy(io.Discard, resp.Body)
+		return err
+	}
+	_, err = io.Copy(output, resp.Body)
+	return err
 }
 
 func EscapeID(value string) string { return url.PathEscape(value) }

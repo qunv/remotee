@@ -12,7 +12,7 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql"}
+	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql"}
 	if len(entries) != len(wantMigrations) {
 		t.Fatalf("migration files = %#v, want %v", entries, wantMigrations)
 	}
@@ -84,6 +84,28 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	} {
 		if !strings.Contains(automationSource, required) {
 			t.Fatalf("stack automation migration is missing %q", required)
+		}
+	}
+
+	developerPlatform, err := Migrations.ReadFile("migrations/006_stack_developer_platform.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	developerPlatformSource := strings.ToLower(string(developerPlatform))
+	for _, required := range []string{
+		"create table if not exists source_build_runs",
+		"create table if not exists scheduled_container_tasks",
+		"create table if not exists scheduled_container_task_runs",
+		"create table if not exists stack_routes",
+		"create table if not exists stack_edge_proxy_state",
+		"catalog_slug",
+		"registry_password_cipher",
+		"service_name",
+		"scheduled_container_task_runs_active_idx",
+		"source_build_runs_idempotency_idx",
+	} {
+		if !strings.Contains(developerPlatformSource, required) {
+			t.Fatalf("developer platform migration is missing %q", required)
 		}
 	}
 

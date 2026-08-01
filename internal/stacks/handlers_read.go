@@ -59,6 +59,10 @@ func (s *Service) detail(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readVersionsFailed"), err)
 	}
+	catalogPin, hasCatalogPin, err := s.repository.CatalogPin(r.Context(), id)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
 	services, runtimeErr := s.compose.Inspect(r.Context(), stack.Key)
 	masked, secretNames := maskedSecrets(stack.Secrets)
 	versionItems := make([]map[string]any, 0, len(versions))
@@ -78,6 +82,10 @@ func (s *Service) detail(w http.ResponseWriter, r *http.Request) error {
 		"secrets": masked, "secretNames": secretNames, "config": stack.Config,
 		"services": services, "note": stack.Note, "createdBy": stack.CreatedByName,
 		"createdAt": stack.CreatedAt, "updatedAt": stack.UpdatedAt, "versions": versionItems,
+		"catalog": nil,
+	}
+	if hasCatalogPin {
+		output["catalog"] = map[string]any{"slug": catalogPin.Slug, "version": catalogPin.Version}
 	}
 	if runtimeErr != nil {
 		output["services"] = []map[string]any{}

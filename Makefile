@@ -1,4 +1,4 @@
-.PHONY: up down logs build release-build ps local-up local-down ui-install ui-dev ui-typecheck ui-build ui-check ui-shell-smoke ui-files-smoke ui-file-mutations-smoke ui-chat-smoke ui-members-smoke ui-profile-smoke ui-access-smoke ui-activity-smoke ui-settings-smoke ui-security-smoke go-test go-race compose-check smoke sharing-smoke file-request-smoke archive-smoke office-preview-smoke stacks-smoke automation-smoke observability-smoke docker-proxy-smoke migration-smoke restart-smoke rate-limit-smoke http-limit-smoke backup-restore-smoke production-soak-smoke rollback-drill-smoke release-freeze production-preflight production-deploy production-verify production-observe deployment-rehearsal standalone-check full-gate
+.PHONY: up down logs build release-build ps local-up local-down ui-install ui-dev ui-typecheck ui-build ui-check ui-shell-smoke ui-files-smoke ui-file-mutations-smoke ui-chat-smoke ui-members-smoke ui-profile-smoke ui-access-smoke ui-activity-smoke ui-settings-smoke ui-security-smoke go-test go-race compose-check smoke sharing-smoke file-request-smoke archive-smoke office-preview-smoke stacks-smoke automation-smoke developer-platform-smoke observability-smoke docker-proxy-smoke migration-smoke restart-smoke rate-limit-smoke http-limit-smoke backup-restore-smoke production-soak-smoke rollback-drill-smoke release-freeze production-preflight production-deploy production-verify production-observe deployment-rehearsal standalone-check full-gate
 
 up:
 	docker compose up -d --build --remove-orphans
@@ -159,6 +159,9 @@ stacks-smoke:
 
 automation-smoke:
 	APP_BASE_URL=$${APP_BASE_URL:-http://127.0.0.1:8080} bash test/smoke/automation.sh
+
+developer-platform-smoke:
+	APP_BASE_URL=$${APP_BASE_URL:-http://127.0.0.1:8080} bash test/smoke/developer_platform.sh
 
 observability-smoke:
 	APP_BASE_URL=$${APP_BASE_URL:-http://127.0.0.1:8080} test/smoke/observability.sh

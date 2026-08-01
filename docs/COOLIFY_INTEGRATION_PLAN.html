@@ -89,12 +89,12 @@
     </section>
 
     <section class="section phase" id="phase-2">
-      <header class="phase-head"><div class="phase-title"><span class="phase-number">2</span><div><p class="eyebrow">Networking & DX</p><h3>Public routing và developer workflow</h3></div></div><span class="status planned">Planned</span></header>
+      <header class="phase-head"><div class="phase-title"><span class="phase-number">2</span><div><p class="eyebrow">Networking & DX</p><h3>Public routing và developer workflow</h3></div></div><span class="status done">MVP hoàn thành</span></header>
       <div class="phase-body">
-        <div class="feature"><h4>Domain, reverse proxy & TLS</h4><p>Domain ownership, service/port target, adapter cho một proxy provider, dry-run, certificate status và rollback.</p></div>
-        <div class="feature"><h4>Versioned one-click catalog</h4><p>Manifest khai báo variables, secrets, volumes, health check và version pinning; upgrade tạo stack version mới.</p></div>
-        <div class="feature"><h4>Scheduled container tasks</h4><p>Cron/timezone validation, execution history, timeout, cancel và notification; host shell bị cấm mặc định.</p></div>
-        <div class="feature"><h4>Build from source</h4><p>Dockerfile trước, buildpack/Railpack sau; isolated workspace, quota, image digest và commit provenance.</p></div>
+        <div class="feature"><h4>Domain, reverse proxy & TLS · hoàn thành MVP</h4><p>Domain unique gắn đúng Compose service/published port; Caddy preview/apply, TLS off/auto/internal, atomic config, health gate và rollback khi unhealthy.</p></div>
+        <div class="feature"><h4>Versioned one-click catalog · hoàn thành MVP</h4><p>12 manifest versioned, generated secret một lần, Compose validation, stack pin và upgrade tạo version/deployment mới.</p></div>
+        <div class="feature"><h4>Scheduled container tasks · hoàn thành MVP</h4><p>Cron/timezone chuẩn, durable run history, output cap/timeout, process-level cancellation và Docker exec ownership handshake; không mở host shell.</p></div>
+        <div class="feature"><h4>Build from source · hoàn thành MVP</h4><p>Public HTTPS Git/Dockerfile, SSRF hardening, isolated workspace, encrypted registry push, immutable digest promotion và provenance/history.</p></div>
       </div>
     </section>
 

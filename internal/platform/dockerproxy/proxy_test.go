@@ -57,7 +57,11 @@ func TestProxyForwardsAllowedAndBlocksDangerousEndpoints(t *testing.T) {
 		t.Fatalf("allowed response = %d %v", response.StatusCode, response.Header)
 	}
 
-	blocked, err := http.Post(server.URL+"/v1.45/containers/abc/exec", "application/json", nil)
+	blockedRequest, err := http.NewRequest(http.MethodPut, server.URL+"/v1.45/containers/abc/archive", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocked, err := http.DefaultClient.Do(blockedRequest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,6 +126,69 @@ func TestProxyValidatesContainerCreateBody(t *testing.T) {
 	}
 	if calls.Load() != 1 {
 		t.Fatalf("dangerous requests reached upstream: calls=%d", calls.Load())
+	}
+}
+
+func TestProxyVerifiesComposeOwnershipBeforeExec(t *testing.T) {
+	var execCalls atomic.Int64
+	socket := unixBackend(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/containers/container-1/json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"Config":{"Labels":{"com.docker.compose.project":"demo","com.docker.compose.service":"web"}},"State":{"Running":true}}`))
+		case "/v1.45/containers/container-1/exec":
+			execCalls.Add(1)
+			if r.Header.Get("X-Remotee-Compose-Project") != "" || r.Header.Get("X-Remotee-Compose-Service") != "" {
+				t.Fatal("ownership headers leaked to Docker daemon")
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"Id":"exec-1"}`))
+		default:
+			t.Errorf("unexpected upstream path %q", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	proxy, err := New(socket, false, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(proxy)
+	defer server.Close()
+	body := `{"AttachStdin":false,"AttachStdout":true,"AttachStderr":true,"Tty":true,"Cmd":["true"]}`
+
+	missing, err := http.Post(server.URL+"/v1.45/containers/container-1/exec", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = missing.Body.Close()
+	if missing.StatusCode != http.StatusForbidden {
+		t.Fatalf("missing ownership headers status=%d", missing.StatusCode)
+	}
+
+	wrongRequest, _ := http.NewRequest(http.MethodPost, server.URL+"/v1.45/containers/container-1/exec", strings.NewReader(body))
+	wrongRequest.Header.Set("Content-Type", "application/json")
+	wrongRequest.Header.Set("X-Remotee-Compose-Project", "demo")
+	wrongRequest.Header.Set("X-Remotee-Compose-Service", "database")
+	wrong, err := http.DefaultClient.Do(wrongRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = wrong.Body.Close()
+	if wrong.StatusCode != http.StatusForbidden {
+		t.Fatalf("wrong service status=%d", wrong.StatusCode)
+	}
+
+	safeRequest, _ := http.NewRequest(http.MethodPost, server.URL+"/v1.45/containers/container-1/exec", strings.NewReader(body))
+	safeRequest.Header.Set("Content-Type", "application/json")
+	safeRequest.Header.Set("X-Remotee-Compose-Project", "demo")
+	safeRequest.Header.Set("X-Remotee-Compose-Service", "web")
+	safe, err := http.DefaultClient.Do(safeRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = safe.Body.Close()
+	if safe.StatusCode != http.StatusOK || execCalls.Load() != 1 {
+		t.Fatalf("safe exec status=%d calls=%d", safe.StatusCode, execCalls.Load())
 	}
 }
 

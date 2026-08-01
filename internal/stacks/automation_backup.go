@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -111,7 +112,7 @@ func (s *Service) executeBackup(ctx context.Context, schedule BackupSchedule, ru
 		if waited.Error != nil && waited.Error.Message != "" {
 			message += ": " + waited.Error.Message
 		}
-		return "", localPath, 0, strings.Repeat("0", 64), output, fmt.Errorf("%s", message)
+		return "", localPath, 0, strings.Repeat("0", 64), output, errors.New(message)
 	}
 	info, err := os.Stat(localPath)
 	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 {

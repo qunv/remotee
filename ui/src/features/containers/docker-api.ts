@@ -103,6 +103,13 @@ export interface StackGitSource {
   branch: string;
   composePath: string;
   enabled: boolean;
+  buildEnabled: boolean;
+  dockerfilePath: string;
+  buildContext: string;
+  buildService: string;
+  imageRepository: string;
+  registryUsername: string;
+  registryPassword: string;
   lastRevision: string;
   lastAuthor: string;
   lastMessage: string;
@@ -208,6 +215,105 @@ export interface StackBackupRun {
   finishedAt: string;
 }
 
+export interface CatalogTemplate {
+  slug: string;
+  name: string;
+  category: string;
+  description: string;
+  version: string;
+  environment: Record<string, string>;
+  secretNames: string[];
+}
+
+export interface StackCatalogPin { slug: string; version: string }
+
+export interface StackScheduledTask {
+  id: number;
+  stackId: number;
+  name: string;
+  serviceName: string;
+  command: string[];
+  cronExpression: string;
+  timezone: string;
+  timeoutSeconds: number;
+  enabled: boolean;
+  nextRunAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StackScheduledTaskRun {
+  id: number;
+  taskId: number;
+  stackId: number;
+  status: StackDeploymentStatus;
+  containerId: string;
+  exitCode: number;
+  output: string;
+  errorMessage: string;
+  startedAt: string;
+  cancelRequestedAt: string;
+  finishedAt: string;
+}
+
+export interface StackSourceBuildRun {
+  id: number;
+  stackId: number;
+  revision: string;
+  status: StackDeploymentStatus;
+  imageReference: string;
+  imageDigest: string;
+  output: string;
+  errorMessage: string;
+  startedAt: string;
+  finishedAt: string;
+}
+
+export interface StackRoute {
+  id: number;
+  stackId: number;
+  domain: string;
+  serviceName: string;
+  targetPort: number;
+  tlsMode: 'off' | 'auto' | 'internal';
+  enabled: boolean;
+  status: string;
+  certificateStatus: string;
+  lastError: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EdgeProxyState {
+  httpPort: number;
+  httpsPort: number;
+  configRevision: string;
+  appliedRevision: string;
+  status: string;
+  lastError: string;
+  updatedAt: string;
+}
+
+export interface StackDeveloperDetail {
+  tasks: StackScheduledTask[];
+  taskRuns: StackScheduledTaskRun[];
+  builds: StackSourceBuildRun[];
+  routes: StackRoute[];
+  edgeProxy: EdgeProxyState;
+}
+
+export interface EdgeProxyPreview {
+  httpPort: number;
+  httpsPort: number;
+  caddyfile: string;
+  composeYaml: string;
+  revision: string;
+  routeCount: number;
+  state: EdgeProxyState;
+  ok?: boolean;
+  status?: string;
+}
+
 export interface StackAutomationDetail {
   stackId: number;
   stackKey: string;
@@ -240,6 +346,7 @@ export interface StackDetail {
   createdAt: string;
   updatedAt: string;
   versions: StackVersion[];
+  catalog: StackCatalogPin | null;
   runtimeWarning?: string;
   runtimeWarningKey?: string;
 }
@@ -340,8 +447,11 @@ export const dockerApi = {
   stacks: () => apiRequest<StackListResponse>('/api/docker/stacks'),
   stack: (id: number) => apiRequest<StackDetail>(`/api/docker/stacks/${id}`),
   stackDeployments: (id: number, limit = 25) => apiRequest<StackDeploymentsResponse>(`/api/docker/stacks/${id}/deployments?limit=${limit}`),
+  catalog: () => apiRequest<{ items: CatalogTemplate[]; version: number }>('/api/docker/catalog'),
+  installCatalog: (template: string, payload: { key: string; name: string; description: string; environment: Record<string, string>; deploy: boolean }) => apiRequest<DockerMutationResponse & { generatedSecrets: Record<string, string>; template: CatalogTemplate }>(`/api/docker/catalog/${encodeURIComponent(template)}/install`, { method: 'POST', body: JSON.stringify(payload) }),
+  upgradeCatalog: (stackId: number, template: string, deploy = true) => apiRequest<DockerMutationResponse & { generatedSecrets: Record<string, string>; template: CatalogTemplate }>(`/api/docker/stacks/${stackId}/catalog/${encodeURIComponent(template)}/upgrade`, { method: 'POST', body: JSON.stringify({ deploy }) }),
   stackAutomation: (id: number) => apiRequest<StackAutomationDetail>(`/api/docker/stacks/${id}/automation`),
-  saveStackSource: (id: number, payload: { repositoryUrl: string; branch: string; composePath: string; enabled: boolean }) => apiRequest<{ ok: boolean; source: StackGitSource; hookPath: string; webhookSecret: string; message?: string }>(`/api/docker/stacks/${id}/automation/source`, { method: 'PUT', body: JSON.stringify(payload) }),
+  saveStackSource: (id: number, payload: { repositoryUrl: string; branch: string; composePath: string; enabled: boolean; buildEnabled: boolean; dockerfilePath: string; buildContext: string; buildService: string; imageRepository: string; registryUsername: string; registryPassword: string }) => apiRequest<{ ok: boolean; source: StackGitSource; hookPath: string; webhookSecret: string; message?: string }>(`/api/docker/stacks/${id}/automation/source`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteStackSource: (id: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${id}/automation/source`, { method: 'DELETE' }),
   createStackWebhook: (id: number, payload: { name: string; targetUrl: string; secret?: string; eventPatterns: string[]; enabled: boolean }) => apiRequest<{ ok: boolean; webhook: StackWebhookSubscription; secret?: string }>(`/api/docker/stacks/${id}/automation/webhooks`, { method: 'POST', body: JSON.stringify(payload) }),
   deleteStackWebhook: (stackId: number, subscriptionId: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${stackId}/automation/webhooks/${subscriptionId}`, { method: 'DELETE' }),
@@ -349,6 +459,16 @@ export const dockerApi = {
   createStackBackup: (id: number, payload: Omit<StackBackupSchedule, 'id' | 'stackId' | 'nextRunAt' | 'lastRunAt'>) => apiRequest<{ ok: boolean; backupSchedule: StackBackupSchedule }>(`/api/docker/stacks/${id}/automation/backups`, { method: 'POST', body: JSON.stringify(payload) }),
   deleteStackBackup: (stackId: number, scheduleId: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${stackId}/automation/backups/${scheduleId}`, { method: 'DELETE' }),
   runStackBackup: (stackId: number, scheduleId: number) => apiRequest<{ ok: boolean; runId: number; status: string }>(`/api/docker/stacks/${stackId}/automation/backups/${scheduleId}/run`, { method: 'POST' }),
+  stackDeveloper: (id: number) => apiRequest<StackDeveloperDetail>(`/api/docker/stacks/${id}/developer`),
+  createStackTask: (stackId: number, payload: { name: string; serviceName: string; command: string[]; cronExpression: string; timezone: string; timeoutSeconds: number; enabled: boolean }) => apiRequest<{ ok: boolean; task: StackScheduledTask }>(`/api/docker/stacks/${stackId}/developer/tasks`, { method: 'POST', body: JSON.stringify(payload) }),
+  deleteStackTask: (stackId: number, taskId: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${stackId}/developer/tasks/${taskId}`, { method: 'DELETE' }),
+  runStackTask: (stackId: number, taskId: number) => apiRequest<{ ok: boolean; run: StackScheduledTaskRun }>(`/api/docker/stacks/${stackId}/developer/tasks/${taskId}/run`, { method: 'POST' }),
+  cancelStackTaskRun: (stackId: number, runId: number) => apiRequest<{ ok: boolean; run: StackScheduledTaskRun }>(`/api/docker/stacks/${stackId}/developer/task-runs/${runId}/cancel`, { method: 'POST' }),
+  triggerStackBuild: (stackId: number, revision = '') => apiRequest<{ ok: boolean; build: StackSourceBuildRun }>(`/api/docker/stacks/${stackId}/developer/builds`, { method: 'POST', body: JSON.stringify({ revision }) }),
+  createStackRoute: (stackId: number, payload: { domain: string; serviceName: string; targetPort: number; tlsMode: StackRoute['tlsMode']; enabled: boolean }) => apiRequest<{ ok: boolean; route: StackRoute }>(`/api/docker/stacks/${stackId}/developer/routes`, { method: 'POST', body: JSON.stringify(payload) }),
+  deleteStackRoute: (stackId: number, routeId: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${stackId}/developer/routes/${routeId}`, { method: 'DELETE' }),
+  previewEdgeProxy: (payload: { httpPort: number; httpsPort: number }) => apiRequest<EdgeProxyPreview>('/api/docker/edge/preview', { method: 'POST', body: JSON.stringify(payload) }),
+  applyEdgeProxy: (payload: { httpPort: number; httpsPort: number }) => apiRequest<EdgeProxyPreview>('/api/docker/edge/apply', { method: 'POST', body: JSON.stringify(payload) }),
   cancelStackDeployment: (stackId: number, deploymentId: number) => apiRequest<{ ok: boolean; deployment: StackDeployment; message?: string }>(`/api/docker/stacks/${stackId}/deployments/${deploymentId}/cancel`, { method: 'POST' }),
   retryStackDeployment: (stackId: number, deploymentId: number) => apiRequest<DockerMutationResponse>(`/api/docker/stacks/${stackId}/deployments/${deploymentId}/retry`, { method: 'POST' }),
   stackLogs: (id: number, tail: number) => apiRequest<StackLogsResponse>(`/api/docker/stacks/${id}/logs?tail=${tail}`),

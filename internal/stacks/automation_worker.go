@@ -36,6 +36,9 @@ func (s *Service) processAutomationWork(ctx context.Context) (bool, error) {
 		return processed, err
 	}
 	if !s.readOnly && !s.engine.ReadOnly() {
+		if processed, err := s.processDeveloperWork(ctx); processed || err != nil {
+			return processed, err
+		}
 		if _, _, queued, err := s.repository.ClaimBackupSchedule(ctx); err != nil {
 			return false, err
 		} else if queued {

@@ -57,20 +57,29 @@ RETURNING id,schedule_id,stack_id`)
 func (r *Repository) UpsertGitSource(ctx context.Context, source GitSource, hookTokenHash string, secretCipher []byte) (GitSource, error) {
 	err := r.pool.QueryRow(ctx, `
 INSERT INTO docker_stack_sources(
-  stack_id,repository_url,branch,compose_path,hook_token_hash,webhook_secret_cipher,enabled,created_by)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+  stack_id,repository_url,branch,compose_path,hook_token_hash,webhook_secret_cipher,enabled,created_by,
+  build_enabled,dockerfile_path,build_context,build_service,image_repository,registry_username,registry_password_cipher)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
 ON CONFLICT(stack_id) DO UPDATE SET
   repository_url=EXCLUDED.repository_url,branch=EXCLUDED.branch,compose_path=EXCLUDED.compose_path,
   hook_token_hash=EXCLUDED.hook_token_hash,webhook_secret_cipher=EXCLUDED.webhook_secret_cipher,
-  enabled=EXCLUDED.enabled,created_by=EXCLUDED.created_by,updated_at=NOW()
+  enabled=EXCLUDED.enabled,created_by=EXCLUDED.created_by,
+  build_enabled=EXCLUDED.build_enabled,dockerfile_path=EXCLUDED.dockerfile_path,
+  build_context=EXCLUDED.build_context,build_service=EXCLUDED.build_service,
+  image_repository=EXCLUDED.image_repository,registry_username=EXCLUDED.registry_username,
+  registry_password_cipher=EXCLUDED.registry_password_cipher,updated_at=NOW()
 RETURNING stack_id,repository_url,branch,compose_path,enabled,COALESCE(created_by,0),webhook_secret_cipher,
-          last_revision,last_author,last_message,COALESCE(last_received_at::text,''),created_at::text,updated_at::text`,
+          build_enabled,dockerfile_path,build_context,build_service,image_repository,
+          registry_username,registry_password_cipher,last_revision,last_author,last_message,COALESCE(last_received_at::text,''),created_at::text,updated_at::text`,
 		source.StackID, source.RepositoryURL, source.Branch, source.ComposePath,
 		hookTokenHash, secretCipher, source.Enabled, source.CreatedBy,
+		source.BuildEnabled, source.DockerfilePath, source.BuildContext, source.BuildService, source.ImageRepository,
+		source.RegistryUsername, source.RegistryPasswordCipher,
 	).Scan(
 		&source.StackID, &source.RepositoryURL, &source.Branch, &source.ComposePath,
 		&source.Enabled, &source.CreatedBy, &source.WebhookSecretCipher,
-		&source.LastRevision, &source.LastAuthor, &source.LastMessage,
+		&source.BuildEnabled, &source.DockerfilePath, &source.BuildContext, &source.BuildService, &source.ImageRepository,
+		&source.RegistryUsername, &source.RegistryPasswordCipher, &source.LastRevision, &source.LastAuthor, &source.LastMessage,
 		&source.LastReceivedAt, &source.CreatedAt, &source.UpdatedAt,
 	)
 	return source, err
@@ -80,11 +89,13 @@ func (r *Repository) GitSource(ctx context.Context, stackID int64) (GitSource, b
 	var item GitSource
 	err := r.pool.QueryRow(ctx, `
 SELECT stack_id,repository_url,branch,compose_path,enabled,COALESCE(created_by,0),webhook_secret_cipher,
-       last_revision,last_author,last_message,COALESCE(last_received_at::text,''),created_at::text,updated_at::text
+       build_enabled,dockerfile_path,build_context,build_service,image_repository,
+       registry_username,registry_password_cipher,last_revision,last_author,last_message,COALESCE(last_received_at::text,''),created_at::text,updated_at::text
 FROM docker_stack_sources WHERE stack_id=$1`, stackID).Scan(
 		&item.StackID, &item.RepositoryURL, &item.Branch, &item.ComposePath,
 		&item.Enabled, &item.CreatedBy, &item.WebhookSecretCipher,
-		&item.LastRevision, &item.LastAuthor, &item.LastMessage,
+		&item.BuildEnabled, &item.DockerfilePath, &item.BuildContext, &item.BuildService, &item.ImageRepository,
+		&item.RegistryUsername, &item.RegistryPasswordCipher, &item.LastRevision, &item.LastAuthor, &item.LastMessage,
 		&item.LastReceivedAt, &item.CreatedAt, &item.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -97,11 +108,13 @@ func (r *Repository) FindGitSourceByToken(ctx context.Context, tokenHash string)
 	var item GitSource
 	err := r.pool.QueryRow(ctx, `
 SELECT stack_id,repository_url,branch,compose_path,enabled,COALESCE(created_by,0),webhook_secret_cipher,
-       last_revision,last_author,last_message,COALESCE(last_received_at::text,''),created_at::text,updated_at::text
+       build_enabled,dockerfile_path,build_context,build_service,image_repository,
+       registry_username,registry_password_cipher,last_revision,last_author,last_message,COALESCE(last_received_at::text,''),created_at::text,updated_at::text
 FROM docker_stack_sources WHERE hook_token_hash=$1`, tokenHash).Scan(
 		&item.StackID, &item.RepositoryURL, &item.Branch, &item.ComposePath,
 		&item.Enabled, &item.CreatedBy, &item.WebhookSecretCipher,
-		&item.LastRevision, &item.LastAuthor, &item.LastMessage,
+		&item.BuildEnabled, &item.DockerfilePath, &item.BuildContext, &item.BuildService, &item.ImageRepository,
+		&item.RegistryUsername, &item.RegistryPasswordCipher, &item.LastRevision, &item.LastAuthor, &item.LastMessage,
 		&item.LastReceivedAt, &item.CreatedAt, &item.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {

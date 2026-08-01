@@ -41,7 +41,7 @@ func (p Policy) Allowed(method, requestPath string) bool {
 	case "/build":
 		return method == http.MethodPost
 	}
-	if allowedContainer(method, normalized) || allowedImage(method, normalized) ||
+	if allowedContainer(method, normalized) || allowedExec(method, normalized) || allowedImage(method, normalized) ||
 		allowedNetwork(method, normalized) || allowedVolume(method, normalized) ||
 		allowedDistribution(method, normalized) {
 		return true
@@ -63,6 +63,12 @@ func (p Policy) ValidateRequest(request *http.Request) error {
 	}
 	if normalized == "/containers/create" && request.Method == http.MethodPost {
 		return p.validateContainerCreate(request)
+	}
+	if request.Method == http.MethodPost && strings.HasPrefix(normalized, "/containers/") && strings.HasSuffix(normalized, "/exec") {
+		return p.validateExecCreate(request)
+	}
+	if request.Method == http.MethodPost && strings.HasPrefix(normalized, "/exec/") && strings.HasSuffix(normalized, "/start") {
+		return p.validateExecStart(request)
 	}
 	if normalized == "/build" && request.Method == http.MethodPost {
 		return p.validateBuild(request)
@@ -172,6 +178,81 @@ type containerMount struct {
 	Type   string `json:"Type"`
 	Source string `json:"Source"`
 	Target string `json:"Target"`
+}
+
+func (p Policy) validateExecCreate(request *http.Request) error {
+	var value struct {
+		AttachStdin  bool     `json:"AttachStdin"`
+		AttachStdout bool     `json:"AttachStdout"`
+		AttachStderr bool     `json:"AttachStderr"`
+		DetachKeys   string   `json:"DetachKeys"`
+		Tty          bool     `json:"Tty"`
+		Privileged   bool     `json:"Privileged"`
+		User         string   `json:"User"`
+		WorkingDir   string   `json:"WorkingDir"`
+		Env          []string `json:"Env"`
+		Cmd          []string `json:"Cmd"`
+	}
+	if err := p.decodeJSONBody(request, &value, "exec create"); err != nil {
+		return err
+	}
+	if value.AttachStdin || !value.AttachStdout || !value.AttachStderr || value.Privileged || value.DetachKeys != "" {
+		return denyBody("interactive or privileged exec sessions are not allowed")
+	}
+	if len(value.Env) > 0 || strings.TrimSpace(value.User) != "" || strings.TrimSpace(value.WorkingDir) != "" {
+		return denyBody("exec environment, user, and working directory overrides are not allowed")
+	}
+	if len(value.Cmd) == 0 || len(value.Cmd) > 64 {
+		return denyBody("exec command must contain between 1 and 64 arguments")
+	}
+	for _, argument := range value.Cmd {
+		if len(argument) == 0 || len(argument) > 8192 || strings.IndexByte(argument, 0) >= 0 {
+			return denyBody("exec command contains an invalid argument")
+		}
+	}
+	return nil
+}
+
+func (p Policy) validateExecStart(request *http.Request) error {
+	var value struct {
+		Detach bool `json:"Detach"`
+		Tty    bool `json:"Tty"`
+	}
+	if err := p.decodeJSONBody(request, &value, "exec start"); err != nil {
+		return err
+	}
+	if value.Detach {
+		return denyBody("detached exec sessions are not allowed")
+	}
+	return nil
+}
+
+func (p Policy) decodeJSONBody(request *http.Request, destination any, label string) error {
+	maximum := p.MaxJSONBodyBytes
+	if maximum <= 0 {
+		maximum = 2 << 20
+	}
+	if request.ContentLength > maximum {
+		return &requestPolicyError{Status: http.StatusRequestEntityTooLarge, Reason: label + " body exceeds limit"}
+	}
+	data, err := io.ReadAll(io.LimitReader(request.Body, maximum+1))
+	if err != nil {
+		return &requestPolicyError{Status: http.StatusBadRequest, Reason: "cannot read " + label + " body"}
+	}
+	if int64(len(data)) > maximum {
+		return &requestPolicyError{Status: http.StatusRequestEntityTooLarge, Reason: label + " body exceeds limit"}
+	}
+	request.Body = io.NopCloser(bytes.NewReader(data))
+	request.ContentLength = int64(len(data))
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if err := decoder.Decode(destination); err != nil {
+		return &requestPolicyError{Status: http.StatusBadRequest, Reason: label + " body is not valid JSON"}
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return &requestPolicyError{Status: http.StatusBadRequest, Reason: label + " body contains trailing data"}
+	}
+	return nil
 }
 
 func (p Policy) validateBuild(request *http.Request) error {
@@ -285,8 +366,27 @@ func allowedContainer(method, value string) bool {
 	switch parts[1] {
 	case "json", "logs", "stats":
 		return method == http.MethodGet
-	case "start", "stop", "restart", "kill", "pause", "unpause", "wait", "rename":
+	case "start", "stop", "restart", "kill", "pause", "unpause", "wait", "rename", "exec":
 		return method == http.MethodPost
+	default:
+		return false
+	}
+}
+
+func allowedExec(method, value string) bool {
+	if !strings.HasPrefix(value, "/exec/") {
+		return false
+	}
+	rest := strings.TrimPrefix(value, "/exec/")
+	parts := strings.Split(rest, "/")
+	if len(parts) != 2 || !validIdentifier(parts[0]) {
+		return false
+	}
+	switch parts[1] {
+	case "start":
+		return method == http.MethodPost
+	case "json":
+		return method == http.MethodGet
 	default:
 		return false
 	}
@@ -303,8 +403,8 @@ func allowedImage(method, value string) bool {
 	if method == http.MethodGet && strings.HasSuffix(rest, "/json") {
 		return strings.TrimSuffix(rest, "/json") != ""
 	}
-	if method == http.MethodPost && strings.HasSuffix(rest, "/tag") {
-		return strings.TrimSuffix(rest, "/tag") != ""
+	if method == http.MethodPost && (strings.HasSuffix(rest, "/tag") || strings.HasSuffix(rest, "/push")) {
+		return strings.TrimSuffix(strings.TrimSuffix(rest, "/tag"), "/push") != ""
 	}
 	return method == http.MethodDelete && !strings.HasSuffix(rest, "/get")
 }

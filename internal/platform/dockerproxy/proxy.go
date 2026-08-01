@@ -5,22 +5,27 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
 )
+
+var ownershipLabelPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 
 type Proxy struct {
 	socket  string
 	policy  Policy
 	logger  *slog.Logger
 	proxy   *httputil.ReverseProxy
+	docker  *http.Client
 	allowed atomic.Uint64
 	denied  atomic.Uint64
 	errors  atomic.Uint64
@@ -56,6 +61,7 @@ func New(socket string, readOnly bool, logger *slog.Logger, allowedBindRoots ...
 		policy: Policy{ReadOnly: readOnly, AllowedBindRoots: allowedBindRoots},
 		logger: logger,
 		proxy:  reverse,
+		docker: &http.Client{Transport: transport, Timeout: 5 * time.Second},
 	}
 	reverse.ErrorHandler = func(w http.ResponseWriter, request *http.Request, cause error) {
 		instance.errors.Add(1)
@@ -95,6 +101,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		p.reject(w, request, http.StatusForbidden, "endpoint is not allowlisted")
 		return
 	}
+	if err := p.authorizeExecTarget(request, normalized); err != nil {
+		p.reject(w, request, http.StatusForbidden, err.Error())
+		return
+	}
 	if err := p.policy.ValidateRequest(request); err != nil {
 		status := http.StatusForbidden
 		var policyError *requestPolicyError
@@ -107,6 +117,50 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	p.allowed.Add(1)
 	w.Header().Set("X-Remotee-Docker-Proxy", "allowed")
 	p.proxy.ServeHTTP(w, request)
+}
+
+func (p *Proxy) authorizeExecTarget(request *http.Request, normalized string) error {
+	if request.Method != http.MethodPost || !strings.HasPrefix(normalized, "/containers/") || !strings.HasSuffix(normalized, "/exec") {
+		return nil
+	}
+	project := strings.TrimSpace(request.Header.Get("X-Remotee-Compose-Project"))
+	service := strings.TrimSpace(request.Header.Get("X-Remotee-Compose-Service"))
+	request.Header.Del("X-Remotee-Compose-Project")
+	request.Header.Del("X-Remotee-Compose-Service")
+	if !ownershipLabelPattern.MatchString(project) || !ownershipLabelPattern.MatchString(service) {
+		return fmt.Errorf("exec target ownership headers are missing or invalid")
+	}
+	rest := strings.TrimSuffix(strings.TrimPrefix(normalized, "/containers/"), "/exec")
+	if !validIdentifier(rest) {
+		return fmt.Errorf("exec target container is invalid")
+	}
+	inspect, err := http.NewRequestWithContext(request.Context(), http.MethodGet, "http://docker/containers/"+url.PathEscape(rest)+"/json", nil)
+	if err != nil {
+		return fmt.Errorf("build exec ownership request: %w", err)
+	}
+	response, err := p.docker.Do(inspect)
+	if err != nil {
+		return fmt.Errorf("inspect exec target: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return fmt.Errorf("exec target cannot be inspected")
+	}
+	var value struct {
+		Config struct {
+			Labels map[string]string `json:"Labels"`
+		} `json:"Config"`
+		State struct {
+			Running bool `json:"Running"`
+		} `json:"State"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&value); err != nil {
+		return fmt.Errorf("decode exec target: %w", err)
+	}
+	if !value.State.Running || value.Config.Labels["com.docker.compose.project"] != project || value.Config.Labels["com.docker.compose.service"] != service {
+		return fmt.Errorf("exec target does not belong to the requested Compose service")
+	}
+	return nil
 }
 
 func (p *Proxy) reject(w http.ResponseWriter, request *http.Request, status int, reason string) {

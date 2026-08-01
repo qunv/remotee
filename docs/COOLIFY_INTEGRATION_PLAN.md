@@ -146,38 +146,42 @@ Phase 1 được triển khai trên deployment queue/outbox của Phase 0: signe
 
 ### Phase 2 — Networking và developer experience
 
-#### F2.1. Domain, reverse proxy và automatic TLS
+#### F2.1. Domain, reverse proxy và automatic TLS — **đã hoàn thành MVP**
 
-- domain ownership và uniqueness;
-- service/port target;
-- proxy adapter boundary, ưu tiên một provider đầu tiên;
-- certificate status và renewal visibility;
-- preview/dry-run config trước apply;
-- rollback proxy config khi health check thất bại.
+- domain ownership/uniqueness và target bắt buộc thuộc service + published host port;
+- Caddy adapter chạy trong project `remotee-edge`, data/config bị giới hạn trong stack root;
+- preview/dry-run Caddyfile và Compose trước apply;
+- TLS `off/auto/internal`, trạng thái cấu hình certificate và lỗi apply;
+- health gate bằng `caddy validate`, atomic config write và rollback runtime/config khi unhealthy;
+- React domain/edge panel chỉ mở mutation cho admin.
 
-#### F2.2. Versioned one-click catalog
+#### F2.2. Versioned one-click catalog — **đã hoàn thành MVP**
 
-- manifest độc lập với UI: metadata, variables, secret fields, volumes, health checks;
-- catalog version pinning;
+- manifest độc lập với UI: metadata, variables, secret fields, volumes và health checks;
+- 12 template: PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey, RabbitMQ, NATS, MinIO, Meilisearch, Nginx và Caddy;
+- catalog slug/version được pin trên stack, secret sinh ngẫu nhiên chỉ hiển thị một lần;
 - generated Compose đi qua validation/policy hiện có;
-- upgrade tạo stack version mới, không sửa trực tiếp runtime;
-- bắt đầu với 10–15 service phổ biến thay vì catalog hàng trăm mục.
+- upgrade bảo toàn environment/secret tương thích, tạo stack version mới rồi queue deployment;
+- React catalog installer và upgrade status trong Developer tab.
 
-#### F2.3. Scheduled tasks
+#### F2.3. Scheduled tasks — **đã hoàn thành MVP**
 
-- command chạy trong service/container được chọn;
-- cron validation và timezone;
-- execution run, output cap, timeout, cancellation;
-- notification và RBAC;
-- cấm host shell mặc định.
+- command array chạy trong đúng container có Compose project/service label;
+- cron 5-field + alias, timezone IANA và chuẩn DOM/DOW OR semantics;
+- durable run history, single active run/task, output cap, timeout và startup reconciliation;
+- cancellation supervisor TERM/KILL tiến trình trong container, không chỉ ngắt HTTP stream;
+- Docker proxy ownership handshake trước exec; cấm stdin, env/user/workdir override và host shell;
+- RBAC/audit/outbox event cùng React task editor/run history.
 
-#### F2.4. Build from source
+#### F2.4. Build from source — **đã hoàn thành MVP**
 
-- Dockerfile trước, buildpack/Railpack sau;
-- isolated build workspace, disk quota và cleanup;
-- commit provenance, image digest, duration và logs;
-- registry credential mã hoá;
-- promotion/redeploy dùng immutable image digest.
+- public HTTPS Git + Dockerfile trước; webhook build có commit provenance và idempotency theo revision;
+- DNS/private-network validation, IP pinning và redirect-off để giảm SSRF/DNS rebinding;
+- helper clone container giới hạn capability/memory/PID/tmpfs, workspace trong stack root và cleanup;
+- tar context tối đa 256 MiB, bỏ `.git`, từ chối symlink;
+- Docker build stream, encrypted registry credential, registry push và repository digest verification;
+- promotion tạo stack version mới, gắn immutable digest rồi queue deployment; build chỉ thành công sau promotion;
+- React build settings/history/manual trigger.
 
 ### Phase 3 — Scale-out có kiểm soát
 

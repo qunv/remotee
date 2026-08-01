@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"sync"
 
 	"github.com/qunv/remotee/internal/access"
 	"github.com/qunv/remotee/internal/platform/config"
@@ -28,6 +29,7 @@ type Service struct {
 	box        *platformcrypto.Box
 	httpClient *http.Client
 	readOnly   bool
+	edgeMu     sync.Mutex
 	lifecycle  deploymentLifecycle
 }
 
@@ -44,6 +46,9 @@ func NewService(repository *Repository, compose *ComposeManager, engine Engine, 
 }
 
 func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, bool) http.Handler) {
+	mux.Handle("GET /api/docker/catalog", authorize(s.catalogList, false))
+	mux.Handle("POST /api/docker/catalog/{template}/install", authorize(s.catalogInstall, false))
+	mux.Handle("POST /api/docker/stacks/{id}/catalog/{template}/upgrade", authorize(s.catalogUpgrade, false))
 	mux.Handle("GET /api/docker/stacks", authorize(s.list, false))
 	mux.Handle("POST /api/docker/stacks", authorize(s.create, false))
 	mux.Handle("POST /api/docker/stacks/import", authorize(s.importStack, false))
@@ -62,6 +67,18 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 	mux.Handle("PUT /api/docker/stacks/{id}/automation/backups/{scheduleId}", authorize(s.updateBackupSchedule, false))
 	mux.Handle("DELETE /api/docker/stacks/{id}/automation/backups/{scheduleId}", authorize(s.deleteBackupSchedule, false))
 	mux.Handle("POST /api/docker/stacks/{id}/automation/backups/{scheduleId}/run", authorize(s.runBackupNow, false))
+	mux.Handle("GET /api/docker/stacks/{id}/developer", authorize(s.developerDetail, false))
+	mux.Handle("POST /api/docker/stacks/{id}/developer/tasks", authorize(s.createScheduledTask, false))
+	mux.Handle("PUT /api/docker/stacks/{id}/developer/tasks/{taskId}", authorize(s.updateScheduledTask, false))
+	mux.Handle("DELETE /api/docker/stacks/{id}/developer/tasks/{taskId}", authorize(s.deleteScheduledTask, false))
+	mux.Handle("POST /api/docker/stacks/{id}/developer/tasks/{taskId}/run", authorize(s.runScheduledTaskNow, false))
+	mux.Handle("POST /api/docker/stacks/{id}/developer/task-runs/{runId}/cancel", authorize(s.cancelScheduledTaskRun, false))
+	mux.Handle("POST /api/docker/stacks/{id}/developer/builds", authorize(s.triggerSourceBuild, false))
+	mux.Handle("POST /api/docker/stacks/{id}/developer/routes", authorize(s.createStackRoute, false))
+	mux.Handle("PUT /api/docker/stacks/{id}/developer/routes/{routeId}", authorize(s.updateStackRoute, false))
+	mux.Handle("DELETE /api/docker/stacks/{id}/developer/routes/{routeId}", authorize(s.deleteStackRoute, false))
+	mux.Handle("POST /api/docker/edge/preview", authorize(s.previewEdgeProxy, false))
+	mux.Handle("POST /api/docker/edge/apply", authorize(s.applyEdgeProxy, false))
 	mux.Handle("POST /api/hooks/stacks/{hookToken}", httpx.Adapt(s.gitWebhook))
 	mux.Handle("PUT /api/docker/stacks/{id}", authorize(s.update, false))
 	mux.Handle("DELETE /api/docker/stacks/{id}", authorize(s.delete, false))

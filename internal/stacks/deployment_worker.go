@@ -20,8 +20,9 @@ type deploymentLifecycle struct {
 	automationWake chan struct{}
 	webhookWake    chan struct{}
 
-	activeMu sync.Mutex
-	active   map[int64]context.CancelFunc
+	activeMu    sync.Mutex
+	active      map[int64]context.CancelFunc
+	activeTasks map[int64]context.CancelFunc
 }
 
 func newDeploymentLifecycle() deploymentLifecycle {
@@ -31,6 +32,7 @@ func newDeploymentLifecycle() deploymentLifecycle {
 		automationWake: make(chan struct{}, 1),
 		webhookWake:    make(chan struct{}, 1),
 		active:         map[int64]context.CancelFunc{},
+		activeTasks:    map[int64]context.CancelFunc{},
 	}
 }
 
@@ -50,6 +52,9 @@ func (s *Service) Start(parent context.Context) {
 	}
 	if err := s.repository.ReconcileAutomation(reconcileCtx); err != nil {
 		s.logger.Error("reconcile stack automation", "error", err)
+	}
+	if err := s.repository.ReconcileDeveloperJobs(reconcileCtx); err != nil {
+		s.logger.Error("reconcile stack developer jobs", "error", err)
 	}
 	reconcileCancel()
 

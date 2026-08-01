@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -89,10 +90,17 @@ func (s *Service) automationDetail(w http.ResponseWriter, r *http.Request) error
 }
 
 type gitSourceInput struct {
-	RepositoryURL string `json:"repositoryUrl"`
-	Branch        string `json:"branch"`
-	ComposePath   string `json:"composePath"`
-	Enabled       *bool  `json:"enabled"`
+	RepositoryURL    string `json:"repositoryUrl"`
+	Branch           string `json:"branch"`
+	ComposePath      string `json:"composePath"`
+	Enabled          *bool  `json:"enabled"`
+	BuildEnabled     bool   `json:"buildEnabled"`
+	DockerfilePath   string `json:"dockerfilePath"`
+	BuildContext     string `json:"buildContext"`
+	BuildService     string `json:"buildService"`
+	ImageRepository  string `json:"imageRepository"`
+	RegistryUsername string `json:"registryUsername"`
+	RegistryPassword string `json:"registryPassword"`
 }
 
 func (s *Service) upsertGitSource(w http.ResponseWriter, r *http.Request) error {
@@ -116,14 +124,49 @@ func (s *Service) upsertGitSource(w http.ResponseWriter, r *http.Request) error 
 	input.RepositoryURL = strings.TrimSpace(input.RepositoryURL)
 	input.Branch = strings.TrimSpace(input.Branch)
 	input.ComposePath = strings.TrimSpace(input.ComposePath)
+	input.DockerfilePath = strings.TrimSpace(input.DockerfilePath)
+	input.BuildContext = strings.TrimSpace(input.BuildContext)
+	input.BuildService = strings.TrimSpace(input.BuildService)
+	input.ImageRepository = strings.TrimSpace(input.ImageRepository)
+	input.RegistryUsername = strings.TrimSpace(input.RegistryUsername)
+	input.RegistryPassword = strings.TrimSpace(input.RegistryPassword)
 	if input.Branch == "" {
 		input.Branch = "main"
 	}
 	if input.ComposePath == "" {
 		input.ComposePath = "compose.yaml"
 	}
+	if input.DockerfilePath == "" {
+		input.DockerfilePath = "Dockerfile"
+	}
+	if input.BuildContext == "" {
+		input.BuildContext = "."
+	}
+	if input.BuildEnabled && (!strings.HasPrefix(input.RepositoryURL, "https://") || !resourceNamePattern.MatchString(input.BuildService) || !validImageRepository(input.ImageRepository)) {
+		return httpx.BadRequest(platformi18n.Text(r, "stack.invalidAutomation"))
+	}
+	existingSource, hasExistingSource, err := s.repository.GitSource(r.Context(), stackID)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
+	var registryPasswordCipher []byte
+	switch {
+	case input.RegistryUsername == "" && input.RegistryPassword == "":
+	case input.RegistryUsername != "" && (input.RegistryPassword == keepAutomationSecret || input.RegistryPassword == "") && hasExistingSource && existingSource.RegistryUsername == input.RegistryUsername && len(existingSource.RegistryPasswordCipher) > 0:
+		registryPasswordCipher = existingSource.RegistryPasswordCipher
+	case input.RegistryUsername != "" && len(input.RegistryPassword) >= 8 && len(input.RegistryPassword) <= 2048:
+		registryPasswordCipher, err = s.box.Encrypt([]byte(input.RegistryPassword))
+		if err != nil {
+			return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
+		}
+	default:
+		return httpx.BadRequest(platformi18n.Text(r, "stack.invalidAutomation"))
+	}
 	if err := validateRepositoryURL(input.RepositoryURL); err != nil || !branchPattern.MatchString(input.Branch) ||
-		len(input.ComposePath) > 500 || strings.HasPrefix(input.ComposePath, "/") || strings.Contains(input.ComposePath, "..") {
+		len(input.ComposePath) > 500 || strings.HasPrefix(input.ComposePath, "/") || strings.Contains(input.ComposePath, "..") ||
+		len(input.DockerfilePath) > 500 || strings.HasPrefix(input.DockerfilePath, "/") || strings.Contains(input.DockerfilePath, "..") ||
+		len(input.BuildContext) > 500 || strings.HasPrefix(input.BuildContext, "/") || strings.Contains(input.BuildContext, "..") ||
+		(input.BuildEnabled && !validImageRepository(input.ImageRepository)) {
 		return httpx.BadRequest(platformi18n.Text(r, "stack.invalidAutomation"))
 	}
 	hookToken, err := platformcrypto.RandomToken(24)
@@ -141,12 +184,16 @@ func (s *Service) upsertGitSource(w http.ResponseWriter, r *http.Request) error 
 	item, err := s.repository.UpsertGitSource(r.Context(), GitSource{
 		StackID: stackID, RepositoryURL: input.RepositoryURL, Branch: input.Branch,
 		ComposePath: input.ComposePath, Enabled: boolValue(input.Enabled, true), CreatedBy: principal.ID,
+		BuildEnabled: input.BuildEnabled, DockerfilePath: input.DockerfilePath,
+		BuildContext: input.BuildContext, BuildService: input.BuildService, ImageRepository: input.ImageRepository,
+		RegistryUsername: input.RegistryUsername, RegistryPasswordCipher: registryPasswordCipher,
 	}, platformcrypto.SHA256Hex(hookToken), cipher)
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
 	}
 	s.writeAudit(r.Context(), principal.ID, "docker.stack.source.upsert", strconv.FormatInt(stackID, 10), map[string]any{
 		"repositoryUrl": item.RepositoryURL, "branch": item.Branch, "enabled": item.Enabled,
+		"buildEnabled": item.BuildEnabled, "registryConfigured": item.RegistryUsername != "",
 	})
 	return httpx.OK(w, map[string]any{
 		"ok": true, "source": gitSourceView(item),
@@ -230,6 +277,21 @@ func (s *Service) gitWebhook(w http.ResponseWriter, r *http.Request) error {
 	provenance := DeploymentProvenance{
 		SourceType: "git", Revision: revision,
 		Author: truncateRunes(author, 200), Message: truncateRunes(payload.HeadCommit.Message, 2000),
+	}
+	if source.BuildEnabled {
+		build, created, err := s.repository.EnqueueGitSourceBuild(r.Context(), source, provenance)
+		if err != nil {
+			return databaseError("Unable to queue source build.", err)
+		}
+		if created {
+			s.signalAutomation()
+			s.signalOutbox()
+		}
+		return httpx.JSON(w, http.StatusAccepted, map[string]any{
+			"ok": true, "queued": true, "reused": !created,
+			"buildRunId": build.ID, "buildStatus": build.Status,
+			"message": "Source build queued.",
+		})
 	}
 	deployment, created, err := s.repository.EnqueueGitDeployment(r.Context(), source, provenance, httpx.RequestID(r))
 	if err != nil {
@@ -568,6 +630,41 @@ func parseAutomationID(r *http.Request, name string) (int64, error) {
 	return value, nil
 }
 
+func validImageRepository(value string) bool {
+	if value == "" || len(value) > 500 || strings.ContainsAny(value, " \t\r\n") ||
+		strings.Contains(value, "://") || strings.Contains(value, "@") || strings.HasPrefix(value, "/") || strings.HasSuffix(value, "/") {
+		return false
+	}
+	lastSlash := strings.LastIndex(value, "/")
+	if lastColon := strings.LastIndex(value, ":"); lastColon > lastSlash {
+		return false
+	}
+	parts := strings.Split(value, "/")
+	for index, part := range parts {
+		if part == "" {
+			return false
+		}
+		if index == 0 && strings.Contains(part, ":") {
+			host, port, ok := strings.Cut(part, ":")
+			if !ok || host == "" || port == "" {
+				return false
+			}
+			if _, err := strconv.Atoi(port); err != nil {
+				return false
+			}
+			part = host
+		}
+		for _, character := range part {
+			if (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
+				(character >= '0' && character <= '9') || character == '.' || character == '_' || character == '-' {
+				continue
+			}
+			return false
+		}
+	}
+	return true
+}
+
 func validateRepositoryURL(value string) error {
 	if len(value) == 0 || len(value) > 2048 {
 		return errors.New("invalid repository URL")
@@ -582,7 +679,35 @@ func validateRepositoryURL(value string) error {
 	if parsed.Scheme != "https" && parsed.Scheme != "ssh" && parsed.Scheme != "git" {
 		return errors.New("unsupported repository URL")
 	}
+	if parsed.Scheme == "https" && !publicGitHostname(parsed.Hostname()) {
+		return errors.New("repository host is not public")
+	}
 	return nil
+}
+
+func publicGitHostname(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return publicGitIP(ip)
+	}
+	return true
+}
+
+func publicGitIP(ip net.IP) bool {
+	if ip == nil || !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+		return false
+	}
+	blocked := []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4", "2001:db8::/32", "fc00::/7", "fe80::/10"}
+	for _, value := range blocked {
+		_, network, _ := net.ParseCIDR(value)
+		if network.Contains(ip) {
+			return false
+		}
+	}
+	return true
 }
 
 func normalizeBackupInput(input *backupScheduleInput, stackKey string) {
@@ -650,8 +775,18 @@ func validateBackupInput(input backupScheduleInput, stack Stack) error {
 func gitSourceView(item GitSource) map[string]any {
 	return map[string]any{
 		"stackId": item.StackID, "repositoryUrl": item.RepositoryURL, "branch": item.Branch,
-		"composePath": item.ComposePath, "enabled": item.Enabled, "lastRevision": item.LastRevision,
-		"lastAuthor": item.LastAuthor, "lastMessage": item.LastMessage,
+		"composePath": item.ComposePath, "enabled": item.Enabled,
+		"buildEnabled": item.BuildEnabled, "dockerfilePath": item.DockerfilePath,
+		"buildContext": item.BuildContext, "buildService": item.BuildService, "imageRepository": item.ImageRepository,
+		"registryUsername": item.RegistryUsername,
+		"registryPassword": func() string {
+			if len(item.RegistryPasswordCipher) > 0 {
+				return keepAutomationSecret
+			}
+			return ""
+		}(),
+		"lastRevision": item.LastRevision,
+		"lastAuthor":   item.LastAuthor, "lastMessage": item.LastMessage,
 		"lastReceivedAt": item.LastReceivedAt, "createdAt": item.CreatedAt, "updatedAt": item.UpdatedAt,
 	}
 }

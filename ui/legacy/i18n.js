@@ -342,7 +342,7 @@
       try { window.localStorage.setItem(languageStorageKey, next); } catch (_) { /* Optional cache. */ }
     }
     if (changed) {
-      window.requestAnimationFrame(() => translate(document));
+      window.requestAnimationFrame(() => translate(document.documentElement));
     }
     if (changed && options.dispatch !== false) {
       document.dispatchEvent(new CustomEvent('remotee-language-change', {
@@ -368,25 +368,8 @@
     compare
   });
 
-  const observer = new MutationObserver((records) => {
-    if (translating) return;
-    const roots = new Set();
-    for (const record of records) {
-      if (record.type === 'characterData') {
-        if (record.target.parentElement) roots.add(record.target.parentElement);
-        continue;
-      }
-      for (const node of record.addedNodes) {
-        if (node instanceof Element) roots.add(node);
-        else if (node.parentElement) roots.add(node.parentElement);
-      }
-    }
-    for (const root of roots) translate(root);
-  });
-  if (document.documentElement) observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-
   syncDocumentLanguage();
-  translate(document);
+  if (document.documentElement) translate(document.documentElement);
   window.dispatchEvent(new CustomEvent('remotee-i18n-ready', {
     detail: { language: currentLanguage, locale: localeTag(currentLanguage) }
   }));
