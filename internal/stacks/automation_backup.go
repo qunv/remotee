@@ -128,7 +128,7 @@ func (s *Service) executeBackup(ctx context.Context, schedule BackupSchedule, ru
 	size = info.Size()
 	objectKey = filepath.ToSlash(filepath.Join(strings.Trim(schedule.Name, " /"), filename))
 	if schedule.DestinationType == "s3" {
-		destination, err := s.decryptBackupDestination(schedule)
+		destination, err := s.profileBackupDestination(ctx, schedule)
 		if err != nil {
 			return "", localPath, size, checksum, output, err
 		}
@@ -175,7 +175,7 @@ func (s *Service) pullBackupImage(ctx context.Context, image string) error {
 	return nil
 }
 
-func (s *Service) decryptBackupDestination(schedule BackupSchedule) (BackupDestination, error) {
+func (s *Service) decryptInlineBackupDestination(schedule BackupSchedule) (BackupDestination, error) {
 	var destination BackupDestination
 	data, err := s.box.Decrypt(schedule.DestinationCipher)
 	if err != nil {
@@ -187,6 +187,10 @@ func (s *Service) decryptBackupDestination(schedule BackupSchedule) (BackupDesti
 	return destination, nil
 }
 
+func (s *Service) decryptBackupDestination(schedule BackupSchedule) (BackupDestination, error) {
+	return s.decryptInlineBackupDestination(schedule)
+}
+
 func (s *Service) pruneBackupArtifacts(ctx context.Context, schedule BackupSchedule) {
 	items, err := s.repository.SuccessfulBackupArtifacts(ctx, schedule.ID)
 	if err != nil || len(items) <= schedule.RetentionCount {
@@ -194,7 +198,7 @@ func (s *Service) pruneBackupArtifacts(ctx context.Context, schedule BackupSched
 	}
 	var destination BackupDestination
 	if schedule.DestinationType == "s3" {
-		destination, err = s.decryptBackupDestination(schedule)
+		destination, err = s.profileBackupDestination(ctx, schedule)
 		if err != nil {
 			s.logger.Warn("decrypt backup retention destination", "schedule_id", schedule.ID, "error", err)
 			return

@@ -64,6 +64,8 @@ export function securityDate(value: string): string {
 
 export const tokenScopes = [
   ['read', 'Đọc dữ liệu cơ bản'], ['docker:read', 'Đọc Docker'], ['files:read', 'Đọc tệp'], ['settings:read', 'Đọc cài đặt'], ['security:read', 'Đọc bảo mật'],
+  ['projects:read', 'Đọc project'], ['stacks:read', 'Đọc stack'], ['deployments:read', 'Đọc deployment'], ['deployments:write', 'Tạo và huỷ deployment'],
+  ['webhooks:manage', 'Quản lý outgoing webhook'], ['integrations:manage', 'Quản lý provider profile'], ['mcp:invoke', 'Gọi MCP tools an toàn'],
   ['docker:write', 'Vận hành Docker'], ['files:write', 'Thay đổi tệp'], ['users:manage', 'Quản lý người dùng'], ['settings:manage', 'Quản lý cài đặt'], ['security:manage', 'Quản lý bảo mật'], ['audit:read', 'Đọc audit'],
 ] as const;
 

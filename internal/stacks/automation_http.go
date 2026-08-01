@@ -114,17 +114,47 @@ func verifyAutomationSignature(secret, body []byte, supplied string) bool {
 	return hmac.Equal(decoded, mac.Sum(nil))
 }
 
+func webhookEnvelope(item WebhookDelivery) map[string]any {
+	apiVersion := item.APIVersion
+	if apiVersion == "" {
+		apiVersion = "v1"
+	}
+	envelope := map[string]any{
+		"apiVersion": apiVersion,
+		"id":         fmt.Sprintf("evt_%d", item.OutboxEventID),
+		"type":       item.EventType,
+		"occurredAt": item.OccurredAt,
+		"subject": map[string]any{
+			"type": item.AggregateType, "id": item.AggregateID,
+		},
+		"schemaVersion": item.SchemaVersion,
+		"data":          item.Payload,
+	}
+	if item.ProjectID > 0 {
+		envelope["project"] = map[string]any{"id": item.ProjectID, "key": item.ProjectKey, "name": item.ProjectName}
+	}
+	if item.EnvironmentID > 0 {
+		envelope["environment"] = map[string]any{"id": item.EnvironmentID, "key": item.EnvironmentKey, "name": item.EnvironmentName}
+	}
+	if item.StackID > 0 {
+		envelope["stack"] = map[string]any{"id": item.StackID, "key": item.StackKey, "name": item.StackName}
+	}
+	if item.ServerID > 0 {
+		envelope["server"] = map[string]any{"id": item.ServerID, "key": item.ServerKey, "name": item.ServerName}
+	}
+	return envelope
+}
+
 func (s *Service) deliverWebhook(ctx context.Context, item WebhookDelivery) (int, string, error) {
 	secret, err := s.box.Decrypt(item.SecretCipher)
 	if err != nil {
 		return 0, "", fmt.Errorf("decrypt webhook secret: %w", err)
 	}
-	envelope := map[string]any{
-		"id": item.OutboxEventID, "type": item.EventType,
-		"aggregateType": item.AggregateType, "aggregateId": item.AggregateID,
-		"schemaVersion": item.SchemaVersion, "createdAt": item.CreatedAt, "data": item.Payload,
+	apiVersion := item.APIVersion
+	if apiVersion == "" {
+		apiVersion = "v1"
 	}
-	body, err := json.Marshal(envelope)
+	body, err := json.Marshal(webhookEnvelope(item))
 	if err != nil {
 		return 0, "", err
 	}
@@ -134,6 +164,8 @@ func (s *Service) deliverWebhook(ctx context.Context, item WebhookDelivery) (int
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("User-Agent", "Remotee-Webhooks/1.0")
+	request.Header.Set("X-Remotee-API-Version", apiVersion)
+	request.Header.Set("X-Remotee-Webhook-Version", apiVersion)
 	request.Header.Set("X-Remotee-Event", item.EventType)
 	request.Header.Set("X-Remotee-Delivery", fmt.Sprintf("%d", item.ID))
 	request.Header.Set("X-Remotee-Signature", automationSignature(secret, body))

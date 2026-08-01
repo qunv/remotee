@@ -4,6 +4,8 @@ import "time"
 
 type GitSource struct {
 	StackID                int64
+	GitProfileID           int64
+	RegistryProfileID      int64
 	RepositoryURL          string
 	Branch                 string
 	ComposePath            string
@@ -39,7 +41,9 @@ type DeploymentProvenance struct {
 
 type WebhookSubscription struct {
 	ID            int64
+	ProjectID     int64
 	StackID       int64
+	APIVersion    string
 	Name          string
 	TargetURL     string
 	SecretCipher  []byte
@@ -51,24 +55,38 @@ type WebhookSubscription struct {
 }
 
 type WebhookDelivery struct {
-	ID             int64
-	SubscriptionID int64
-	OutboxEventID  int64
-	Subscription   string
-	TargetURL      string
-	SecretCipher   []byte
-	EventType      string
-	AggregateType  string
-	AggregateID    string
-	SchemaVersion  int16
-	Payload        map[string]any
-	Status         string
-	Attempts       int
-	ResponseStatus int
-	ResponseBody   string
-	LastError      string
-	CreatedAt      string
-	DeliveredAt    string
+	ID              int64
+	APIVersion      string
+	SubscriptionID  int64
+	OutboxEventID   int64
+	Subscription    string
+	TargetURL       string
+	SecretCipher    []byte
+	EventType       string
+	AggregateType   string
+	AggregateID     string
+	SchemaVersion   int16
+	Payload         map[string]any
+	ProjectID       int64
+	ProjectKey      string
+	ProjectName     string
+	EnvironmentID   int64
+	EnvironmentKey  string
+	EnvironmentName string
+	StackID         int64
+	StackKey        string
+	StackName       string
+	ServerID        int64
+	ServerKey       string
+	ServerName      string
+	Status          string
+	Attempts        int
+	ResponseStatus  int
+	ResponseBody    string
+	LastError       string
+	OccurredAt      string
+	CreatedAt       string
+	DeliveredAt     string
 }
 
 type HealthPolicy struct {
@@ -115,6 +133,7 @@ type BackupDestination struct {
 type BackupSchedule struct {
 	ID                 int64
 	StackID            int64
+	StorageProfileID   int64
 	StackKey           string
 	Name               string
 	Engine             string

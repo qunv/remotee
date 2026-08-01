@@ -13,6 +13,25 @@ import (
 	"github.com/qunv/remotee/internal/platform/httpx"
 )
 
+func TestExternalAPINestedRouteScopes(t *testing.T) {
+	tests := []struct{ method, path, want string }{
+		{http.MethodGet, "/api/v1/projects/shop", "projects:read"},
+		{http.MethodGet, "/api/v1/projects/shop/stacks", "stacks:read"},
+		{http.MethodGet, "/api/v1/projects/shop/stacks/api", "stacks:read"},
+		{http.MethodGet, "/api/v1/projects/shop/stacks/api/deployments", "deployments:read"},
+		{http.MethodPost, "/api/v1/projects/shop/stacks/api/deployments", "deployments:write"},
+		{http.MethodPost, "/api/v1/projects/shop/stacks/api/webhooks", "webhooks:manage"},
+		{http.MethodGet, "/api/v1/projects/shop/integrations", "integrations:manage"},
+		{http.MethodPost, "/api/mcp/v1", "mcp:invoke"},
+	}
+	for _, test := range tests {
+		request := httptest.NewRequest(test.method, test.path, nil)
+		if got := requiredScope(request); got != test.want {
+			t.Fatalf("%s %s scope=%q want=%q", test.method, test.path, got, test.want)
+		}
+	}
+}
+
 func TestSessionCookieSecurityFlags(t *testing.T) {
 	service := &Service{cfg: config.Config{Security: config.SecurityConfig{SecureCookies: true}}}
 	expires := time.Now().Add(time.Hour)

@@ -147,3 +147,32 @@ func TestRequestLogPreservesHijacker(t *testing.T) {
 		t.Fatalf("status=%d", response.StatusCode)
 	}
 }
+
+func TestWriteErrorForUsesStableExternalEnvelope(t *testing.T) {
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/projects/demo/deployments", nil)
+	request.Header.Set("X-Request-ID", "request-12345678")
+	response := httptest.NewRecorder()
+	handler := WithRequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		WriteErrorFor(w, r, &Error{Status: http.StatusBadRequest, Code: "idempotency_key_required", Message: "Idempotency-Key is required."})
+	}))
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("status=%d", response.Code)
+	}
+	var body struct {
+		APIVersion string `json:"apiVersion"`
+		Error      struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+		Meta struct {
+			RequestID string `json:"requestId"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.APIVersion != "v1" || body.Error.Code != "idempotency_key_required" || body.Error.Message != "Idempotency-Key is required." || body.Meta.RequestID != "request-12345678" {
+		t.Fatalf("body=%+v", body)
+	}
+}

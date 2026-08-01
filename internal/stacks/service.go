@@ -50,6 +50,8 @@ func NewService(repository *Repository, compose *ComposeManager, engine Engine, 
 }
 
 func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, bool) http.Handler) {
+	s.registerExternalAPI(mux, authorize)
+	s.registerMCP(mux, authorize)
 	mux.Handle("GET /api/docker/scale", authorize(s.scaleDetail, false))
 	mux.Handle("POST /api/docker/projects", authorize(s.createProject, false))
 	mux.Handle("POST /api/docker/projects/{projectId}/environments", authorize(s.createEnvironment, false))
@@ -111,7 +113,7 @@ func (s *Service) requireStackRead(r *http.Request, stackID int64) (access.Princ
 	if err != nil {
 		return access.Principal{}, ResourceScope{}, databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 	}
-	if !ok {
+	if !ok || !principal.AllowsResource(stackID, scope.ProjectID, access.RoleViewer) {
 		return access.Principal{}, ResourceScope{}, notFoundStack(r)
 	}
 	return principal, scope, nil
@@ -142,7 +144,7 @@ func (s *Service) requireMutation(r *http.Request) (access.Principal, error) {
 		if err != nil {
 			return access.Principal{}, databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 		}
-		if !ok || !scope.Role.OperateDocker() {
+		if !ok || !scope.Role.OperateDocker() || !principal.AllowsResource(stackID, scope.ProjectID, access.RoleOperator) {
 			return access.Principal{}, httpx.Forbidden(platformi18n.Text(r, "stack.roleDenied"))
 		}
 		return principal, nil

@@ -223,6 +223,8 @@ export interface StackDeploymentsResponse {
 
 export interface StackGitSource {
   stackId: number;
+  gitProfileId: number;
+  registryProfileId: number;
   repositoryUrl: string;
   branch: string;
   composePath: string;
@@ -307,6 +309,7 @@ export interface BackupDestination {
 export interface StackBackupSchedule {
   id: number;
   stackId: number;
+  storageProfileId: number;
   name: string;
   engine: 'postgres' | 'mysql' | 'mariadb' | 'mongodb';
   serviceName: string;
@@ -437,6 +440,23 @@ export interface EdgeProxyPreview {
   ok?: boolean;
   status?: string;
 }
+
+export type IntegrationProfileKind = 'github' | 'gitlab' | 'registry' | 's3';
+export interface IntegrationProfile {
+  id: number;
+  project: { id: number; key: string; name: string };
+  key: string;
+  name: string;
+  kind: IntegrationProfileKind;
+  config: Record<string, unknown>;
+  configured: boolean;
+  enabled: boolean;
+  connectionStatus: string;
+  lastError: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface ExternalEnvelope<T> { apiVersion: 'v1'; data: T }
 
 export interface StackAutomationDetail {
   stackId: number;
@@ -591,7 +611,8 @@ export const dockerApi = {
   saveStackPreviewPolicy: (id: number, payload: { enabled: boolean; provider: StackPreviewPolicy['provider']; domainSuffix: string; serviceName: string; targetPort: number; publishedPortEnv: string; ttlMinutes: number; maxPreviews: number; allowForks: boolean; secretPolicy: StackPreviewPolicy['secretPolicy']; callbackUrl: string; callbackSecret?: string }) => apiRequest<{ ok: boolean; policy: StackPreviewPolicy; hookPath: string; webhookSecret: string; callbackSecret?: string }>(`/api/docker/stacks/${id}/previews/policy`, { method: 'PUT', body: JSON.stringify(payload) }),
   createTerminalCapability: (id: number, payload: { serviceName: string; command: string[] }) => apiRequest<{ ok: boolean; token: string; websocketPath: string; expiresAt: string; serviceName: string }>(`/api/docker/stacks/${id}/terminal-capabilities`, { method: 'POST', body: JSON.stringify(payload) }),
   stackAutomation: (id: number) => apiRequest<StackAutomationDetail>(`/api/docker/stacks/${id}/automation`),
-  saveStackSource: (id: number, payload: { repositoryUrl: string; branch: string; composePath: string; enabled: boolean; buildEnabled: boolean; dockerfilePath: string; buildContext: string; buildService: string; imageRepository: string; registryUsername: string; registryPassword: string }) => apiRequest<{ ok: boolean; source: StackGitSource; hookPath: string; webhookSecret: string; message?: string }>(`/api/docker/stacks/${id}/automation/source`, { method: 'PUT', body: JSON.stringify(payload) }),
+  externalIntegrations: (projectKey: string) => apiRequest<ExternalEnvelope<{ items: IntegrationProfile[]; count: number }>>(`/api/v1/projects/${encodeURIComponent(projectKey)}/integrations`),
+  saveStackSource: (id: number, payload: { gitProfileId: number; registryProfileId: number; repositoryUrl: string; branch: string; composePath: string; enabled: boolean; buildEnabled: boolean; dockerfilePath: string; buildContext: string; buildService: string; imageRepository: string; registryUsername: string; registryPassword: string }) => apiRequest<{ ok: boolean; source: StackGitSource; hookPath: string; webhookSecret: string; message?: string }>(`/api/docker/stacks/${id}/automation/source`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteStackSource: (id: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${id}/automation/source`, { method: 'DELETE' }),
   createStackWebhook: (id: number, payload: { name: string; targetUrl: string; secret?: string; eventPatterns: string[]; enabled: boolean }) => apiRequest<{ ok: boolean; webhook: StackWebhookSubscription; secret?: string }>(`/api/docker/stacks/${id}/automation/webhooks`, { method: 'POST', body: JSON.stringify(payload) }),
   deleteStackWebhook: (stackId: number, subscriptionId: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${stackId}/automation/webhooks/${subscriptionId}`, { method: 'DELETE' }),

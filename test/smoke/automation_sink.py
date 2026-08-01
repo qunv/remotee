@@ -32,6 +32,7 @@ class Handler(BaseHTTPRequestHandler):
         record = {
             "method": "POST",
             "path": self.path,
+            "apiVersion": self.headers.get("X-Remotee-API-Version", ""),
             "event": self.headers.get("X-Remotee-Event", ""),
             "delivery": self.headers.get("X-Remotee-Delivery", ""),
             "signature": self.headers.get("X-Remotee-Signature", ""),

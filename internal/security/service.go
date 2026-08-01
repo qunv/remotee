@@ -36,6 +36,7 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 	mux.Handle("GET /api/security/notifications", authorize(s.listNotifications, false))
 	mux.Handle("POST /api/security/notifications/read", authorize(s.markNotificationsRead, false))
 	mux.Handle("GET /api/security/tokens", authorize(s.listTokens, false))
+	mux.Handle("GET /api/security/token-scopes", authorize(s.tokenScopeOptions, false))
 	mux.Handle("POST /api/security/tokens", authorize(s.createToken, false))
 	mux.Handle("DELETE /api/security/tokens/{id}", authorize(s.revokeToken, false))
 	mux.Handle("GET /api/security/allowlist", authorize(s.listAllowlist, true))

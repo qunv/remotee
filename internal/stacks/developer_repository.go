@@ -420,12 +420,15 @@ func (r *Repository) ClaimSourceBuild(ctx context.Context) (GitSource, SourceBui
 WITH selected AS(SELECT id FROM source_build_runs WHERE status='queued' ORDER BY started_at,id FOR UPDATE SKIP LOCKED LIMIT 1)
 UPDATE source_build_runs runs SET status='running',claimed_at=NOW()
 FROM selected,docker_stack_sources sources WHERE runs.id=selected.id AND sources.stack_id=runs.stack_id
-RETURNING sources.stack_id,sources.repository_url,sources.branch,sources.compose_path,sources.enabled,COALESCE(sources.created_by,0),sources.webhook_secret_cipher,
+RETURNING sources.stack_id,COALESCE(sources.git_profile_id,0),COALESCE(sources.registry_profile_id,0),
+ sources.repository_url,sources.branch,sources.compose_path,sources.enabled,COALESCE(sources.created_by,0),sources.webhook_secret_cipher,
  sources.last_revision,sources.last_author,sources.last_message,COALESCE(sources.last_received_at::text,''),sources.created_at::text,sources.updated_at::text,
  sources.build_enabled,sources.dockerfile_path,sources.build_context,sources.build_service,sources.image_repository,
  sources.registry_username,sources.registry_password_cipher,
  runs.id,runs.stack_id,runs.source_revision,runs.status,runs.image_reference,runs.image_digest,COALESCE(runs.actor_id,0),runs.output,runs.error_message,runs.started_at::text,COALESCE(runs.claimed_at::text,''),COALESCE(runs.finished_at::text,'')`).Scan(
-		&source.StackID, &source.RepositoryURL, &source.Branch, &source.ComposePath, &source.Enabled, &source.CreatedBy, &source.WebhookSecretCipher, &source.LastRevision, &source.LastAuthor, &source.LastMessage, &source.LastReceivedAt, &source.CreatedAt, &source.UpdatedAt,
+		&source.StackID, &source.GitProfileID, &source.RegistryProfileID, &source.RepositoryURL, &source.Branch,
+		&source.ComposePath, &source.Enabled, &source.CreatedBy, &source.WebhookSecretCipher, &source.LastRevision,
+		&source.LastAuthor, &source.LastMessage, &source.LastReceivedAt, &source.CreatedAt, &source.UpdatedAt,
 		&source.BuildEnabled, &source.DockerfilePath, &source.BuildContext, &source.BuildService, &source.ImageRepository,
 		&source.RegistryUsername, &source.RegistryPasswordCipher,
 		&run.ID, &run.StackID, &run.Revision, &run.Status, &run.ImageReference, &run.ImageDigest, &run.ActorID, &run.Output, &run.ErrorMessage, &run.StartedAt, &run.ClaimedAt, &run.FinishedAt)

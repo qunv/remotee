@@ -350,8 +350,12 @@ func (s *Service) executeSourceBuild(ctx context.Context, source GitSource, run 
 	if err := s.engine.Do(ctx, http.MethodGet, "/images/"+url.PathEscape(imageRef)+"/json", nil, nil, &inspected); err != nil {
 		return imageRef, "", cloneOutput + "\n" + buildOutput.String(), err
 	}
-	if source.RegistryUsername != "" {
-		pushOutput, err := s.pushBuiltImage(ctx, source, imageRef)
+	registryUsername, registryPassword, registryServer, registryConfigured, err := s.registryCredential(ctx, source)
+	if err != nil {
+		return imageRef, "", cloneOutput + "\n" + buildOutput.String(), err
+	}
+	if registryConfigured {
+		pushOutput, err := s.pushBuiltImage(ctx, imageRef, registryUsername, registryPassword, registryServer)
 		buildOutput.WriteString("\n")
 		buildOutput.WriteString(pushOutput)
 		if err != nil {
@@ -365,25 +369,22 @@ func (s *Service) executeSourceBuild(ctx context.Context, source GitSource, run 
 	if repositoryDigest := matchingRepositoryDigest(imageRef, inspected.RepoDigests); repositoryDigest != "" {
 		digest = repositoryDigest
 	}
-	if source.RegistryUsername != "" && !strings.Contains(digest, "@sha256:") {
+	if registryConfigured && !strings.Contains(digest, "@sha256:") {
 		return imageRef, "", cloneOutput + "\n" + buildOutput.String(), fmt.Errorf("registry push did not return an immutable repository digest for %s", imageRef)
 	}
 	return imageRef, digest, strings.TrimSpace(cloneOutput + "\n" + buildOutput.String()), nil
 }
 
-func (s *Service) pushBuiltImage(ctx context.Context, source GitSource, imageRef string) (string, error) {
-	password, err := s.box.Decrypt(source.RegistryPasswordCipher)
-	if err != nil {
-		return "", fmt.Errorf("decrypt registry credential: %w", err)
-	}
+func (s *Service) pushBuiltImage(ctx context.Context, imageRef, username, password, serverAddress string) (string, error) {
 	repository, tag, err := splitTaggedImageReference(imageRef)
 	if err != nil {
 		return "", err
 	}
+	if strings.TrimSpace(serverAddress) == "" {
+		serverAddress = registryServerAddress(repository)
+	}
 	authJSON, err := json.Marshal(map[string]string{
-		"username":      source.RegistryUsername,
-		"password":      string(password),
-		"serveraddress": registryServerAddress(repository),
+		"username": username, "password": password, "serveraddress": serverAddress,
 	})
 	if err != nil {
 		return "", err
@@ -466,16 +467,39 @@ func (s *Service) cloneSource(ctx context.Context, source GitSource, run SourceB
 	if err != nil {
 		return "", err
 	}
+	username, token, err := s.gitAccessToken(ctx, source)
+	if err != nil {
+		return "", err
+	}
+	credentialPath := filepath.Join(workspace, ".git-credentials")
+	if token != "" {
+		credentialURL, parseErr := url.Parse(source.RepositoryURL)
+		if parseErr != nil {
+			return "", parseErr
+		}
+		credentialURL.User = url.UserPassword(username, token)
+		if err := os.WriteFile(credentialPath, []byte(credentialURL.String()+"\n"), 0o600); err != nil {
+			return "", err
+		}
+		defer os.Remove(credentialPath)
+	}
 	script := `set -eu
 repo="$1"
 branch="$2"
 revision="$3"
-git -c http.followRedirects=false clone --filter=blob:none --no-checkout "$repo" /workspace/repo
+git_remotee() {
+  if [ -f /workspace/.git-credentials ]; then
+    git -c http.followRedirects=false -c credential.helper="store --file=/workspace/.git-credentials" "$@"
+  else
+    git -c http.followRedirects=false "$@"
+  fi
+}
+git_remotee clone --filter=blob:none --no-checkout "$repo" /workspace/repo
 cd /workspace/repo
 if [ -n "$revision" ]; then
-  git -c http.followRedirects=false fetch --depth 1 origin "$revision"
+  git_remotee fetch --depth 1 origin "$revision"
 else
-  git -c http.followRedirects=false fetch --depth 1 origin "refs/heads/$branch"
+  git_remotee fetch --depth 1 origin "refs/heads/$branch"
 fi
 git checkout --detach FETCH_HEAD`
 	command := []string{script, "remotee-clone", source.RepositoryURL, source.Branch, run.Revision}

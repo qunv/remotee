@@ -109,10 +109,11 @@
     </section>
 
     <section class="section phase" id="phase-4">
-      <header class="phase-head"><div class="phase-title"><span class="phase-number">4</span><div><p class="eyebrow">External ecosystem</p><h3>Stable API và provider integrations</h3></div></div><span class="status planned">Planned</span></header>
+      <header class="phase-head"><div class="phase-title"><span class="phase-number">4</span><div><p class="eyebrow">External ecosystem</p><h3>Stable API và provider integrations</h3></div></div><span class="status completed">Completed MVP</span></header>
       <div class="phase-body">
-        <div class="feature"><h4>Versioned deployment API & outgoing webhooks</h4><p>Scoped tokens, idempotency key, status endpoint, signed webhook và stable schema.</p></div>
-        <div class="feature"><h4>Provider integrations & MCP</h4><p>GitHub/GitLab apps, registry providers, object storage profiles; MCP chỉ expose high-level safe operations.</p></div>
+        <div class="feature"><h4>Versioned deployment API & outgoing webhooks · hoàn thành</h4><p>API v1, project/stack-scoped tokens, token-namespaced idempotency, durable status/cancel/retry, request audit và HMAC webhook envelope có project/environment/stack/server identity.</p></div>
+        <div class="feature"><h4>Provider integrations · hoàn thành MVP</h4><p>Encrypted GitHub App, GitLab OAuth, registry và S3 profiles được dùng trực tiếp bởi clone, image push và logical backup worker mà không trả credential.</p></div>
+        <div class="feature"><h4>Safe MCP · hoàn thành MVP</h4><p>MCP 2025-11-25 chỉ expose bảy high-level project/stack/deployment tools, yêu cầu tool-specific scope và không expose shell, terminal, raw Compose, logs, secrets hay Docker primitives.</p></div>
       </div>
     </section>
 

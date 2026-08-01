@@ -23,11 +23,16 @@ export interface SecurityNotification {
   createdAt: string;
 }
 
+export type TokenResourceRole = 'admin' | 'operator' | 'viewer';
+export interface TokenResourceScope { id: number; key: string; name: string; role: TokenResourceRole }
+
 export interface SecurityToken {
   id: number;
   name: string;
   tokenPrefix: string;
   scopes: string[];
+  projectScopes: TokenResourceScope[];
+  stackScopes: TokenResourceScope[];
   expiresAt: string;
   lastUsedAt: string;
   revokedAt: string;
@@ -59,7 +64,7 @@ export interface AuditIntegrity {
   brokenAt?: number;
 }
 
-export interface TokenInput { name: string; scopes: string[]; expiresInDays: number }
+export interface TokenInput { name: string; scopes: string[]; projectScopes: Array<{ id: number; role: TokenResourceRole }>; stackScopes: Array<{ id: number; role: TokenResourceRole }>; expiresInDays: number }
 export interface AllowlistInput { cidr: string; label: string }
 export interface VaultInput { name: string; description: string; secret: string }
 
@@ -71,6 +76,7 @@ export const securityApi = {
   notifications: () => apiRequest<{ items: SecurityNotification[] }>('/api/security/notifications'),
   markNotificationsRead: () => apiRequest<{ ok: boolean }>('/api/security/notifications/read', { method: 'POST' }),
   tokens: () => apiRequest<{ items: SecurityToken[] }>('/api/security/tokens'),
+  tokenScopeOptions: () => apiRequest<{ projects: TokenResourceScope[]; stacks: TokenResourceScope[] }>('/api/security/token-scopes'),
   createToken: (input: TokenInput) => apiRequest<{ token: SecurityToken; rawToken: string; warning: string }>('/api/security/tokens', { method: 'POST', body: JSON.stringify(input) }),
   revokeToken: (id: number) => apiRequest<{ ok: boolean }>(`/api/security/tokens/${id}`, { method: 'DELETE' }),
   allowlist: () => apiRequest<{ items: AllowlistItem[]; currentIp: string }>('/api/security/allowlist'),

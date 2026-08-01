@@ -12,7 +12,7 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql"}
+	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql", "008_external_ecosystem.sql"}
 	if len(entries) != len(wantMigrations) {
 		t.Fatalf("migration files = %#v, want %v", entries, wantMigrations)
 	}
@@ -129,6 +129,30 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	} {
 		if !strings.Contains(scaleOutSource, required) {
 			t.Fatalf("scale-out migration is missing %q", required)
+		}
+	}
+
+	externalEcosystem, err := Migrations.ReadFile("migrations/008_external_ecosystem.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	externalSource := strings.ToLower(string(externalEcosystem))
+	for _, required := range []string{
+		"create table if not exists api_token_project_scopes",
+		"create table if not exists api_token_stack_scopes",
+		"create table if not exists external_api_requests",
+		"create table if not exists integration_profiles",
+		"create table if not exists integration_connection_states",
+		"idempotency_namespace",
+		"docker_stack_deployments_external_idempotency_idx",
+		"api_version varchar(16) not null default 'v1'",
+		"provider_kind in ('github','gitlab','registry','s3')",
+		"git_profile_id",
+		"registry_profile_id",
+		"storage_profile_id",
+	} {
+		if !strings.Contains(externalSource, required) {
+			t.Fatalf("external ecosystem migration is missing %q", required)
 		}
 	}
 

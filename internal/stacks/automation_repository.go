@@ -57,10 +57,11 @@ RETURNING id,schedule_id,stack_id`)
 func (r *Repository) UpsertGitSource(ctx context.Context, source GitSource, hookTokenHash string, secretCipher []byte) (GitSource, error) {
 	err := r.pool.QueryRow(ctx, `
 INSERT INTO docker_stack_sources(
-  stack_id,repository_url,branch,compose_path,hook_token_hash,webhook_secret_cipher,enabled,created_by,
+  stack_id,git_profile_id,registry_profile_id,repository_url,branch,compose_path,hook_token_hash,webhook_secret_cipher,enabled,created_by,
   build_enabled,dockerfile_path,build_context,build_service,image_repository,registry_username,registry_password_cipher)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+VALUES($1,NULLIF($2,0),NULLIF($3,0),$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
 ON CONFLICT(stack_id) DO UPDATE SET
+  git_profile_id=EXCLUDED.git_profile_id,registry_profile_id=EXCLUDED.registry_profile_id,
   repository_url=EXCLUDED.repository_url,branch=EXCLUDED.branch,compose_path=EXCLUDED.compose_path,
   hook_token_hash=EXCLUDED.hook_token_hash,webhook_secret_cipher=EXCLUDED.webhook_secret_cipher,
   enabled=EXCLUDED.enabled,created_by=EXCLUDED.created_by,
@@ -68,16 +69,16 @@ ON CONFLICT(stack_id) DO UPDATE SET
   build_context=EXCLUDED.build_context,build_service=EXCLUDED.build_service,
   image_repository=EXCLUDED.image_repository,registry_username=EXCLUDED.registry_username,
   registry_password_cipher=EXCLUDED.registry_password_cipher,updated_at=NOW()
-RETURNING stack_id,repository_url,branch,compose_path,enabled,COALESCE(created_by,0),webhook_secret_cipher,
-          build_enabled,dockerfile_path,build_context,build_service,image_repository,
-          registry_username,registry_password_cipher,last_revision,last_author,last_message,COALESCE(last_received_at::text,''),created_at::text,updated_at::text`,
-		source.StackID, source.RepositoryURL, source.Branch, source.ComposePath,
-		hookTokenHash, secretCipher, source.Enabled, source.CreatedBy,
-		source.BuildEnabled, source.DockerfilePath, source.BuildContext, source.BuildService, source.ImageRepository,
-		source.RegistryUsername, source.RegistryPasswordCipher,
+RETURNING stack_id,COALESCE(git_profile_id,0),COALESCE(registry_profile_id,0),repository_url,branch,compose_path,
+          enabled,COALESCE(created_by,0),webhook_secret_cipher,build_enabled,dockerfile_path,build_context,
+          build_service,image_repository,registry_username,registry_password_cipher,last_revision,last_author,last_message,
+          COALESCE(last_received_at::text,''),created_at::text,updated_at::text`,
+		source.StackID, source.GitProfileID, source.RegistryProfileID, source.RepositoryURL, source.Branch, source.ComposePath,
+		hookTokenHash, secretCipher, source.Enabled, source.CreatedBy, source.BuildEnabled, source.DockerfilePath,
+		source.BuildContext, source.BuildService, source.ImageRepository, source.RegistryUsername, source.RegistryPasswordCipher,
 	).Scan(
-		&source.StackID, &source.RepositoryURL, &source.Branch, &source.ComposePath,
-		&source.Enabled, &source.CreatedBy, &source.WebhookSecretCipher,
+		&source.StackID, &source.GitProfileID, &source.RegistryProfileID, &source.RepositoryURL, &source.Branch,
+		&source.ComposePath, &source.Enabled, &source.CreatedBy, &source.WebhookSecretCipher,
 		&source.BuildEnabled, &source.DockerfilePath, &source.BuildContext, &source.BuildService, &source.ImageRepository,
 		&source.RegistryUsername, &source.RegistryPasswordCipher, &source.LastRevision, &source.LastAuthor, &source.LastMessage,
 		&source.LastReceivedAt, &source.CreatedAt, &source.UpdatedAt,
@@ -88,14 +89,15 @@ RETURNING stack_id,repository_url,branch,compose_path,enabled,COALESCE(created_b
 func (r *Repository) GitSource(ctx context.Context, stackID int64) (GitSource, bool, error) {
 	var item GitSource
 	err := r.pool.QueryRow(ctx, `
-SELECT stack_id,repository_url,branch,compose_path,enabled,COALESCE(created_by,0),webhook_secret_cipher,
-       build_enabled,dockerfile_path,build_context,build_service,image_repository,
-       registry_username,registry_password_cipher,last_revision,last_author,last_message,COALESCE(last_received_at::text,''),created_at::text,updated_at::text
+SELECT stack_id,COALESCE(git_profile_id,0),COALESCE(registry_profile_id,0),repository_url,branch,compose_path,
+       enabled,COALESCE(created_by,0),webhook_secret_cipher,build_enabled,dockerfile_path,build_context,
+       build_service,image_repository,registry_username,registry_password_cipher,last_revision,last_author,last_message,
+       COALESCE(last_received_at::text,''),created_at::text,updated_at::text
 FROM docker_stack_sources WHERE stack_id=$1`, stackID).Scan(
-		&item.StackID, &item.RepositoryURL, &item.Branch, &item.ComposePath,
-		&item.Enabled, &item.CreatedBy, &item.WebhookSecretCipher,
-		&item.BuildEnabled, &item.DockerfilePath, &item.BuildContext, &item.BuildService, &item.ImageRepository,
-		&item.RegistryUsername, &item.RegistryPasswordCipher, &item.LastRevision, &item.LastAuthor, &item.LastMessage,
+		&item.StackID, &item.GitProfileID, &item.RegistryProfileID, &item.RepositoryURL, &item.Branch, &item.ComposePath,
+		&item.Enabled, &item.CreatedBy, &item.WebhookSecretCipher, &item.BuildEnabled, &item.DockerfilePath,
+		&item.BuildContext, &item.BuildService, &item.ImageRepository, &item.RegistryUsername,
+		&item.RegistryPasswordCipher, &item.LastRevision, &item.LastAuthor, &item.LastMessage,
 		&item.LastReceivedAt, &item.CreatedAt, &item.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -107,14 +109,15 @@ FROM docker_stack_sources WHERE stack_id=$1`, stackID).Scan(
 func (r *Repository) FindGitSourceByToken(ctx context.Context, tokenHash string) (GitSource, bool, error) {
 	var item GitSource
 	err := r.pool.QueryRow(ctx, `
-SELECT stack_id,repository_url,branch,compose_path,enabled,COALESCE(created_by,0),webhook_secret_cipher,
-       build_enabled,dockerfile_path,build_context,build_service,image_repository,
-       registry_username,registry_password_cipher,last_revision,last_author,last_message,COALESCE(last_received_at::text,''),created_at::text,updated_at::text
+SELECT stack_id,COALESCE(git_profile_id,0),COALESCE(registry_profile_id,0),repository_url,branch,compose_path,
+       enabled,COALESCE(created_by,0),webhook_secret_cipher,build_enabled,dockerfile_path,build_context,
+       build_service,image_repository,registry_username,registry_password_cipher,last_revision,last_author,last_message,
+       COALESCE(last_received_at::text,''),created_at::text,updated_at::text
 FROM docker_stack_sources WHERE hook_token_hash=$1`, tokenHash).Scan(
-		&item.StackID, &item.RepositoryURL, &item.Branch, &item.ComposePath,
-		&item.Enabled, &item.CreatedBy, &item.WebhookSecretCipher,
-		&item.BuildEnabled, &item.DockerfilePath, &item.BuildContext, &item.BuildService, &item.ImageRepository,
-		&item.RegistryUsername, &item.RegistryPasswordCipher, &item.LastRevision, &item.LastAuthor, &item.LastMessage,
+		&item.StackID, &item.GitProfileID, &item.RegistryProfileID, &item.RepositoryURL, &item.Branch, &item.ComposePath,
+		&item.Enabled, &item.CreatedBy, &item.WebhookSecretCipher, &item.BuildEnabled, &item.DockerfilePath,
+		&item.BuildContext, &item.BuildService, &item.ImageRepository, &item.RegistryUsername,
+		&item.RegistryPasswordCipher, &item.LastRevision, &item.LastAuthor, &item.LastMessage,
 		&item.LastReceivedAt, &item.CreatedAt, &item.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -171,29 +174,34 @@ WHERE stack_id=$1`, source.StackID, provenance.Revision, provenance.Author, prov
 }
 
 func (r *Repository) UpsertWebhookSubscription(ctx context.Context, item WebhookSubscription) (WebhookSubscription, error) {
+	if item.APIVersion == "" {
+		item.APIVersion = "v1"
+	}
 	if item.ID == 0 {
 		err := r.pool.QueryRow(ctx, `
-INSERT INTO webhook_subscriptions(stack_id,name,target_url,secret_cipher,event_patterns,enabled,created_by)
-VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7)
-RETURNING id,COALESCE(stack_id,0),name,target_url,secret_cipher,event_patterns,enabled,COALESCE(created_by,0),created_at::text,updated_at::text`,
-			item.StackID, item.Name, item.TargetURL, item.SecretCipher, item.EventPatterns, item.Enabled, item.CreatedBy,
-		).Scan(&item.ID, &item.StackID, &item.Name, &item.TargetURL, &item.SecretCipher,
-			&item.EventPatterns, &item.Enabled, &item.CreatedBy, &item.CreatedAt, &item.UpdatedAt)
+INSERT INTO webhook_subscriptions(project_id,stack_id,api_version,name,target_url,secret_cipher,event_patterns,enabled,created_by)
+VALUES(NULLIF($1,0),NULLIF($2,0),$3,$4,$5,$6,$7,$8,$9)
+RETURNING id,COALESCE(project_id,0),COALESCE(stack_id,0),api_version,name,target_url,secret_cipher,event_patterns,enabled,COALESCE(created_by,0),created_at::text,updated_at::text`,
+			item.ProjectID, item.StackID, item.APIVersion, item.Name, item.TargetURL, item.SecretCipher,
+			item.EventPatterns, item.Enabled, item.CreatedBy,
+		).Scan(&item.ID, &item.ProjectID, &item.StackID, &item.APIVersion, &item.Name, &item.TargetURL,
+			&item.SecretCipher, &item.EventPatterns, &item.Enabled, &item.CreatedBy, &item.CreatedAt, &item.UpdatedAt)
 		return item, err
 	}
 	err := r.pool.QueryRow(ctx, `
-UPDATE webhook_subscriptions SET name=$3,target_url=$4,secret_cipher=$5,event_patterns=$6,enabled=$7,updated_at=NOW()
-WHERE id=$1 AND ($2=0 OR stack_id=$2)
-RETURNING id,COALESCE(stack_id,0),name,target_url,secret_cipher,event_patterns,enabled,COALESCE(created_by,0),created_at::text,updated_at::text`,
-		item.ID, item.StackID, item.Name, item.TargetURL, item.SecretCipher, item.EventPatterns, item.Enabled,
-	).Scan(&item.ID, &item.StackID, &item.Name, &item.TargetURL, &item.SecretCipher,
-		&item.EventPatterns, &item.Enabled, &item.CreatedBy, &item.CreatedAt, &item.UpdatedAt)
+UPDATE webhook_subscriptions SET api_version=$4,name=$5,target_url=$6,secret_cipher=$7,event_patterns=$8,enabled=$9,updated_at=NOW()
+WHERE id=$1 AND ($2=0 OR project_id=$2) AND ($3=0 OR stack_id=$3)
+RETURNING id,COALESCE(project_id,0),COALESCE(stack_id,0),api_version,name,target_url,secret_cipher,event_patterns,enabled,COALESCE(created_by,0),created_at::text,updated_at::text`,
+		item.ID, item.ProjectID, item.StackID, item.APIVersion, item.Name, item.TargetURL,
+		item.SecretCipher, item.EventPatterns, item.Enabled,
+	).Scan(&item.ID, &item.ProjectID, &item.StackID, &item.APIVersion, &item.Name, &item.TargetURL,
+		&item.SecretCipher, &item.EventPatterns, &item.Enabled, &item.CreatedBy, &item.CreatedAt, &item.UpdatedAt)
 	return item, err
 }
 
 func (r *Repository) WebhookSubscriptions(ctx context.Context, stackID int64) ([]WebhookSubscription, error) {
 	rows, err := r.pool.Query(ctx, `
-SELECT id,COALESCE(stack_id,0),name,target_url,secret_cipher,event_patterns,enabled,COALESCE(created_by,0),created_at::text,updated_at::text
+SELECT id,COALESCE(project_id,0),COALESCE(stack_id,0),api_version,name,target_url,secret_cipher,event_patterns,enabled,COALESCE(created_by,0),created_at::text,updated_at::text
 FROM webhook_subscriptions WHERE ($1=0 OR stack_id=$1) ORDER BY created_at DESC,id DESC`, stackID)
 	if err != nil {
 		return nil, err
@@ -202,8 +210,8 @@ FROM webhook_subscriptions WHERE ($1=0 OR stack_id=$1) ORDER BY created_at DESC,
 	items := make([]WebhookSubscription, 0)
 	for rows.Next() {
 		var item WebhookSubscription
-		if err := rows.Scan(&item.ID, &item.StackID, &item.Name, &item.TargetURL, &item.SecretCipher,
-			&item.EventPatterns, &item.Enabled, &item.CreatedBy, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.ProjectID, &item.StackID, &item.APIVersion, &item.Name, &item.TargetURL,
+			&item.SecretCipher, &item.EventPatterns, &item.Enabled, &item.CreatedBy, &item.CreatedAt, &item.UpdatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, item)
@@ -216,23 +224,57 @@ func (r *Repository) DeleteWebhookSubscription(ctx context.Context, stackID, id 
 	return result.RowsAffected() == 1, err
 }
 
+func (r *Repository) ProjectWebhookSubscriptions(ctx context.Context, projectID int64) ([]WebhookSubscription, error) {
+	rows, err := r.pool.Query(ctx, `
+SELECT id,COALESCE(project_id,0),COALESCE(stack_id,0),api_version,name,target_url,secret_cipher,event_patterns,enabled,
+ COALESCE(created_by,0),created_at::text,updated_at::text
+FROM webhook_subscriptions WHERE project_id=$1 ORDER BY created_at DESC,id DESC`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]WebhookSubscription, 0)
+	for rows.Next() {
+		var item WebhookSubscription
+		if err := rows.Scan(&item.ID, &item.ProjectID, &item.StackID, &item.APIVersion, &item.Name,
+			&item.TargetURL, &item.SecretCipher, &item.EventPatterns, &item.Enabled, &item.CreatedBy,
+			&item.CreatedAt, &item.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (r *Repository) DeleteProjectWebhookSubscription(ctx context.Context, projectID, id int64) (bool, error) {
+	result, err := r.pool.Exec(ctx, `DELETE FROM webhook_subscriptions WHERE id=$1 AND project_id=$2`, id, projectID)
+	return result.RowsAffected() == 1, err
+}
+
 func (r *Repository) PrepareWebhookDeliveries(ctx context.Context, event OutboxEvent) (int64, error) {
 	rows, err := r.pool.Query(ctx, `
-SELECT id,COALESCE(stack_id,0),event_patterns
+SELECT id,COALESCE(project_id,0),COALESCE(stack_id,0),event_patterns
 FROM webhook_subscriptions WHERE enabled=TRUE`)
 	if err != nil {
 		return 0, err
 	}
 	defer rows.Close()
 	stackID := payloadInt64(event.Payload, "stackId")
+	projectID := payloadInt64(event.Payload, "projectId")
+	if projectID == 0 && stackID > 0 {
+		_ = r.pool.QueryRow(ctx, `SELECT project_id FROM docker_stacks WHERE id=$1`, stackID).Scan(&projectID)
+	}
 	var created int64
 	for rows.Next() {
-		var id, scopeStackID int64
+		var id, scopeProjectID, scopeStackID int64
 		var patterns []string
-		if err := rows.Scan(&id, &scopeStackID, &patterns); err != nil {
+		if err := rows.Scan(&id, &scopeProjectID, &scopeStackID, &patterns); err != nil {
 			return created, err
 		}
 		if scopeStackID != 0 && scopeStackID != stackID {
+			continue
+		}
+		if scopeStackID == 0 && scopeProjectID != 0 && scopeProjectID != projectID {
 			continue
 		}
 		if !eventMatches(patterns, event.EventType) {
@@ -257,20 +299,49 @@ WITH selected AS (
   SELECT id FROM webhook_deliveries
   WHERE status IN ('pending','failed') AND available_at<=NOW()
   ORDER BY available_at,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1
+), delivery_context AS (
+  SELECT deliveries.id,subscriptions.id subscription_id,events.id outbox_event_id,
+         subscriptions.api_version,subscriptions.name,subscriptions.target_url,subscriptions.secret_cipher,
+         events.event_type,events.aggregate_type,events.aggregate_id,events.schema_version,events.payload::text,
+         COALESCE(projects.id,0) project_id,COALESCE(projects.project_key,'') project_key,COALESCE(projects.display_name,'') project_name,
+         COALESCE(environments.id,0) environment_id,COALESCE(environments.environment_key,'') environment_key,COALESCE(environments.display_name,'') environment_name,
+         COALESCE(stacks.id,0) stack_id,COALESCE(stacks.stack_key,'') stack_key,COALESCE(stacks.display_name,'') stack_name,
+         COALESCE(servers.id,0) server_id,COALESCE(servers.server_key,'') server_key,COALESCE(servers.display_name,'') server_name,
+         events.created_at::text occurred_at
+  FROM selected
+  JOIN webhook_deliveries deliveries ON deliveries.id=selected.id
+  JOIN webhook_subscriptions subscriptions ON subscriptions.id=deliveries.subscription_id
+  JOIN event_outbox events ON events.id=deliveries.outbox_event_id
+  LEFT JOIN docker_stacks stacks ON stacks.id=COALESCE(
+    subscriptions.stack_id,
+    CASE WHEN events.payload->>'stackId' ~ '^[0-9]+$' THEN (events.payload->>'stackId')::bigint END
+  )
+  LEFT JOIN managed_projects projects ON projects.id=COALESCE(subscriptions.project_id,stacks.project_id)
+  LEFT JOIN managed_environments environments ON environments.id=stacks.environment_id
+  LEFT JOIN managed_servers servers ON servers.id=stacks.server_id
 )
 UPDATE webhook_deliveries deliveries
 SET status='sending',claimed_at=NOW(),attempts=deliveries.attempts+1
-FROM selected,webhook_subscriptions subscriptions,event_outbox events
-WHERE deliveries.id=selected.id AND subscriptions.id=deliveries.subscription_id AND events.id=deliveries.outbox_event_id
-RETURNING deliveries.id,deliveries.subscription_id,deliveries.outbox_event_id,
-          subscriptions.name,subscriptions.target_url,subscriptions.secret_cipher,
-          events.event_type,events.aggregate_type,events.aggregate_id,events.schema_version,events.payload::text,
+FROM delivery_context context
+WHERE deliveries.id=context.id
+RETURNING deliveries.id,context.subscription_id,context.outbox_event_id,
+          context.api_version,context.name,context.target_url,context.secret_cipher,
+          context.event_type,context.aggregate_type,context.aggregate_id,context.schema_version,context.payload,
+          context.project_id,context.project_key,context.project_name,
+          context.environment_id,context.environment_key,context.environment_name,
+          context.stack_id,context.stack_key,context.stack_name,
+          context.server_id,context.server_key,context.server_name,
           deliveries.status,deliveries.attempts,deliveries.response_status,deliveries.response_body,
-          deliveries.last_error,deliveries.created_at::text,COALESCE(deliveries.delivered_at::text,'')`).Scan(
-		&item.ID, &item.SubscriptionID, &item.OutboxEventID, &item.Subscription,
+          deliveries.last_error,context.occurred_at,deliveries.created_at::text,COALESCE(deliveries.delivered_at::text,'')`).Scan(
+		&item.ID, &item.SubscriptionID, &item.OutboxEventID, &item.APIVersion, &item.Subscription,
 		&item.TargetURL, &item.SecretCipher, &item.EventType, &item.AggregateType,
-		&item.AggregateID, &item.SchemaVersion, &payloadJSON, &item.Status, &item.Attempts,
-		&item.ResponseStatus, &item.ResponseBody, &item.LastError, &item.CreatedAt, &item.DeliveredAt,
+		&item.AggregateID, &item.SchemaVersion, &payloadJSON,
+		&item.ProjectID, &item.ProjectKey, &item.ProjectName,
+		&item.EnvironmentID, &item.EnvironmentKey, &item.EnvironmentName,
+		&item.StackID, &item.StackKey, &item.StackName,
+		&item.ServerID, &item.ServerKey, &item.ServerName,
+		&item.Status, &item.Attempts, &item.ResponseStatus, &item.ResponseBody,
+		&item.LastError, &item.OccurredAt, &item.CreatedAt, &item.DeliveredAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return WebhookDelivery{}, false, nil
@@ -308,7 +379,7 @@ WHERE id=$1 AND status='sending'`, id, delay.Milliseconds(), status, body, messa
 
 func (r *Repository) WebhookDeliveries(ctx context.Context, stackID int64, limit int) ([]WebhookDelivery, error) {
 	rows, err := r.pool.Query(ctx, `
-SELECT deliveries.id,deliveries.subscription_id,deliveries.outbox_event_id,subscriptions.name,subscriptions.target_url,
+SELECT deliveries.id,deliveries.subscription_id,deliveries.outbox_event_id,subscriptions.api_version,subscriptions.name,subscriptions.target_url,
        events.event_type,events.aggregate_type,events.aggregate_id,events.schema_version,events.payload::text,
        deliveries.status,deliveries.attempts,deliveries.response_status,deliveries.response_body,
        deliveries.last_error,deliveries.created_at::text,COALESCE(deliveries.delivered_at::text,'')
@@ -325,7 +396,7 @@ ORDER BY deliveries.created_at DESC,deliveries.id DESC LIMIT $2`, stackID, limit
 	for rows.Next() {
 		var item WebhookDelivery
 		var payloadJSON string
-		if err := rows.Scan(&item.ID, &item.SubscriptionID, &item.OutboxEventID, &item.Subscription,
+		if err := rows.Scan(&item.ID, &item.SubscriptionID, &item.OutboxEventID, &item.APIVersion, &item.Subscription,
 			&item.TargetURL, &item.EventType, &item.AggregateType, &item.AggregateID,
 			&item.SchemaVersion, &payloadJSON, &item.Status, &item.Attempts, &item.ResponseStatus,
 			&item.ResponseBody, &item.LastError, &item.CreatedAt, &item.DeliveredAt); err != nil {
@@ -495,48 +566,48 @@ func (r *Repository) UpsertBackupSchedule(ctx context.Context, schedule BackupSc
 	if schedule.ID == 0 {
 		err := r.pool.QueryRow(ctx, `
 INSERT INTO resource_backup_schedules(
-  stack_id,name,engine,service_name,network_name,database_name,database_user,password_secret_name,
+  stack_id,storage_profile_id,name,engine,service_name,network_name,database_name,database_user,password_secret_name,
   database_host,database_port,interval_minutes,retention_count,destination_type,destination_config_cipher,enabled,created_by,next_run_at)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NOW())
-RETURNING id,stack_id,name,engine,service_name,network_name,database_name,database_user,password_secret_name,
+VALUES($1,NULLIF($2,0),$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NOW())
+RETURNING id,stack_id,COALESCE(storage_profile_id,0),name,engine,service_name,network_name,database_name,database_user,password_secret_name,
           database_host,database_port,interval_minutes,retention_count,destination_type,destination_config_cipher,
           enabled,next_run_at::text,COALESCE(last_run_at::text,''),created_at::text,updated_at::text`,
-			schedule.StackID, schedule.Name, schedule.Engine, schedule.ServiceName, schedule.NetworkName,
+			schedule.StackID, schedule.StorageProfileID, schedule.Name, schedule.Engine, schedule.ServiceName, schedule.NetworkName,
 			schedule.DatabaseName, schedule.DatabaseUser, schedule.PasswordSecretName, schedule.DatabaseHost,
 			schedule.DatabasePort, schedule.IntervalMinutes, schedule.RetentionCount, schedule.DestinationType,
 			schedule.DestinationCipher, schedule.Enabled, actorID,
-		).Scan(&schedule.ID, &schedule.StackID, &schedule.Name, &schedule.Engine, &schedule.ServiceName,
-			&schedule.NetworkName, &schedule.DatabaseName, &schedule.DatabaseUser, &schedule.PasswordSecretName,
-			&schedule.DatabaseHost, &schedule.DatabasePort, &schedule.IntervalMinutes, &schedule.RetentionCount,
-			&schedule.DestinationType, &schedule.DestinationCipher, &schedule.Enabled, &schedule.NextRunAt,
-			&schedule.LastRunAt, &schedule.CreatedAt, &schedule.UpdatedAt)
+		).Scan(&schedule.ID, &schedule.StackID, &schedule.StorageProfileID, &schedule.Name, &schedule.Engine,
+			&schedule.ServiceName, &schedule.NetworkName, &schedule.DatabaseName, &schedule.DatabaseUser,
+			&schedule.PasswordSecretName, &schedule.DatabaseHost, &schedule.DatabasePort, &schedule.IntervalMinutes,
+			&schedule.RetentionCount, &schedule.DestinationType, &schedule.DestinationCipher, &schedule.Enabled,
+			&schedule.NextRunAt, &schedule.LastRunAt, &schedule.CreatedAt, &schedule.UpdatedAt)
 		return schedule, err
 	}
 	err := r.pool.QueryRow(ctx, `
 UPDATE resource_backup_schedules SET
-  name=$3,engine=$4,service_name=$5,network_name=$6,database_name=$7,database_user=$8,
-  password_secret_name=$9,database_host=$10,database_port=$11,interval_minutes=$12,
-  retention_count=$13,destination_type=$14,destination_config_cipher=$15,enabled=$16,
-  next_run_at=CASE WHEN $16 THEN LEAST(next_run_at,NOW()) ELSE next_run_at END,claimed_at=NULL,updated_at=NOW()
+  storage_profile_id=NULLIF($3,0),name=$4,engine=$5,service_name=$6,network_name=$7,database_name=$8,database_user=$9,
+  password_secret_name=$10,database_host=$11,database_port=$12,interval_minutes=$13,
+  retention_count=$14,destination_type=$15,destination_config_cipher=$16,enabled=$17,
+  next_run_at=CASE WHEN $17 THEN LEAST(next_run_at,NOW()) ELSE next_run_at END,claimed_at=NULL,updated_at=NOW()
 WHERE id=$1 AND stack_id=$2
-RETURNING id,stack_id,name,engine,service_name,network_name,database_name,database_user,password_secret_name,
+RETURNING id,stack_id,COALESCE(storage_profile_id,0),name,engine,service_name,network_name,database_name,database_user,password_secret_name,
           database_host,database_port,interval_minutes,retention_count,destination_type,destination_config_cipher,
           enabled,next_run_at::text,COALESCE(last_run_at::text,''),created_at::text,updated_at::text`,
-		schedule.ID, schedule.StackID, schedule.Name, schedule.Engine, schedule.ServiceName, schedule.NetworkName,
-		schedule.DatabaseName, schedule.DatabaseUser, schedule.PasswordSecretName, schedule.DatabaseHost,
-		schedule.DatabasePort, schedule.IntervalMinutes, schedule.RetentionCount, schedule.DestinationType,
-		schedule.DestinationCipher, schedule.Enabled,
-	).Scan(&schedule.ID, &schedule.StackID, &schedule.Name, &schedule.Engine, &schedule.ServiceName,
-		&schedule.NetworkName, &schedule.DatabaseName, &schedule.DatabaseUser, &schedule.PasswordSecretName,
-		&schedule.DatabaseHost, &schedule.DatabasePort, &schedule.IntervalMinutes, &schedule.RetentionCount,
-		&schedule.DestinationType, &schedule.DestinationCipher, &schedule.Enabled, &schedule.NextRunAt,
-		&schedule.LastRunAt, &schedule.CreatedAt, &schedule.UpdatedAt)
+		schedule.ID, schedule.StackID, schedule.StorageProfileID, schedule.Name, schedule.Engine, schedule.ServiceName,
+		schedule.NetworkName, schedule.DatabaseName, schedule.DatabaseUser, schedule.PasswordSecretName,
+		schedule.DatabaseHost, schedule.DatabasePort, schedule.IntervalMinutes, schedule.RetentionCount,
+		schedule.DestinationType, schedule.DestinationCipher, schedule.Enabled,
+	).Scan(&schedule.ID, &schedule.StackID, &schedule.StorageProfileID, &schedule.Name, &schedule.Engine,
+		&schedule.ServiceName, &schedule.NetworkName, &schedule.DatabaseName, &schedule.DatabaseUser,
+		&schedule.PasswordSecretName, &schedule.DatabaseHost, &schedule.DatabasePort, &schedule.IntervalMinutes,
+		&schedule.RetentionCount, &schedule.DestinationType, &schedule.DestinationCipher, &schedule.Enabled,
+		&schedule.NextRunAt, &schedule.LastRunAt, &schedule.CreatedAt, &schedule.UpdatedAt)
 	return schedule, err
 }
 
 func (r *Repository) BackupSchedules(ctx context.Context, stackID int64) ([]BackupSchedule, error) {
 	rows, err := r.pool.Query(ctx, `
-SELECT schedules.id,schedules.stack_id,stacks.stack_key,schedules.name,schedules.engine,schedules.service_name,
+SELECT schedules.id,schedules.stack_id,COALESCE(schedules.storage_profile_id,0),stacks.stack_key,schedules.name,schedules.engine,schedules.service_name,
        schedules.network_name,schedules.database_name,schedules.database_user,schedules.password_secret_name,
        schedules.database_host,schedules.database_port,schedules.interval_minutes,schedules.retention_count,
        schedules.destination_type,schedules.destination_config_cipher,schedules.enabled,schedules.next_run_at::text,
@@ -602,12 +673,12 @@ UPDATE resource_backup_schedules schedules
 SET claimed_at=NOW(),last_run_at=NOW(),next_run_at=NOW()+(schedules.interval_minutes*INTERVAL '1 minute')
 FROM selected,docker_stacks stacks
 WHERE schedules.id=selected.id AND stacks.id=schedules.stack_id
-RETURNING schedules.id,schedules.stack_id,stacks.stack_key,schedules.name,schedules.engine,schedules.service_name,
+RETURNING schedules.id,schedules.stack_id,COALESCE(schedules.storage_profile_id,0),stacks.stack_key,schedules.name,schedules.engine,schedules.service_name,
           schedules.network_name,schedules.database_name,schedules.database_user,schedules.password_secret_name,
           schedules.database_host,schedules.database_port,schedules.interval_minutes,schedules.retention_count,
           schedules.destination_type,schedules.destination_config_cipher,schedules.enabled,schedules.next_run_at::text,
           COALESCE(schedules.last_run_at::text,''),schedules.created_at::text,schedules.updated_at::text`).Scan(
-		&schedule.ID, &schedule.StackID, &schedule.StackKey, &schedule.Name, &schedule.Engine,
+		&schedule.ID, &schedule.StackID, &schedule.StorageProfileID, &schedule.StackKey, &schedule.Name, &schedule.Engine,
 		&schedule.ServiceName, &schedule.NetworkName, &schedule.DatabaseName, &schedule.DatabaseUser,
 		&schedule.PasswordSecretName, &schedule.DatabaseHost, &schedule.DatabasePort,
 		&schedule.IntervalMinutes, &schedule.RetentionCount, &schedule.DestinationType,
@@ -650,14 +721,14 @@ func (r *Repository) TriggerBackup(ctx context.Context, stackID, scheduleID int6
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	var schedule BackupSchedule
 	err = tx.QueryRow(ctx, `
-SELECT schedules.id,schedules.stack_id,stacks.stack_key,schedules.name,schedules.engine,schedules.service_name,
+SELECT schedules.id,schedules.stack_id,COALESCE(schedules.storage_profile_id,0),stacks.stack_key,schedules.name,schedules.engine,schedules.service_name,
        schedules.network_name,schedules.database_name,schedules.database_user,schedules.password_secret_name,
        schedules.database_host,schedules.database_port,schedules.interval_minutes,schedules.retention_count,
        schedules.destination_type,schedules.destination_config_cipher,schedules.enabled,schedules.next_run_at::text,
        COALESCE(schedules.last_run_at::text,''),schedules.created_at::text,schedules.updated_at::text
 FROM resource_backup_schedules schedules JOIN docker_stacks stacks ON stacks.id=schedules.stack_id
 WHERE schedules.id=$1 AND schedules.stack_id=$2 FOR UPDATE`, scheduleID, stackID).Scan(
-		&schedule.ID, &schedule.StackID, &schedule.StackKey, &schedule.Name, &schedule.Engine,
+		&schedule.ID, &schedule.StackID, &schedule.StorageProfileID, &schedule.StackKey, &schedule.Name, &schedule.Engine,
 		&schedule.ServiceName, &schedule.NetworkName, &schedule.DatabaseName, &schedule.DatabaseUser,
 		&schedule.PasswordSecretName, &schedule.DatabaseHost, &schedule.DatabasePort,
 		&schedule.IntervalMinutes, &schedule.RetentionCount, &schedule.DestinationType,
@@ -705,14 +776,14 @@ WITH selected AS (
 UPDATE resource_backup_runs runs SET status='running'
 FROM selected,resource_backup_schedules schedules,docker_stacks stacks
 WHERE runs.id=selected.id AND schedules.id=runs.schedule_id AND stacks.id=runs.stack_id
-RETURNING schedules.id,schedules.stack_id,stacks.stack_key,schedules.name,schedules.engine,schedules.service_name,
+RETURNING schedules.id,schedules.stack_id,COALESCE(schedules.storage_profile_id,0),stacks.stack_key,schedules.name,schedules.engine,schedules.service_name,
           schedules.network_name,schedules.database_name,schedules.database_user,schedules.password_secret_name,
           schedules.database_host,schedules.database_port,schedules.interval_minutes,schedules.retention_count,
           schedules.destination_type,schedules.destination_config_cipher,schedules.enabled,schedules.next_run_at::text,
           COALESCE(schedules.last_run_at::text,''),schedules.created_at::text,schedules.updated_at::text,
           runs.id,runs.schedule_id,runs.stack_id,runs.status,runs.object_key,runs.local_path,runs.size_bytes,
           runs.checksum_sha256,runs.output,runs.error_message,runs.started_at::text,COALESCE(runs.finished_at::text,'')`).Scan(
-		&schedule.ID, &schedule.StackID, &schedule.StackKey, &schedule.Name, &schedule.Engine,
+		&schedule.ID, &schedule.StackID, &schedule.StorageProfileID, &schedule.StackKey, &schedule.Name, &schedule.Engine,
 		&schedule.ServiceName, &schedule.NetworkName, &schedule.DatabaseName, &schedule.DatabaseUser,
 		&schedule.PasswordSecretName, &schedule.DatabaseHost, &schedule.DatabasePort,
 		&schedule.IntervalMinutes, &schedule.RetentionCount, &schedule.DestinationType,
@@ -797,7 +868,7 @@ VALUES($1,$2,$3,$4::jsonb)`, eventType, aggregateType, aggregateID, string(data)
 }
 
 func scanBackupSchedule(row rowScanner, item *BackupSchedule) error {
-	return row.Scan(&item.ID, &item.StackID, &item.StackKey, &item.Name, &item.Engine,
+	return row.Scan(&item.ID, &item.StackID, &item.StorageProfileID, &item.StackKey, &item.Name, &item.Engine,
 		&item.ServiceName, &item.NetworkName, &item.DatabaseName, &item.DatabaseUser,
 		&item.PasswordSecretName, &item.DatabaseHost, &item.DatabasePort,
 		&item.IntervalMinutes, &item.RetentionCount, &item.DestinationType,

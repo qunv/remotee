@@ -20,6 +20,9 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) error {
 	items := make([]map[string]any, 0, len(stacks))
 	canOperate := false
 	for _, stack := range stacks {
+		if !principal.AllowsResource(stack.ID, stack.ProjectID, access.RoleViewer) {
+			continue
+		}
 		managed[stack.Key] = struct{}{}
 		scope, _, scopeErr := s.repository.ScopeForStack(r.Context(), stack.ID, principal.ID, globalAdmin)
 		if scopeErr != nil {
@@ -75,7 +78,7 @@ func (s *Service) detail(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 	}
-	if !allowed {
+	if !allowed || !principal.AllowsResource(id, scope.ProjectID, access.RoleViewer) {
 		return notFoundStack(r)
 	}
 	stack, ok, err := s.repository.Find(r.Context(), id)

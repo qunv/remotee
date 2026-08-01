@@ -93,17 +93,19 @@ func (s *Service) automationDetail(w http.ResponseWriter, r *http.Request) error
 }
 
 type gitSourceInput struct {
-	RepositoryURL    string `json:"repositoryUrl"`
-	Branch           string `json:"branch"`
-	ComposePath      string `json:"composePath"`
-	Enabled          *bool  `json:"enabled"`
-	BuildEnabled     bool   `json:"buildEnabled"`
-	DockerfilePath   string `json:"dockerfilePath"`
-	BuildContext     string `json:"buildContext"`
-	BuildService     string `json:"buildService"`
-	ImageRepository  string `json:"imageRepository"`
-	RegistryUsername string `json:"registryUsername"`
-	RegistryPassword string `json:"registryPassword"`
+	GitProfileID      int64  `json:"gitProfileId"`
+	RegistryProfileID int64  `json:"registryProfileId"`
+	RepositoryURL     string `json:"repositoryUrl"`
+	Branch            string `json:"branch"`
+	ComposePath       string `json:"composePath"`
+	Enabled           *bool  `json:"enabled"`
+	BuildEnabled      bool   `json:"buildEnabled"`
+	DockerfilePath    string `json:"dockerfilePath"`
+	BuildContext      string `json:"buildContext"`
+	BuildService      string `json:"buildService"`
+	ImageRepository   string `json:"imageRepository"`
+	RegistryUsername  string `json:"registryUsername"`
+	RegistryPassword  string `json:"registryPassword"`
 }
 
 func (s *Service) upsertGitSource(w http.ResponseWriter, r *http.Request) error {
@@ -115,9 +117,11 @@ func (s *Service) upsertGitSource(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	if _, ok, err := s.repository.Find(r.Context(), stackID); err != nil {
+	stack, ok, err := s.repository.Find(r.Context(), stackID)
+	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
-	} else if !ok {
+	}
+	if !ok {
 		return notFoundStack(r)
 	}
 	var input gitSourceInput
@@ -147,6 +151,17 @@ func (s *Service) upsertGitSource(w http.ResponseWriter, r *http.Request) error 
 	}
 	if input.BuildEnabled && (!strings.HasPrefix(input.RepositoryURL, "https://") || !resourceNamePattern.MatchString(input.BuildService) || !validImageRepository(input.ImageRepository)) {
 		return httpx.BadRequest(platformi18n.Text(r, "stack.invalidAutomation"))
+	}
+	if input.GitProfileID > 0 {
+		if _, err := s.stackIntegrationProfile(r.Context(), stack.ID, input.GitProfileID, "github", "gitlab"); err != nil {
+			return httpx.BadRequest(platformi18n.Text(r, "stack.invalidAutomation"))
+		}
+	}
+	if input.RegistryProfileID > 0 {
+		if _, err := s.stackIntegrationProfile(r.Context(), stack.ID, input.RegistryProfileID, "registry"); err != nil {
+			return httpx.BadRequest(platformi18n.Text(r, "stack.invalidAutomation"))
+		}
+		input.RegistryUsername, input.RegistryPassword = "", ""
 	}
 	existingSource, hasExistingSource, err := s.repository.GitSource(r.Context(), stackID)
 	if err != nil {
@@ -185,7 +200,8 @@ func (s *Service) upsertGitSource(w http.ResponseWriter, r *http.Request) error 
 		return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
 	}
 	item, err := s.repository.UpsertGitSource(r.Context(), GitSource{
-		StackID: stackID, RepositoryURL: input.RepositoryURL, Branch: input.Branch,
+		StackID: stackID, GitProfileID: input.GitProfileID, RegistryProfileID: input.RegistryProfileID,
+		RepositoryURL: input.RepositoryURL, Branch: input.Branch,
 		ComposePath: input.ComposePath, Enabled: boolValue(input.Enabled, true), CreatedBy: principal.ID,
 		BuildEnabled: input.BuildEnabled, DockerfilePath: input.DockerfilePath,
 		BuildContext: input.BuildContext, BuildService: input.BuildService, ImageRepository: input.ImageRepository,
@@ -196,7 +212,8 @@ func (s *Service) upsertGitSource(w http.ResponseWriter, r *http.Request) error 
 	}
 	s.writeAudit(r.Context(), principal.ID, "docker.stack.source.upsert", strconv.FormatInt(stackID, 10), map[string]any{
 		"repositoryUrl": item.RepositoryURL, "branch": item.Branch, "enabled": item.Enabled,
-		"buildEnabled": item.BuildEnabled, "registryConfigured": item.RegistryUsername != "",
+		"buildEnabled": item.BuildEnabled, "gitProfileId": item.GitProfileID,
+		"registryProfileId": item.RegistryProfileID, "registryConfigured": item.RegistryProfileID > 0 || item.RegistryUsername != "",
 	})
 	return httpx.OK(w, map[string]any{
 		"ok": true, "source": gitSourceView(item),
@@ -382,8 +399,15 @@ func (s *Service) saveWebhookSubscription(w http.ResponseWriter, r *http.Request
 			return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
 		}
 	}
+	stack, ok, err := s.repository.Find(r.Context(), stackID)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
+	if !ok {
+		return notFoundStack(r)
+	}
 	item, err := s.repository.UpsertWebhookSubscription(r.Context(), WebhookSubscription{
-		ID: id, StackID: stackID, Name: input.Name, TargetURL: input.TargetURL,
+		ID: id, ProjectID: stack.ProjectID, StackID: stackID, APIVersion: "v1", Name: input.Name, TargetURL: input.TargetURL,
 		SecretCipher: cipher, EventPatterns: input.EventPatterns,
 		Enabled: boolValue(input.Enabled, true), CreatedBy: principal.ID,
 	})
@@ -493,6 +517,7 @@ func (s *Service) upsertHealthPolicy(w http.ResponseWriter, r *http.Request) err
 }
 
 type backupScheduleInput struct {
+	StorageProfileID   int64             `json:"storageProfileId"`
 	Name               string            `json:"name"`
 	Engine             string            `json:"engine"`
 	ServiceName        string            `json:"serviceName"`
@@ -542,6 +567,13 @@ func (s *Service) saveBackupSchedule(w http.ResponseWriter, r *http.Request, id 
 		return err
 	}
 	normalizeBackupInput(&input, stack.Key)
+	if input.StorageProfileID > 0 {
+		if _, err := s.stackIntegrationProfile(r.Context(), stack.ID, input.StorageProfileID, "s3"); err != nil {
+			return httpx.BadRequest(platformi18n.Text(r, "stack.invalidAutomation"))
+		}
+		input.DestinationType = "s3"
+		input.Destination = BackupDestination{}
+	}
 	if err := validateBackupInput(input, stack); err != nil {
 		return httpx.BadRequest(platformi18n.Text(r, "stack.invalidAutomation"))
 	}
@@ -554,7 +586,7 @@ func (s *Service) saveBackupSchedule(w http.ResponseWriter, r *http.Request, id 
 		return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
 	}
 	schedule, err := s.repository.UpsertBackupSchedule(r.Context(), BackupSchedule{
-		ID: id, StackID: stackID, Name: input.Name, Engine: input.Engine,
+		ID: id, StackID: stackID, StorageProfileID: input.StorageProfileID, Name: input.Name, Engine: input.Engine,
 		ServiceName: input.ServiceName, NetworkName: input.NetworkName,
 		DatabaseName: input.DatabaseName, DatabaseUser: input.DatabaseUser,
 		PasswordSecretName: input.PasswordSecretName, DatabaseHost: input.DatabaseHost,
@@ -765,8 +797,8 @@ func validateBackupInput(input backupScheduleInput, stack Stack) error {
 		return errors.New("password secret does not exist")
 	}
 	if input.DestinationType == "s3" {
-		if validateAutomationURL(input.Destination.Endpoint, true) != nil || input.Destination.Bucket == "" ||
-			input.Destination.Region == "" || input.Destination.AccessKey == "" || input.Destination.SecretKey == "" {
+		if input.StorageProfileID == 0 && (validateAutomationURL(input.Destination.Endpoint, true) != nil || input.Destination.Bucket == "" ||
+			input.Destination.Region == "" || input.Destination.AccessKey == "" || input.Destination.SecretKey == "") {
 			return errors.New("invalid S3 destination")
 		}
 	} else if input.DestinationType != "local" {
@@ -777,7 +809,8 @@ func validateBackupInput(input backupScheduleInput, stack Stack) error {
 
 func gitSourceView(item GitSource) map[string]any {
 	return map[string]any{
-		"stackId": item.StackID, "repositoryUrl": item.RepositoryURL, "branch": item.Branch,
+		"stackId": item.StackID, "gitProfileId": item.GitProfileID, "registryProfileId": item.RegistryProfileID,
+		"repositoryUrl": item.RepositoryURL, "branch": item.Branch,
 		"composePath": item.ComposePath, "enabled": item.Enabled,
 		"buildEnabled": item.BuildEnabled, "dockerfilePath": item.DockerfilePath,
 		"buildContext": item.BuildContext, "buildService": item.BuildService, "imageRepository": item.ImageRepository,
@@ -796,7 +829,8 @@ func gitSourceView(item GitSource) map[string]any {
 
 func webhookSubscriptionView(item WebhookSubscription) map[string]any {
 	return map[string]any{
-		"id": item.ID, "stackId": item.StackID, "name": item.Name, "targetUrl": item.TargetURL,
+		"id": item.ID, "projectId": item.ProjectID, "stackId": item.StackID, "apiVersion": item.APIVersion,
+		"name": item.Name, "targetUrl": item.TargetURL,
 		"secret": keepAutomationSecret, "eventPatterns": item.EventPatterns, "enabled": item.Enabled,
 		"createdAt": item.CreatedAt, "updatedAt": item.UpdatedAt,
 	}
@@ -858,7 +892,8 @@ func (s *Service) backupScheduleView(item BackupSchedule) map[string]any {
 		destination.SecretKey = keepAutomationSecret
 	}
 	return map[string]any{
-		"id": item.ID, "stackId": item.StackID, "name": item.Name, "engine": item.Engine,
+		"id": item.ID, "stackId": item.StackID, "storageProfileId": item.StorageProfileID,
+		"name": item.Name, "engine": item.Engine,
 		"serviceName": item.ServiceName, "networkName": item.NetworkName,
 		"databaseName": item.DatabaseName, "databaseUser": item.DatabaseUser,
 		"passwordSecretName": item.PasswordSecretName, "databaseHost": item.DatabaseHost,

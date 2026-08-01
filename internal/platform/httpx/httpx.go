@@ -111,6 +111,25 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		appErr = &Error{Status: http.StatusInternalServerError, Message: "Đã xảy ra lỗi nội bộ."}
 	}
 	message, messageKey := platformi18n.LocalizeHTTPError(r, appErr.Status, appErr.Message)
+	if r != nil && (strings.HasPrefix(r.URL.Path, "/api/v1") || strings.HasPrefix(r.URL.Path, "/api/mcp/v1")) {
+		code := appErr.Code
+		if code == "" {
+			code = http.StatusText(appErr.Status)
+			code = strings.ToLower(strings.ReplaceAll(code, " ", "_"))
+		}
+		errorValue := map[string]any{"code": code, "message": message}
+		if messageKey != "" {
+			errorValue["messageKey"] = messageKey
+		}
+		if len(appErr.Fields) > 0 {
+			errorValue["fields"] = appErr.Fields
+		}
+		_ = JSON(w, appErr.Status, map[string]any{
+			"apiVersion": "v1", "error": errorValue,
+			"meta": map[string]any{"requestId": RequestID(r)},
+		})
+		return
+	}
 	body := map[string]any{"error": message}
 	if messageKey != "" {
 		body["messageKey"] = messageKey

@@ -170,7 +170,11 @@ func (s *Service) resolveSession(ctx context.Context, token string) (access.Prin
 
 const resolveTokenQuery = `
 WITH candidate AS MATERIALIZED (
-  SELECT t.id token_id,u.id,u.username,u.display_name,u.role::text role
+  SELECT t.id token_id,u.id,u.username,u.display_name,u.role::text role,t.scopes::text scopes,
+    COALESCE((SELECT jsonb_object_agg(scope.project_id::text,scope.access_role) FROM api_token_project_scopes scope WHERE scope.token_id=t.id),'{}'::jsonb)::text project_scopes,
+    COALESCE((SELECT jsonb_object_agg(scope.stack_id::text,scope.access_role) FROM api_token_stack_scopes scope WHERE scope.token_id=t.id),'{}'::jsonb)::text stack_scopes,
+    (EXISTS(SELECT 1 FROM api_token_project_scopes scope WHERE scope.token_id=t.id) OR
+     EXISTS(SELECT 1 FROM api_token_stack_scopes scope WHERE scope.token_id=t.id)) resource_scoped
   FROM api_tokens t
   JOIN app_users u ON u.id=t.user_id
   WHERE t.token_hash=encode(digest($1,'sha256'),'hex')
@@ -185,12 +189,29 @@ WITH candidate AS MATERIALIZED (
     AND (token.last_used_at IS NULL OR token.last_used_at<NOW()-INTERVAL '5 minutes')
   RETURNING token.id
 )
-SELECT id,username,display_name,role FROM candidate`
+SELECT token_id,id,username,display_name,role,scopes,project_scopes,stack_scopes,resource_scoped FROM candidate`
+
+func parseRoleScopeMap(raw string) map[int64]access.Role {
+	values := map[string]string{}
+	_ = json.Unmarshal([]byte(raw), &values)
+	output := make(map[int64]access.Role, len(values))
+	for key, value := range values {
+		id, err := strconv.ParseInt(key, 10, 64)
+		role, ok := access.ParseRole(value)
+		if err == nil && id > 0 && ok {
+			output[id] = role
+		}
+	}
+	return output
+}
 
 func (s *Service) resolveToken(ctx context.Context, token, scope string) (access.Principal, error) {
 	var p access.Principal
-	var role string
-	err := s.pool.QueryRow(ctx, resolveTokenQuery, token, scope).Scan(&p.ID, &p.Username, &p.DisplayName, &role)
+	var role, scopesJSON, projectScopesJSON, stackScopesJSON string
+	err := s.pool.QueryRow(ctx, resolveTokenQuery, token, scope).Scan(
+		&p.TokenID, &p.ID, &p.Username, &p.DisplayName, &role, &scopesJSON,
+		&projectScopesJSON, &stackScopesJSON, &p.ResourceScoped,
+	)
 	if err != nil {
 		return p, err
 	}
@@ -200,6 +221,14 @@ func (s *Service) resolveToken(ctx context.Context, token, scope string) (access
 	}
 	p.Role = parsed
 	p.APIToken = true
+	p.TokenScopes = map[string]bool{}
+	var scopes []string
+	_ = json.Unmarshal([]byte(scopesJSON), &scopes)
+	for _, current := range scopes {
+		p.TokenScopes[current] = true
+	}
+	p.ProjectScopes = parseRoleScopeMap(projectScopesJSON)
+	p.StackScopes = parseRoleScopeMap(stackScopesJSON)
 	return p, nil
 }
 
@@ -207,6 +236,21 @@ func requiredScope(r *http.Request) string {
 	write := r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
 	p := r.URL.Path
 	switch {
+	case strings.HasPrefix(p, "/api/mcp"):
+		return "mcp:invoke"
+	case strings.Contains(p, "/integrations") && strings.HasPrefix(p, "/api/v1/"):
+		return "integrations:manage"
+	case strings.Contains(p, "/webhooks") && strings.HasPrefix(p, "/api/v1/"):
+		return "webhooks:manage"
+	case strings.Contains(p, "/deployments") && strings.HasPrefix(p, "/api/v1/"):
+		if write {
+			return "deployments:write"
+		}
+		return "deployments:read"
+	case strings.Contains(p, "/stacks") && strings.HasPrefix(p, "/api/v1/projects/"):
+		return "stacks:read"
+	case strings.HasPrefix(p, "/api/v1/projects"):
+		return "projects:read"
 	case strings.HasPrefix(p, "/api/docker"):
 		if write {
 			return "docker:write"

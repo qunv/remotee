@@ -83,10 +83,22 @@ SELECT
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='docker_stacks' AND column_name='server_id'),
   EXISTS(SELECT 1 FROM managed_projects WHERE project_key='default'),
   EXISTS(SELECT 1 FROM managed_environments WHERE environment_key='production'),
-  EXISTS(SELECT 1 FROM managed_servers WHERE server_key='local');")"
-IFS='|' read -r migration_count table_count firmware_table_count has_reauth has_session_hash has_public_unlock has_session_unlock has_download_reservations has_stack_deployments has_event_outbox has_idempotency has_cancel has_sources has_webhooks has_deliveries has_health has_incidents has_backup_schedules has_backup_runs has_build_runs has_tasks has_task_runs has_routes has_edge has_catalog_pin has_registry_cipher has_route_service has_task_active_idx has_build_idempotency_idx has_projects has_members has_environments has_servers has_preview_policies has_previews has_terminal_caps has_terminal_sessions has_preview_port_idx has_stack_project has_stack_server has_default_project has_production_env has_local_server <<<"$result"
+  EXISTS(SELECT 1 FROM managed_servers WHERE server_key='local'),
+  to_regclass('public.api_token_project_scopes') IS NOT NULL,
+  to_regclass('public.api_token_stack_scopes') IS NOT NULL,
+  to_regclass('public.external_api_requests') IS NOT NULL,
+  to_regclass('public.integration_profiles') IS NOT NULL,
+  to_regclass('public.integration_connection_states') IS NOT NULL,
+  to_regclass('public.docker_stack_deployments_external_idempotency_idx') IS NOT NULL,
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='docker_stack_deployments' AND column_name='idempotency_namespace'),
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='webhook_subscriptions' AND column_name='api_version'),
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='webhook_subscriptions' AND column_name='project_id'),
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='docker_stack_sources' AND column_name='git_profile_id'),
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='docker_stack_sources' AND column_name='registry_profile_id'),
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='resource_backup_schedules' AND column_name='storage_profile_id');")"
+IFS='|' read -r migration_count table_count firmware_table_count has_reauth has_session_hash has_public_unlock has_session_unlock has_download_reservations has_stack_deployments has_event_outbox has_idempotency has_cancel has_sources has_webhooks has_deliveries has_health has_incidents has_backup_schedules has_backup_runs has_build_runs has_tasks has_task_runs has_routes has_edge has_catalog_pin has_registry_cipher has_route_service has_task_active_idx has_build_idempotency_idx has_projects has_members has_environments has_servers has_preview_policies has_previews has_terminal_caps has_terminal_sessions has_preview_port_idx has_stack_project has_stack_server has_default_project has_production_env has_local_server has_token_projects has_token_stacks has_external_requests has_integrations has_connection_states has_external_idempotency_idx has_idempotency_namespace has_webhook_version has_webhook_project has_git_profile_fk has_registry_profile_fk has_storage_profile_fk <<<"$result"
 test "$migration_count" = "$expected_migration_count"
-test "$table_count" = 54
+test "$table_count" = 59
 test "$firmware_table_count" = 0
 test "$has_reauth" = t
 test "$has_session_hash" = t
@@ -128,5 +140,17 @@ test "$has_stack_server" = t
 test "$has_default_project" = t
 test "$has_production_env" = t
 test "$has_local_server" = t
+test "$has_token_projects" = t
+test "$has_token_stacks" = t
+test "$has_external_requests" = t
+test "$has_integrations" = t
+test "$has_connection_states" = t
+test "$has_external_idempotency_idx" = t
+test "$has_idempotency_namespace" = t
+test "$has_webhook_version" = t
+test "$has_webhook_project" = t
+test "$has_git_profile_fk" = t
+test "$has_registry_profile_fk" = t
+test "$has_storage_profile_fk" = t
 
 printf 'migration smoke passed: database=%s remotee_migrations=%s tables=%s firmware_tables=%s seeded_users=%s idempotent=yes\n' "$database" "$migration_count" "$table_count" "$firmware_table_count" "$seeded_users"

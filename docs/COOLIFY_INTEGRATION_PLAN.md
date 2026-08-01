@@ -218,7 +218,7 @@ Phase 1 được triển khai trên deployment queue/outbox của Phase 0: signe
 
 **Đã triển khai và kiểm chứng:** migration 007 backfill `default/production/local`; project membership và quota; scoped stack list/detail/mutation/audit; Remotee Agent với inventory, health, timeout/concurrency và target abstraction; signed GitHub/GitLab/generic preview webhook với exact-revision build, fork/secret policy, ephemeral environment/domain, TTL cleanup và signed callback; one-time WebSocket container terminal với ownership inspection, idle/max-duration, start/stop audit và byte counters. Migration smoke, remote-agent deployment, scoped RBAC, terminal và preview lifecycle smoke đều pass; Phase 0–2 regression, race, UI build và Docker proxy boundary cũng pass.
 
-### Phase 4 — External ecosystem
+### Phase 4 — External ecosystem · hoàn thành MVP
 
 #### F4.1. Stable deployment API và outgoing webhooks
 
@@ -234,6 +234,8 @@ Phase 1 được triển khai trên deployment queue/outbox của Phase 0: signe
 - registry providers;
 - object storage profiles;
 - MCP chỉ expose high-level safe operations, không expose shell/Docker socket.
+
+**Đã triển khai và kiểm chứng:** migration 008 bổ sung project/stack-scoped token role, token-specific deployment idempotency namespace, versioned external request audit, project/stack webhook và encrypted integration profiles. `/api/v1` cung cấp project/stack metadata, deployment queue/status/cancel/retry với `Location` và `Idempotency-Key`; webhook HMAC dùng envelope/header `v1` và enrich project/environment/stack/server. GitHub App, GitLab OAuth, registry và S3 profile không trả credential, chặn secret trong config, được resolve trực tiếp ở Git clone, registry push và logical backup worker. MCP `2025-11-25` chỉ expose bảy tool project/stack/deployment cấp cao, kiểm tra cả `mcp:invoke` lẫn scope nghiệp vụ và không expose Compose, logs, terminal, shell, secret hay Docker primitive. Migration smoke đạt 8 migrations/59 bảng; external ecosystem smoke kiểm chứng token isolation, REST/MCP idempotency, encrypted profile, S3 profile-backed PostgreSQL backup và signed webhook. Full Go/vet/UI build, race, Phase 0–3 regression, Docker proxy boundary, diff review và security scan đều pass.
 
 ## 5. Thứ tự delivery đề xuất
 

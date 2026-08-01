@@ -19,6 +19,8 @@ Native Go hiện gồm:
 - managed ZIP archive jobs, cancellation, TTL cleanup và drag-download;
 - Office Preview qua isolated LibreOffice worker, cache revision và resource limits;
 - Docker stacks, version/rollback, hàng đợi deployment bền vững có idempotency/cancel/retry, Git push trigger, webhook delivery, health incidents, logical database backups, transactional outbox và Compose lifecycle qua Docker API proxy kiểm tra endpoint lẫn mutation body;
+- project/environment ownership, resource-scoped RBAC, Remotee Agent multi-server target, preview environments và one-time audited container terminal;
+- external API `/api/v1`, project/stack-scoped tokens, signed versioned webhooks, encrypted GitHub/GitLab/registry/S3 profiles và safe MCP `/api/mcp/v1` chỉ expose high-level deployment operations;
 - build/release metadata, authenticated Prometheus metrics và admin operations snapshot;
 - React 19 UI viết bằng TypeScript 7 (`.tsx`), build bằng Vite 8;
 - TanStack React Query 5 cho Admin API, cache, mutation và trạng thái request;
@@ -61,7 +63,7 @@ make smoke
 
 `REMOTEE_BOOTSTRAP_ADMIN_PASSWORD` is used only when the database has no active administrator. Supply it for the first startup of a fresh database, then remove it from `.env` or the production runtime environment after the administrator has been created. Existing installations with an active admin do not require it.
 
-Database schema được quản lý bởi một file duy nhất: `db/migrations/001_init.sql`. File này được PostgreSQL bootstrap và Go migrator dùng chung, có thể chạy lại an toàn, đồng thời loại bỏ toàn bộ bảng `firmware_*`.
+Database schema được quản lý bằng các migration tăng dần trong `db/migrations/`. Go migrator lưu checksum, từ chối thay đổi migration đã áp dụng và chạy lại an toàn; `001_init.sql` vẫn là baseline còn mọi capability mới dùng migration mới.
 
 Để chứng minh project không đọc bất kỳ file nào từ thư mục cha:
 
@@ -126,6 +128,11 @@ APP_BASE_URL=http://127.0.0.1:8080 test/smoke/file_requests.sh
 APP_BASE_URL=http://127.0.0.1:8080 test/smoke/archive.sh
 APP_BASE_URL=http://127.0.0.1:8080 test/smoke/office_preview.sh
 make migration-smoke
+make stacks-smoke
+make automation-smoke
+make developer-platform-smoke
+REMOTEE_AGENT_TOKEN=<agent-token> make scale-out-smoke
+make external-ecosystem-smoke
 make rate-limit-smoke
 make http-limit-smoke
 make restart-smoke

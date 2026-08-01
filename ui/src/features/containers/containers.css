@@ -307,3 +307,5 @@ body.react-domain-modal-open { overflow:hidden; }
 @media(max-width:700px){.stack-scope-grid{grid-template-columns:1fr}}
 
 .stack-members-card{grid-column:1/-1}.stack-member-row{display:flex!important;align-items:center;justify-content:space-between;gap:8px}.stack-member-row>div{min-width:0}.stack-member-row .icon-button svg{width:13px;height:13px}
+
+.stack-profile-actions{display:flex;align-items:center;gap:5px}.stack-inline-form textarea{width:100%;resize:vertical;font:8px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}.stack-inline-form label{display:grid;gap:4px;font-size:8px;color:var(--muted)}
