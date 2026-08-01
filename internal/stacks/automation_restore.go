@@ -38,7 +38,7 @@ func (s *Service) executeRestore(ctx context.Context, schedule BackupSchedule, s
 	if err != nil {
 		return actualChecksum, "", err
 	}
-	image, command, err := restoreCommand(schedule)
+	image, command, err := restoreCommand(schedule, restore.Mode)
 	if err != nil {
 		return actualChecksum, "", err
 	}
@@ -107,7 +107,13 @@ func (s *Service) executeRestore(ctx context.Context, schedule BackupSchedule, s
 	return actualChecksum, output, nil
 }
 
-func restoreCommand(schedule BackupSchedule) (image, command string, err error) {
+func restoreCommand(schedule BackupSchedule, mode string) (image, command string, err error) {
+	if mode != "restore" && mode != "drill" {
+		return "", "", fmt.Errorf("unsupported restore mode %q", mode)
+	}
+	if mode == "drill" {
+		return restoreDrillCommand(schedule)
+	}
 	switch schedule.Engine {
 	case "postgres":
 		image = "postgres:16-alpine"
@@ -122,6 +128,27 @@ func restoreCommand(schedule BackupSchedule) (image, command string, err error) 
 		return "", "", fmt.Errorf("unsupported restore engine %q", schedule.Engine)
 	}
 	return image, command, nil
+}
+
+func restoreDrillCommand(schedule BackupSchedule) (image, command string, err error) {
+	switch schedule.Engine {
+	case "postgres":
+		image = "postgres:16-alpine"
+		command = `export PGPASSWORD="$(cat /run/remotee/password)"; cleanup() { dropdb --if-exists --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" "$TARGET_DB" >/dev/null; }; trap cleanup EXIT INT TERM; cleanup; createdb --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" "$TARGET_DB"; pg_restore --exit-on-error --no-owner --no-privileges --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" --dbname="$TARGET_DB" /restore/artifact; psql --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" --dbname="$TARGET_DB" --tuples-only --command='SELECT 1' >/dev/null; cleanup; trap - EXIT INT TERM`
+	case "mysql", "mariadb":
+		image = "mariadb:11"
+		command = `export MYSQL_PWD="$(cat /run/remotee/password)"; cleanup() { mariadb --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" --execute="DROP DATABASE IF EXISTS $TARGET_DB" >/dev/null; }; trap cleanup EXIT INT TERM; cleanup; mariadb --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" --execute="CREATE DATABASE $TARGET_DB"; gzip -t /restore/artifact; gzip -dc /restore/artifact | mariadb --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" --database="$TARGET_DB"; mariadb --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" --database="$TARGET_DB" --execute='SELECT 1' >/dev/null; cleanup; trap - EXIT INT TERM`
+	case "mongodb":
+		image = "mongo:8"
+		command = `password="$(cat /run/remotee/password)"; escaped="$(printf '%s' "$password" | sed "s/'/''/g")"; printf "password: '%s'\n" "$escaped" > /tmp/mongorestore.yml; cleanup() { DB_PASSWORD="$password" mongosh --quiet --host="$DB_HOST" --port="$DB_PORT" --eval='const admin=db.getSiblingDB("admin"); if (!admin.auth(process.env.DB_USER,process.env.DB_PASSWORD)) quit(2); db.getSiblingDB(process.env.TARGET_DB).dropDatabase();' >/dev/null; }; trap cleanup EXIT INT TERM; cleanup; mongorestore --config=/tmp/mongorestore.yml --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" --authenticationDatabase=admin --archive=/restore/artifact --gzip --drop --nsInclude="$DB_NAME.*" --nsFrom="$DB_NAME.*" --nsTo="$TARGET_DB.*"; DB_PASSWORD="$password" mongosh --quiet --host="$DB_HOST" --port="$DB_PORT" --eval='const admin=db.getSiblingDB("admin"); if (!admin.auth(process.env.DB_USER,process.env.DB_PASSWORD)) quit(2); const result=db.getSiblingDB(process.env.TARGET_DB).runCommand({ping:1}); if (!result.ok) quit(3);' >/dev/null; cleanup; trap - EXIT INT TERM`
+	default:
+		return "", "", fmt.Errorf("unsupported restore engine %q", schedule.Engine)
+	}
+	return image, command, nil
+}
+
+func drillTargetDatabaseName(scheduleID int64, now time.Time) string {
+	return fmt.Sprintf("remotee_drill_%d_%s", scheduleID, strconv.FormatInt(now.UTC().UnixNano(), 36))
 }
 
 func (s *Service) restoreArtifact(ctx context.Context, projectDirectory string, schedule BackupSchedule, source BackupRun, restore RestoreRun) (string, func(), error) {

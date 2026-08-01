@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var errRestoreAlreadyActive = errors.New("a restore is already queued or running for this database")
+var errRestoreAlreadyActive = errors.New("a restore or drill is already queued or running for this backup schedule")
 
 func (r *Repository) ReconcileAutomation(ctx context.Context) error {
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})

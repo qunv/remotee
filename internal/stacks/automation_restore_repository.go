@@ -89,7 +89,7 @@ FOR UPDATE OF runs,schedules`, backupRunID, scheduleID, stackID).Scan(&sourceSta
 	var active bool
 	if err := tx.QueryRow(ctx, `
 SELECT EXISTS(SELECT 1 FROM resource_restore_runs
-WHERE stack_id=$1 AND target_database_name=$2 AND status IN ('queued','running'))`, stackID, targetDatabaseName).Scan(&active); err != nil {
+WHERE schedule_id=$1 AND status IN ('queued','running'))`, scheduleID).Scan(&active); err != nil {
 		return RestoreRun{}, err
 	}
 	if active {
@@ -109,7 +109,8 @@ RETURNING id,backup_run_id,schedule_id,stack_id,mode,target_database_name,status
 		&item.Output, &item.ErrorMessage, &item.RequestedBy, &item.StartedAt, &item.FinishedAt)
 	if err != nil {
 		var databaseError *pgconn.PgError
-		if errors.As(err, &databaseError) && databaseError.Code == "23505" && databaseError.ConstraintName == "resource_restore_runs_one_active_target_idx" {
+		if errors.As(err, &databaseError) && databaseError.Code == "23505" &&
+			(databaseError.ConstraintName == "resource_restore_runs_one_active_target_idx" || databaseError.ConstraintName == "resource_restore_runs_one_active_schedule_idx") {
 			return RestoreRun{}, errRestoreAlreadyActive
 		}
 		return RestoreRun{}, err

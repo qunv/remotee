@@ -61,6 +61,7 @@ SELECT
   to_regclass('public.resource_backup_schedules') IS NOT NULL,
   to_regclass('public.resource_backup_runs') IS NOT NULL,
   to_regclass('public.resource_restore_runs') IS NOT NULL,
+  to_regclass('public.resource_restore_drill_policies') IS NOT NULL,
   to_regclass('public.source_build_runs') IS NOT NULL,
   to_regclass('public.scheduled_container_tasks') IS NOT NULL,
   to_regclass('public.scheduled_container_task_runs') IS NOT NULL,
@@ -97,9 +98,9 @@ SELECT
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='docker_stack_sources' AND column_name='git_profile_id'),
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='docker_stack_sources' AND column_name='registry_profile_id'),
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='resource_backup_schedules' AND column_name='storage_profile_id');")"
-IFS='|' read -r migration_count table_count firmware_table_count has_reauth has_session_hash has_public_unlock has_session_unlock has_download_reservations has_stack_deployments has_event_outbox has_idempotency has_cancel has_sources has_webhooks has_deliveries has_health has_incidents has_backup_schedules has_backup_runs has_restore_runs has_build_runs has_tasks has_task_runs has_routes has_edge has_catalog_pin has_registry_cipher has_route_service has_task_active_idx has_build_idempotency_idx has_projects has_members has_environments has_servers has_preview_policies has_previews has_terminal_caps has_terminal_sessions has_preview_port_idx has_stack_project has_stack_server has_default_project has_production_env has_local_server has_token_projects has_token_stacks has_external_requests has_integrations has_connection_states has_external_idempotency_idx has_idempotency_namespace has_webhook_version has_webhook_project has_git_profile_fk has_registry_profile_fk has_storage_profile_fk <<<"$result"
+IFS='|' read -r migration_count table_count firmware_table_count has_reauth has_session_hash has_public_unlock has_session_unlock has_download_reservations has_stack_deployments has_event_outbox has_idempotency has_cancel has_sources has_webhooks has_deliveries has_health has_incidents has_backup_schedules has_backup_runs has_restore_runs has_restore_drill_policies has_build_runs has_tasks has_task_runs has_routes has_edge has_catalog_pin has_registry_cipher has_route_service has_task_active_idx has_build_idempotency_idx has_projects has_members has_environments has_servers has_preview_policies has_previews has_terminal_caps has_terminal_sessions has_preview_port_idx has_stack_project has_stack_server has_default_project has_production_env has_local_server has_token_projects has_token_stacks has_external_requests has_integrations has_connection_states has_external_idempotency_idx has_idempotency_namespace has_webhook_version has_webhook_project has_git_profile_fk has_registry_profile_fk has_storage_profile_fk <<<"$result"
 test "$migration_count" = "$expected_migration_count"
-test "$table_count" = 60
+test "$table_count" = 61
 test "$firmware_table_count" = 0
 test "$has_reauth" = t
 test "$has_session_hash" = t
@@ -118,6 +119,7 @@ test "$has_incidents" = t
 test "$has_backup_schedules" = t
 test "$has_backup_runs" = t
 test "$has_restore_runs" = t
+test "$has_restore_drill_policies" = t
 test "$has_build_runs" = t
 test "$has_tasks" = t
 test "$has_task_runs" = t

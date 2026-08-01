@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/qunv/remotee/internal/access"
@@ -75,12 +76,17 @@ func (s *Service) automationDetail(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 	}
+	drillPolicies, err := s.repository.RestoreDrillPolicies(r.Context(), stackID)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
 	output := map[string]any{
 		"stackId": stack.ID, "stackKey": stack.Key,
 		"source": nil, "webhooks": webhookSubscriptionViews(subscriptions),
 		"deliveries": webhookDeliveryViews(deliveries), "healthPolicy": nil,
 		"incidents": healthIncidentViews(incidents), "backupSchedules": []map[string]any{},
 		"backupRuns": backupRunViews(runs), "restoreRuns": restoreRunViews(restoreRuns),
+		"restoreDrillPolicies": restoreDrillPolicyViews(drillPolicies),
 	}
 	if hasSource {
 		output["source"] = gitSourceView(source)
@@ -718,6 +724,97 @@ func (s *Service) restoreBackupRun(w http.ResponseWriter, r *http.Request) error
 	})
 }
 
+type restoreDrillPolicyInput struct {
+	IntervalMinutes int   `json:"intervalMinutes"`
+	Enabled         *bool `json:"enabled"`
+}
+
+func (s *Service) upsertRestoreDrillPolicy(w http.ResponseWriter, r *http.Request) error {
+	principal, err := s.requireMutation(r)
+	if err != nil {
+		return err
+	}
+	stackID, err := parsePathID(r, "id")
+	if err != nil {
+		return err
+	}
+	scheduleID, err := parseAutomationID(r, "scheduleId")
+	if err != nil {
+		return err
+	}
+	var input restoreDrillPolicyInput
+	if err := httpx.DecodeJSON(r, 4096, &input); err != nil {
+		return err
+	}
+	if input.IntervalMinutes == 0 {
+		input.IntervalMinutes = 10080
+	}
+	if input.IntervalMinutes < 60 || input.IntervalMinutes > 525600 {
+		return httpx.BadRequest("Restore drill interval must be between 60 and 525600 minutes.")
+	}
+	policy, err := s.repository.UpsertRestoreDrillPolicy(
+		r.Context(), stackID, scheduleID, input.IntervalMinutes, boolValue(input.Enabled, true), principal.ID,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return httpx.NotFound(platformi18n.Text(r, "stack.backupNotFound"))
+	}
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
+	}
+	s.signalAutomation()
+	s.writeAudit(r.Context(), principal.ID, "docker.stack.backup.drill-policy.upsert", strconv.FormatInt(policy.ID, 10), map[string]any{
+		"stackId": stackID, "scheduleId": scheduleID, "intervalMinutes": policy.IntervalMinutes, "enabled": policy.Enabled,
+	})
+	return httpx.OK(w, map[string]any{"ok": true, "restoreDrillPolicy": restoreDrillPolicyView(policy)})
+}
+
+func (s *Service) drillBackupRun(w http.ResponseWriter, r *http.Request) error {
+	principal, err := s.requireMutation(r)
+	if err != nil {
+		return err
+	}
+	stackID, err := parsePathID(r, "id")
+	if err != nil {
+		return err
+	}
+	scheduleID, err := parseAutomationID(r, "scheduleId")
+	if err != nil {
+		return err
+	}
+	runID, err := parseAutomationID(r, "runId")
+	if err != nil {
+		return err
+	}
+	_, source, ok, err := s.repository.BackupArtifact(r.Context(), stackID, scheduleID, runID)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
+	if !ok {
+		return httpx.NotFound(platformi18n.Text(r, "stack.backupNotFound"))
+	}
+	targetDatabaseName := drillTargetDatabaseName(scheduleID, time.Now())
+	restore, err := s.repository.TriggerRestore(r.Context(), stackID, scheduleID, source.ID, "drill", targetDatabaseName, principal.ID)
+	if errors.Is(err, errRestoreAlreadyActive) {
+		return httpx.Conflict("A restore or drill is already queued or running for this backup schedule.")
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return httpx.NotFound(platformi18n.Text(r, "stack.backupNotFound"))
+	}
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
+	}
+	s.signalAutomation()
+	s.signalOutbox()
+	s.writeAudit(r.Context(), principal.ID, "docker.stack.backup.drill", strconv.FormatInt(restore.ID, 10), map[string]any{
+		"stackId": stackID, "scheduleId": scheduleID, "backupRunId": source.ID,
+		"targetDatabaseName": targetDatabaseName, "checksumSha256": source.ChecksumSHA256,
+	})
+	return httpx.JSON(w, http.StatusAccepted, map[string]any{
+		"ok": true, "restoreRunId": restore.ID, "status": restore.Status,
+		"targetDatabaseName": restore.TargetDatabaseName, "mode": restore.Mode,
+	})
+}
+
 func parseAutomationID(r *http.Request, name string) (int64, error) {
 	value, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil || value <= 0 {
@@ -963,6 +1060,23 @@ func (s *Service) backupScheduleView(item BackupSchedule) map[string]any {
 		"destination": destination, "enabled": item.Enabled,
 		"nextRunAt": item.NextRunAt, "lastRunAt": item.LastRunAt,
 	}
+}
+
+func restoreDrillPolicyView(item RestoreDrillPolicy) map[string]any {
+	return map[string]any{
+		"id": item.ID, "scheduleId": item.ScheduleID, "stackId": item.StackID,
+		"intervalMinutes": item.IntervalMinutes, "enabled": item.Enabled,
+		"nextRunAt": item.NextRunAt, "lastRunAt": item.LastRunAt,
+		"createdAt": item.CreatedAt, "updatedAt": item.UpdatedAt,
+	}
+}
+
+func restoreDrillPolicyViews(items []RestoreDrillPolicy) []map[string]any {
+	output := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		output = append(output, restoreDrillPolicyView(item))
+	}
+	return output
 }
 
 func restoreRunViews(items []RestoreRun) []map[string]any {

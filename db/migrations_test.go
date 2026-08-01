@@ -12,7 +12,7 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql", "008_external_ecosystem.sql", "009_backup_restore.sql"}
+	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql", "008_external_ecosystem.sql", "009_backup_restore.sql", "010_restore_drills.sql"}
 	if len(entries) != len(wantMigrations) {
 		t.Fatalf("migration files = %#v, want %v", entries, wantMigrations)
 	}
@@ -171,6 +171,22 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	} {
 		if !strings.Contains(restoreSource, required) {
 			t.Fatalf("backup restore migration is missing %q", required)
+		}
+	}
+
+	drills, err := Migrations.ReadFile("migrations/010_restore_drills.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	drillSource := strings.ToLower(string(drills))
+	for _, required := range []string{
+		"create table if not exists resource_restore_drill_policies",
+		"interval_minutes between 60 and 525600",
+		"resource_restore_drill_policies_due_idx",
+		"resource_restore_runs_one_active_schedule_idx",
+	} {
+		if !strings.Contains(drillSource, required) {
+			t.Fatalf("restore drill migration is missing %q", required)
 		}
 	}
 

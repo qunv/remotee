@@ -187,6 +187,20 @@ type RestoreRun struct {
 	FinishedAt             string
 }
 
+type RestoreDrillPolicy struct {
+	ID              int64
+	ScheduleID      int64
+	StackID         int64
+	IntervalMinutes int
+	Enabled         bool
+	NextRunAt       string
+	LastRunAt       string
+	ClaimedAt       string
+	CreatedBy       int64
+	CreatedAt       string
+	UpdatedAt       string
+}
+
 type healthObservation struct {
 	Healthy bool
 	Message string

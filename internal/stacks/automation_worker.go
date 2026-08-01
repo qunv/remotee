@@ -42,6 +42,12 @@ func (s *Service) processAutomationWork(ctx context.Context) (bool, error) {
 		if processed, err := s.processDeveloperWork(ctx); processed || err != nil {
 			return processed, err
 		}
+		if processed, err := s.repository.ClaimDueRestoreDrill(ctx); processed || err != nil {
+			if processed {
+				s.signalOutbox()
+			}
+			return processed, err
+		}
 		if processed, err := s.processNextRestoreRun(ctx); processed || err != nil {
 			return processed, err
 		}

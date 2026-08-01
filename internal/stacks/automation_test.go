@@ -70,7 +70,7 @@ func TestBackupCommandsDoNotEmbedSecrets(t *testing.T) {
 
 func TestRestoreCommandsDoNotEmbedSecrets(t *testing.T) {
 	for _, engine := range []string{"postgres", "mysql", "mariadb", "mongodb"} {
-		image, command, err := restoreCommand(BackupSchedule{Engine: engine})
+		image, command, err := restoreCommand(BackupSchedule{Engine: engine}, "restore")
 		if err != nil || image == "" || command == "" {
 			t.Fatalf("restore command %s: %q %q %v", engine, image, command, err)
 		}
@@ -78,8 +78,32 @@ func TestRestoreCommandsDoNotEmbedSecrets(t *testing.T) {
 			t.Fatalf("unsafe restore command for %s: %s", engine, command)
 		}
 	}
-	if _, _, err := restoreCommand(BackupSchedule{Engine: "unknown"}); err == nil {
+	if _, _, err := restoreCommand(BackupSchedule{Engine: "unknown"}, "restore"); err == nil {
 		t.Fatal("unsupported restore engine was accepted")
+	}
+}
+
+func TestRestoreDrillCommandsUseIsolatedTargetsAndCleanup(t *testing.T) {
+	for _, engine := range []string{"postgres", "mysql", "mariadb", "mongodb"} {
+		image, command, err := restoreCommand(BackupSchedule{Engine: engine}, "drill")
+		if err != nil || image == "" || command == "" {
+			t.Fatalf("drill command %s: %q %q %v", engine, image, command, err)
+		}
+		for _, required := range []string{"$TARGET_DB", "cleanup", "trap cleanup"} {
+			if !strings.Contains(command, required) {
+				t.Fatalf("drill command %s is missing %q: %s", engine, required, command)
+			}
+		}
+		if engine == "mongodb" && strings.Contains(command, "--password=") {
+			t.Fatalf("MongoDB drill exposes its password in process arguments: %s", command)
+		}
+	}
+	if _, _, err := restoreCommand(BackupSchedule{Engine: "postgres"}, "invalid"); err == nil {
+		t.Fatal("unsupported restore mode was accepted")
+	}
+	target := drillTargetDatabaseName(42, time.Unix(1700000000, 123).UTC())
+	if !resourceNamePattern.MatchString(target) || !strings.HasPrefix(target, "remotee_drill_42_") || len(target) > 63 {
+		t.Fatalf("unsafe drill target %q", target)
 	}
 }
 
