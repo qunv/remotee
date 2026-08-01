@@ -80,6 +80,8 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 	mux.Handle("POST /api/docker/stacks/{id}/automation/notifications", authorize(s.createNotificationRoute, false))
 	mux.Handle("PUT /api/docker/stacks/{id}/automation/notifications/{routeId}", authorize(s.updateNotificationRoute, false))
 	mux.Handle("DELETE /api/docker/stacks/{id}/automation/notifications/{routeId}", authorize(s.deleteNotificationRoute, false))
+	mux.Handle("POST /api/docker/stacks/{id}/automation/notifications/{routeId}/test", authorize(s.testNotificationRoute, false))
+	mux.Handle("POST /api/docker/stacks/{id}/automation/notifications/deliveries/{deliveryId}/retry", authorize(s.retryNotificationDelivery, false))
 	mux.Handle("PUT /api/docker/stacks/{id}/automation/health", authorize(s.upsertHealthPolicy, false))
 	mux.Handle("POST /api/docker/stacks/{id}/automation/backups", authorize(s.createBackupSchedule, false))
 	mux.Handle("PUT /api/docker/stacks/{id}/automation/backups/{scheduleId}", authorize(s.updateBackupSchedule, false))

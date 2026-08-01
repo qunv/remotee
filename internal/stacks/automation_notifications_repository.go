@@ -81,6 +81,34 @@ ORDER BY routes.created_at DESC,routes.id DESC`, stackID)
 	return items, rows.Err()
 }
 
+func (r *Repository) NotificationRoute(ctx context.Context, stackID, id int64) (NotificationRoute, bool, error) {
+	var item NotificationRoute
+	var configJSON string
+	err := r.pool.QueryRow(ctx, `
+SELECT routes.id,routes.project_id,COALESCE(routes.stack_id,0),routes.profile_id,profiles.display_name,
+       routes.provider_kind,routes.name,routes.event_patterns,routes.route_config::text,routes.enabled,
+       COALESCE(routes.created_by,0),routes.created_at::text,routes.updated_at::text
+FROM notification_routes routes
+JOIN integration_profiles profiles ON profiles.id=routes.profile_id
+WHERE routes.id=$1 AND ($2=0 OR routes.stack_id=$2)
+  AND routes.enabled=TRUE AND profiles.enabled=TRUE AND profiles.provider_kind=routes.provider_kind`, id, stackID).Scan(
+		&item.ID, &item.ProjectID, &item.StackID, &item.ProfileID, &item.ProfileName,
+		&item.ProviderKind, &item.Name, &item.EventPatterns, &configJSON, &item.Enabled,
+		&item.CreatedBy, &item.CreatedAt, &item.UpdatedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return NotificationRoute{}, false, nil
+	}
+	if err != nil {
+		return NotificationRoute{}, false, err
+	}
+	item.Config = map[string]any{}
+	if err := json.Unmarshal([]byte(configJSON), &item.Config); err != nil {
+		return NotificationRoute{}, false, err
+	}
+	return item, true, nil
+}
+
 func (r *Repository) DeleteNotificationRoute(ctx context.Context, stackID, id int64) (bool, error) {
 	result, err := r.pool.Exec(ctx, `DELETE FROM notification_routes WHERE id=$1 AND ($2=0 OR stack_id=$2)`, id, stackID)
 	return result.RowsAffected() == 1, err
@@ -88,7 +116,7 @@ func (r *Repository) DeleteNotificationRoute(ctx context.Context, stackID, id in
 
 func (r *Repository) PrepareNotificationDeliveries(ctx context.Context, event OutboxEvent) (int64, error) {
 	rows, err := r.pool.Query(ctx, `
-SELECT routes.id,routes.project_id,COALESCE(routes.stack_id,0),routes.event_patterns
+SELECT routes.id,routes.project_id,COALESCE(routes.stack_id,0),routes.event_patterns,routes.route_config::text
 FROM notification_routes routes
 JOIN integration_profiles profiles ON profiles.id=routes.profile_id
 WHERE routes.enabled=TRUE AND profiles.enabled=TRUE AND profiles.provider_kind=routes.provider_kind`)
@@ -105,7 +133,8 @@ WHERE routes.enabled=TRUE AND profiles.enabled=TRUE AND profiles.provider_kind=r
 	for rows.Next() {
 		var id, scopeProjectID, scopeStackID int64
 		var patterns []string
-		if err := rows.Scan(&id, &scopeProjectID, &scopeStackID, &patterns); err != nil {
+		var configJSON string
+		if err := rows.Scan(&id, &scopeProjectID, &scopeStackID, &patterns, &configJSON); err != nil {
 			return created, err
 		}
 		if scopeStackID != 0 && scopeStackID != stackID {
@@ -117,9 +146,41 @@ WHERE routes.enabled=TRUE AND profiles.enabled=TRUE AND profiles.provider_kind=r
 		if !eventMatches(patterns, event.EventType) {
 			continue
 		}
+		config := map[string]any{}
+		if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
+			return created, err
+		}
+		severity := notificationSeverity(event.EventType, event.Payload)
+		dedupeKey := notificationDedupeKey(event, stackID)
+		suppressedReason := ""
+		if !notificationSeverityAllows(notificationConfigString(config, "minimumSeverity"), severity) {
+			suppressedReason = "below minimum severity"
+		}
+		if suppressedReason == "" {
+			cooldownSeconds := notificationConfigSeconds(config, "cooldownSeconds", 0, 604800)
+			if cooldownSeconds > 0 {
+				var recentlyQueued bool
+				if err := r.pool.QueryRow(ctx, `
+SELECT EXISTS(
+  SELECT 1 FROM notification_deliveries
+  WHERE route_id=$1 AND dedupe_key=$2 AND status IN ('pending','sending','succeeded')
+    AND created_at>NOW()-($3::bigint*INTERVAL '1 second')
+)`, id, dedupeKey, cooldownSeconds).Scan(&recentlyQueued); err != nil {
+					return created, err
+				}
+				if recentlyQueued {
+					suppressedReason = "cooldown active"
+				}
+			}
+		}
+		status := "pending"
+		if suppressedReason != "" {
+			status = "suppressed"
+		}
 		result, err := r.pool.Exec(ctx, `
-INSERT INTO notification_deliveries(route_id,outbox_event_id)
-VALUES($1,$2) ON CONFLICT(route_id,outbox_event_id) DO NOTHING`, id, event.ID)
+INSERT INTO notification_deliveries(route_id,outbox_event_id,status,severity,dedupe_key,suppressed_reason)
+VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(route_id,outbox_event_id) DO NOTHING`,
+			id, event.ID, status, severity, dedupeKey, suppressedReason)
 		if err != nil {
 			return created, err
 		}
@@ -175,7 +236,8 @@ RETURNING deliveries.id,context.route_id,context.outbox_event_id,context.route_n
           context.environment_id,context.environment_key,context.environment_name,
           context.stack_id,context.stack_key,context.stack_name,
           context.server_id,context.server_key,context.server_name,
-          deliveries.status,deliveries.attempts,deliveries.response_status,deliveries.response_body,
+          deliveries.status,deliveries.severity,deliveries.dedupe_key,deliveries.suppressed_reason,
+          deliveries.attempts,deliveries.available_at::text,deliveries.response_status,deliveries.response_body,
           deliveries.provider_message_id,deliveries.last_error,context.occurred_at,
           deliveries.created_at::text,COALESCE(deliveries.delivered_at::text,'')`).Scan(
 		&item.ID, &item.RouteID, &item.OutboxEventID, &item.RouteName,
@@ -186,7 +248,8 @@ RETURNING deliveries.id,context.route_id,context.outbox_event_id,context.route_n
 		&item.EnvironmentID, &item.EnvironmentKey, &item.EnvironmentName,
 		&item.StackID, &item.StackKey, &item.StackName,
 		&item.ServerID, &item.ServerKey, &item.ServerName,
-		&item.Status, &item.Attempts, &item.ResponseStatus, &item.ResponseBody,
+		&item.Status, &item.Severity, &item.DedupeKey, &item.SuppressedReason,
+		&item.Attempts, &item.AvailableAt, &item.ResponseStatus, &item.ResponseBody,
 		&item.ProviderMessageID, &item.LastError, &item.OccurredAt, &item.CreatedAt, &item.DeliveredAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -235,7 +298,8 @@ func (r *Repository) NotificationDeliveries(ctx context.Context, stackID int64, 
 	rows, err := r.pool.Query(ctx, `
 SELECT deliveries.id,deliveries.route_id,deliveries.outbox_event_id,routes.name,routes.provider_kind,
        profiles.id,profiles.display_name,events.event_type,events.aggregate_type,events.aggregate_id,
-       events.schema_version,events.payload::text,deliveries.status,deliveries.attempts,
+       events.schema_version,events.payload::text,deliveries.status,deliveries.severity,
+       deliveries.dedupe_key,deliveries.suppressed_reason,deliveries.attempts,deliveries.available_at::text,
        deliveries.response_status,deliveries.response_body,deliveries.provider_message_id,
        deliveries.last_error,events.created_at::text,deliveries.created_at::text,COALESCE(deliveries.delivered_at::text,'')
 FROM notification_deliveries deliveries
@@ -255,7 +319,8 @@ ORDER BY deliveries.created_at DESC,deliveries.id DESC LIMIT $2`, stackID, limit
 		if err := rows.Scan(&item.ID, &item.RouteID, &item.OutboxEventID, &item.RouteName,
 			&item.ProviderKind, &item.ProfileID, &item.ProfileName, &item.EventType,
 			&item.AggregateType, &item.AggregateID, &item.SchemaVersion, &payloadJSON,
-			&item.Status, &item.Attempts, &item.ResponseStatus, &item.ResponseBody,
+			&item.Status, &item.Severity, &item.DedupeKey, &item.SuppressedReason,
+			&item.Attempts, &item.AvailableAt, &item.ResponseStatus, &item.ResponseBody,
 			&item.ProviderMessageID, &item.LastError, &item.OccurredAt, &item.CreatedAt, &item.DeliveredAt); err != nil {
 			return nil, err
 		}
@@ -266,6 +331,38 @@ ORDER BY deliveries.created_at DESC,deliveries.id DESC LIMIT $2`, stackID, limit
 	return items, rows.Err()
 }
 
+func (r *Repository) NotificationDeliverySummary(ctx context.Context, stackID int64) (NotificationDeliverySummary, error) {
+	var item NotificationDeliverySummary
+	err := r.pool.QueryRow(ctx, `
+SELECT
+  COUNT(*) FILTER (WHERE deliveries.status='pending'),
+  COUNT(*) FILTER (WHERE deliveries.status='sending'),
+  COUNT(*) FILTER (WHERE deliveries.status='succeeded'),
+  COUNT(*) FILTER (WHERE deliveries.status='failed'),
+  COUNT(*) FILTER (WHERE deliveries.status='dead'),
+  COUNT(*) FILTER (WHERE deliveries.status='suppressed'),
+  COALESCE((MAX(deliveries.delivered_at) FILTER (WHERE deliveries.status='succeeded'))::text,''),
+  COALESCE((MAX(deliveries.created_at) FILTER (WHERE deliveries.status IN ('failed','dead')))::text,'')
+FROM notification_deliveries deliveries
+JOIN notification_routes routes ON routes.id=deliveries.route_id
+WHERE ($1=0 OR routes.stack_id=$1)`, stackID).Scan(
+		&item.Pending, &item.Sending, &item.Succeeded, &item.Failed, &item.Dead, &item.Suppressed,
+		&item.LastSucceededAt, &item.LastFailedAt,
+	)
+	return item, err
+}
+
+func (r *Repository) RetryNotificationDelivery(ctx context.Context, stackID, id int64) (bool, error) {
+	result, err := r.pool.Exec(ctx, `
+UPDATE notification_deliveries deliveries
+SET status='pending',attempts=0,available_at=NOW(),claimed_at=NULL,last_error='',suppressed_reason=''
+FROM notification_routes routes,integration_profiles profiles
+WHERE deliveries.id=$1 AND routes.id=deliveries.route_id AND profiles.id=routes.profile_id
+  AND ($2=0 OR routes.stack_id=$2) AND routes.enabled=TRUE AND profiles.enabled=TRUE
+  AND profiles.provider_kind=routes.provider_kind AND deliveries.status IN ('failed','dead')`, id, stackID)
+	return result.RowsAffected() == 1, err
+}
+
 func (r *Repository) QueueNotificationTest(ctx context.Context, route NotificationRoute, eventType string, actorID int64) (int64, error) {
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -274,7 +371,8 @@ func (r *Repository) QueueNotificationTest(ctx context.Context, route Notificati
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	payloadJSON, err := json.Marshal(map[string]any{
 		"projectId": route.ProjectID, "stackId": route.StackID, "routeId": route.ID,
-		"test": true, "requestedBy": actorID,
+		"test": true, "requestedBy": actorID, "status": "test",
+		"message": "Remotee notification route test",
 	})
 	if err != nil {
 		return 0, err
@@ -286,7 +384,9 @@ VALUES($1,'notification_route',$2,$3::jsonb) RETURNING id`,
 		eventType, strconv.FormatInt(route.ID, 10), string(payloadJSON)).Scan(&eventID); err != nil {
 		return 0, err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO notification_deliveries(route_id,outbox_event_id) VALUES($1,$2)`, route.ID, eventID); err != nil {
+	if _, err := tx.Exec(ctx, `
+INSERT INTO notification_deliveries(route_id,outbox_event_id,severity,dedupe_key)
+VALUES($1,$2,'info',$3)`, route.ID, eventID, eventType+":test:"+strconv.FormatInt(eventID, 10)); err != nil {
 		return 0, err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE event_outbox SET status='published',published_at=NOW() WHERE id=$1`, eventID); err != nil {

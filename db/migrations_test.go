@@ -12,7 +12,7 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql", "008_external_ecosystem.sql", "009_backup_restore.sql", "010_restore_drills.sql", "011_notification_routing.sql"}
+	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql", "008_external_ecosystem.sql", "009_backup_restore.sql", "010_restore_drills.sql", "011_notification_routing.sql", "012_notification_rules.sql"}
 	if len(entries) != len(wantMigrations) {
 		t.Fatalf("migration files = %#v, want %v", entries, wantMigrations)
 	}
@@ -204,6 +204,23 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	} {
 		if !strings.Contains(notificationSource, required) {
 			t.Fatalf("notification routing migration is missing %q", required)
+		}
+	}
+
+	notificationRules, err := Migrations.ReadFile("migrations/012_notification_rules.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	notificationRuleSource := strings.ToLower(string(notificationRules))
+	for _, required := range []string{
+		"status in ('pending','sending','succeeded','failed','dead','suppressed')",
+		"add column if not exists severity",
+		"add column if not exists dedupe_key",
+		"add column if not exists suppressed_reason",
+		"notification_deliveries_dedupe_idx",
+	} {
+		if !strings.Contains(notificationRuleSource, required) {
+			t.Fatalf("notification rule migration is missing %q", required)
 		}
 	}
 

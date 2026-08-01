@@ -64,6 +64,10 @@ func (s *Service) automationDetail(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 	}
+	notificationSummary, err := s.repository.NotificationDeliverySummary(r.Context(), stackID)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
 	policy, hasPolicy, err := s.repository.HealthPolicy(r.Context(), stackID)
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
@@ -93,7 +97,13 @@ func (s *Service) automationDetail(w http.ResponseWriter, r *http.Request) error
 		"source": nil, "webhooks": webhookSubscriptionViews(subscriptions),
 		"deliveries":             webhookDeliveryViews(deliveries),
 		"notificationRoutes":     notificationRouteViews(notificationRoutes),
-		"notificationDeliveries": notificationDeliveryViews(notificationDeliveries), "healthPolicy": nil,
+		"notificationDeliveries": notificationDeliveryViews(notificationDeliveries),
+		"notificationSummary": map[string]any{
+			"pending": notificationSummary.Pending, "sending": notificationSummary.Sending,
+			"succeeded": notificationSummary.Succeeded, "failed": notificationSummary.Failed,
+			"dead": notificationSummary.Dead, "suppressed": notificationSummary.Suppressed,
+			"lastSucceededAt": notificationSummary.LastSucceededAt, "lastFailedAt": notificationSummary.LastFailedAt,
+		}, "healthPolicy": nil,
 		"incidents": healthIncidentViews(incidents), "backupSchedules": []map[string]any{},
 		"backupRuns": backupRunViews(runs), "restoreRuns": restoreRunViews(restoreRuns),
 		"restoreDrillPolicies": restoreDrillPolicyViews(drillPolicies),

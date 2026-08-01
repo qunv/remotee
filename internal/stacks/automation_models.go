@@ -99,7 +99,11 @@ type NotificationDelivery struct {
 	ServerKey         string
 	ServerName        string
 	Status            string
+	Severity          string
+	DedupeKey         string
+	SuppressedReason  string
 	Attempts          int
+	AvailableAt       string
 	ResponseStatus    int
 	ResponseBody      string
 	ProviderMessageID string
@@ -107,6 +111,17 @@ type NotificationDelivery struct {
 	OccurredAt        string
 	CreatedAt         string
 	DeliveredAt       string
+}
+
+type NotificationDeliverySummary struct {
+	Pending         int64
+	Sending         int64
+	Succeeded       int64
+	Failed          int64
+	Dead            int64
+	Suppressed      int64
+	LastSucceededAt string
+	LastFailedAt    string
 }
 
 type WebhookDelivery struct {

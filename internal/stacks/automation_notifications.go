@@ -14,6 +14,7 @@ import (
 	"net/mail"
 	"net/smtp"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,12 +26,34 @@ type notificationMessage struct {
 	Text  string
 }
 
+type notificationRetryError struct {
+	message    string
+	retryAfter time.Duration
+}
+
+func (e *notificationRetryError) Error() string { return e.message }
+
+var notificationTemplatePattern = regexp.MustCompile(`\{\{([a-zA-Z][a-zA-Z0-9.]*)\}\}`)
+
+var notificationTemplateVariables = map[string]bool{
+	"event.type": true, "event.severity": true, "event.occurredAt": true,
+	"project.name": true, "project.key": true, "environment.name": true, "environment.key": true,
+	"stack.name": true, "stack.key": true, "server.name": true, "server.key": true,
+	"subject.type": true, "subject.id": true, "status": true, "action": true,
+	"reason": true, "cause": true, "message": true, "revision": true,
+	"deployment.id": true, "run.id": true, "backupRun.id": true, "restoreRun.id": true,
+	"schedule.id": true, "targetDatabase.name": true,
+}
+
 func (s *Service) deliverNotification(ctx context.Context, item NotificationDelivery) (int, string, string, error) {
 	credentials, err := s.notificationCredentials(item)
 	if err != nil {
 		return 0, "", "", err
 	}
-	message := buildNotificationMessage(item)
+	message, err := renderNotificationMessage(item)
+	if err != nil {
+		return 0, "", "", err
+	}
 	switch item.ProviderKind {
 	case "slack":
 		return s.deliverSlackNotification(ctx, item, credentials, message)
@@ -56,6 +79,76 @@ func (s *Service) notificationCredentials(item NotificationDelivery) (map[string
 		return nil, fmt.Errorf("decode %s notification credentials: %w", item.ProviderKind, err)
 	}
 	return credentials, nil
+}
+
+func renderNotificationMessage(item NotificationDelivery) (notificationMessage, error) {
+	message := buildNotificationMessage(item)
+	values := notificationTemplateValues(item)
+	if subjectTemplate := notificationConfigString(item.RouteConfig, "subjectTemplate"); subjectTemplate != "" {
+		rendered, err := renderNotificationTemplate(subjectTemplate, values)
+		if err != nil {
+			return notificationMessage{}, err
+		}
+		message.Title = truncateRunes(strings.TrimSpace(rendered), 240)
+	}
+	if bodyTemplate := notificationConfigString(item.RouteConfig, "bodyTemplate"); bodyTemplate != "" {
+		rendered, err := renderNotificationTemplate(bodyTemplate, values)
+		if err != nil {
+			return notificationMessage{}, err
+		}
+		message.Text = truncateRunes(strings.TrimSpace(rendered), 12000)
+	}
+	if message.Title == "" || message.Text == "" {
+		return notificationMessage{}, errors.New("notification template rendered an empty subject or body")
+	}
+	return message, nil
+}
+
+func validateNotificationTemplate(value string, maximum int) error {
+	if len(value) > maximum {
+		return errors.New("notification template is too long")
+	}
+	for _, match := range notificationTemplatePattern.FindAllStringSubmatch(value, -1) {
+		if len(match) != 2 || !notificationTemplateVariables[match[1]] {
+			return fmt.Errorf("notification template variable %q is not supported", match[1])
+		}
+	}
+	withoutKnown := notificationTemplatePattern.ReplaceAllString(value, "")
+	if strings.Contains(withoutKnown, "{{") || strings.Contains(withoutKnown, "}}") {
+		return errors.New("notification template contains an invalid placeholder")
+	}
+	return nil
+}
+
+func renderNotificationTemplate(template string, values map[string]string) (string, error) {
+	if err := validateNotificationTemplate(template, 12000); err != nil {
+		return "", err
+	}
+	output := notificationTemplatePattern.ReplaceAllStringFunc(template, func(match string) string {
+		parts := notificationTemplatePattern.FindStringSubmatch(match)
+		if len(parts) != 2 {
+			return ""
+		}
+		return values[parts[1]]
+	})
+	return output, nil
+}
+
+func notificationTemplateValues(item NotificationDelivery) map[string]string {
+	return map[string]string{
+		"event.type": item.EventType, "event.severity": notificationSeverity(item.EventType, item.Payload), "event.occurredAt": item.OccurredAt,
+		"project.name": item.ProjectName, "project.key": item.ProjectKey,
+		"environment.name": item.EnvironmentName, "environment.key": item.EnvironmentKey,
+		"stack.name": item.StackName, "stack.key": item.StackKey,
+		"server.name": item.ServerName, "server.key": item.ServerKey,
+		"subject.type": item.AggregateType, "subject.id": item.AggregateID,
+		"status": safeNotificationValue(item.Payload["status"]), "action": safeNotificationValue(item.Payload["action"]),
+		"reason": safeNotificationValue(item.Payload["reason"]), "cause": safeNotificationValue(item.Payload["cause"]),
+		"message": safeNotificationValue(item.Payload["message"]), "revision": safeNotificationValue(item.Payload["revision"]),
+		"deployment.id": safeNotificationValue(item.Payload["deploymentId"]), "run.id": safeNotificationValue(item.Payload["runId"]),
+		"backupRun.id": safeNotificationValue(item.Payload["backupRunId"]), "restoreRun.id": safeNotificationValue(item.Payload["restoreRunId"]),
+		"schedule.id": safeNotificationValue(item.Payload["scheduleId"]), "targetDatabase.name": safeNotificationValue(item.Payload["targetDatabaseName"]),
+	}
 }
 
 func buildNotificationMessage(item NotificationDelivery) notificationMessage {
@@ -183,7 +276,10 @@ func (s *Service) deliverSlackNotification(ctx context.Context, item Notificatio
 		return response.StatusCode, responseText, "", errors.New("read Slack notification response failed")
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return response.StatusCode, responseText, "", fmt.Errorf("Slack returned HTTP %d", response.StatusCode)
+		return response.StatusCode, responseText, "", &notificationRetryError{
+			message:    "Slack returned HTTP " + strconv.Itoa(response.StatusCode),
+			retryAfter: notificationRetryAfter(response.Header.Get("Retry-After"), time.Now()),
+		}
 	}
 	return response.StatusCode, responseText, "", nil
 }
@@ -237,6 +333,9 @@ func (s *Service) deliverTelegramNotification(ctx context.Context, item Notifica
 			MessageID int64 `json:"message_id"`
 		} `json:"result"`
 		Description string `json:"description"`
+		Parameters  struct {
+			RetryAfter int `json:"retry_after"`
+		} `json:"parameters"`
 	}
 	_ = json.Unmarshal(data, &result)
 	if response.StatusCode < 200 || response.StatusCode >= 300 || !result.OK {
@@ -245,7 +344,13 @@ func (s *Service) deliverTelegramNotification(ctx context.Context, item Notifica
 		} else {
 			responseText = "request rejected"
 		}
-		return response.StatusCode, responseText, "", fmt.Errorf("Telegram returned HTTP %d", response.StatusCode)
+		retryAfter := time.Duration(result.Parameters.RetryAfter) * time.Second
+		if retryAfter == 0 {
+			retryAfter = notificationRetryAfter(response.Header.Get("Retry-After"), time.Now())
+		}
+		return response.StatusCode, responseText, "", &notificationRetryError{
+			message: "Telegram returned HTTP " + strconv.Itoa(response.StatusCode), retryAfter: retryAfter,
+		}
 	}
 	messageID := ""
 	if result.Result.MessageID > 0 {
@@ -443,6 +548,104 @@ func smtpMessageIDHost(host string) string {
 		return "remotee.local"
 	}
 	return host
+}
+
+func notificationSeverity(eventType string, payload map[string]any) string {
+	status := strings.ToLower(safeNotificationValue(payload["status"]))
+	value := strings.ToLower(eventType + "." + status)
+	switch {
+	case strings.Contains(value, "failed"), strings.Contains(value, "dead"),
+		strings.Contains(value, "incident.opened"), strings.Contains(value, "critical"):
+		return "critical"
+	case strings.Contains(value, "cancelled"), strings.Contains(value, "canceled"),
+		strings.Contains(value, "skipped"), strings.Contains(value, "warning"), strings.Contains(value, "degraded"):
+		return "warning"
+	default:
+		return "info"
+	}
+}
+
+func notificationSeverityAllows(minimum, actual string) bool {
+	rank := map[string]int{"info": 1, "warning": 2, "critical": 3}
+	minimum = strings.ToLower(strings.TrimSpace(minimum))
+	if rank[minimum] == 0 {
+		minimum = "info"
+	}
+	return rank[actual] >= rank[minimum]
+}
+
+func notificationDedupeKey(event OutboxEvent, stackID int64) string {
+	scope := event.AggregateType + ":" + event.AggregateID
+	if stackID > 0 {
+		scope = "stack:" + strconv.FormatInt(stackID, 10)
+	}
+	return truncateRunes(event.EventType+":"+scope, 512)
+}
+
+func notificationIntegerValue(value any, minimum, maximum int) (int, bool) {
+	var parsed int
+	switch current := value.(type) {
+	case float64:
+		if current != float64(int(current)) {
+			return 0, false
+		}
+		parsed = int(current)
+	case int:
+		parsed = current
+	case json.Number:
+		var err error
+		parsed, err = strconv.Atoi(current.String())
+		if err != nil {
+			return 0, false
+		}
+	case string:
+		var err error
+		parsed, err = strconv.Atoi(strings.TrimSpace(current))
+		if err != nil {
+			return 0, false
+		}
+	default:
+		return 0, false
+	}
+	return parsed, parsed >= minimum && parsed <= maximum
+}
+
+func notificationConfigSeconds(config map[string]any, key string, minimum, maximum int) int {
+	value, ok := notificationIntegerValue(config[key], minimum, maximum)
+	if !ok {
+		return minimum
+	}
+	return value
+}
+
+func notificationRetryAfter(value string, now time.Time) time.Duration {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return 0
+	}
+	if seconds, err := strconv.Atoi(value); err == nil && seconds > 0 {
+		return time.Duration(min(seconds, 3600)) * time.Second
+	}
+	if target, err := http.ParseTime(value); err == nil && target.After(now) {
+		delay := target.Sub(now)
+		if delay > time.Hour {
+			return time.Hour
+		}
+		return delay
+	}
+	return 0
+}
+
+func notificationRetryDelay(err error, attempts int) time.Duration {
+	delay := time.Duration(1<<min(attempts, 6)) * time.Second
+	var providerError *notificationRetryError
+	if errors.As(err, &providerError) && providerError.retryAfter > delay {
+		delay = providerError.retryAfter
+	}
+	if delay > time.Hour {
+		return time.Hour
+	}
+	return delay
 }
 
 func notificationConfigString(config map[string]any, key string) string {

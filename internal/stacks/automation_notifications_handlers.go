@@ -101,6 +101,64 @@ func (s *Service) saveNotificationRoute(w http.ResponseWriter, r *http.Request, 
 	return httpx.OK(w, map[string]any{"ok": true, "notificationRoute": notificationRouteView(item)})
 }
 
+func (s *Service) testNotificationRoute(w http.ResponseWriter, r *http.Request) error {
+	principal, err := s.requireMutation(r)
+	if err != nil {
+		return err
+	}
+	stackID, err := parsePathID(r, "id")
+	if err != nil {
+		return err
+	}
+	id, err := parseAutomationID(r, "routeId")
+	if err != nil {
+		return err
+	}
+	route, ok, err := s.repository.NotificationRoute(r.Context(), stackID, id)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
+	if !ok || !route.Enabled {
+		return httpx.NotFound("Enabled notification route not found.")
+	}
+	eventID, err := s.repository.QueueNotificationTest(r.Context(), route, "notification.test", principal.ID)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
+	}
+	s.signalNotifications()
+	s.writeAudit(r.Context(), principal.ID, "docker.stack.notification-route.test", strconv.FormatInt(id, 10), map[string]any{
+		"stackId": stackID, "routeId": id, "eventId": eventID, "provider": route.ProviderKind,
+	})
+	return httpx.JSON(w, http.StatusAccepted, map[string]any{"ok": true, "eventId": eventID, "status": "pending"})
+}
+
+func (s *Service) retryNotificationDelivery(w http.ResponseWriter, r *http.Request) error {
+	principal, err := s.requireMutation(r)
+	if err != nil {
+		return err
+	}
+	stackID, err := parsePathID(r, "id")
+	if err != nil {
+		return err
+	}
+	id, err := parseAutomationID(r, "deliveryId")
+	if err != nil {
+		return err
+	}
+	retried, err := s.repository.RetryNotificationDelivery(r.Context(), stackID, id)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
+	}
+	if !retried {
+		return httpx.Conflict("Only failed or dead notification deliveries can be retried.")
+	}
+	s.signalNotifications()
+	s.writeAudit(r.Context(), principal.ID, "docker.stack.notification-delivery.retry", strconv.FormatInt(id, 10), map[string]any{
+		"stackId": stackID, "deliveryId": id,
+	})
+	return httpx.JSON(w, http.StatusAccepted, map[string]any{"ok": true, "deliveryId": id, "status": "pending"})
+}
+
 func (s *Service) deleteNotificationRoute(w http.ResponseWriter, r *http.Request) error {
 	principal, err := s.requireMutation(r)
 	if err != nil {
@@ -132,7 +190,36 @@ func validateNotificationRouteConfig(profile IntegrationProfile, config map[stri
 	if err != nil || len(data) > 16<<10 || integrationConfigContainsSecret(config) {
 		return nil, errors.New("notification route configuration is invalid")
 	}
-	allowed := map[string]bool{}
+	allowed := map[string]bool{
+		"minimumSeverity": true, "cooldownSeconds": true, "subjectTemplate": true, "bodyTemplate": true,
+	}
+	minimumSeverity := strings.ToLower(notificationConfigString(config, "minimumSeverity"))
+	if minimumSeverity == "" {
+		minimumSeverity = "info"
+	}
+	if minimumSeverity != "info" && minimumSeverity != "warning" && minimumSeverity != "critical" {
+		return nil, errors.New("minimumSeverity must be info, warning, or critical")
+	}
+	config["minimumSeverity"] = minimumSeverity
+	if raw, exists := config["cooldownSeconds"]; exists {
+		seconds, ok := notificationIntegerValue(raw, 0, 604800)
+		if !ok {
+			return nil, errors.New("cooldownSeconds must be between 0 and 604800")
+		}
+		config["cooldownSeconds"] = seconds
+	}
+	if subjectTemplate := notificationConfigString(config, "subjectTemplate"); subjectTemplate != "" {
+		if err := validateNotificationTemplate(subjectTemplate, 500); err != nil {
+			return nil, err
+		}
+		config["subjectTemplate"] = subjectTemplate
+	}
+	if bodyTemplate := notificationConfigString(config, "bodyTemplate"); bodyTemplate != "" {
+		if err := validateNotificationTemplate(bodyTemplate, 12000); err != nil {
+			return nil, err
+		}
+		config["bodyTemplate"] = bodyTemplate
+	}
 	switch profile.Kind {
 	case "slack":
 		allowed["channel"] = true
@@ -189,8 +276,10 @@ func notificationDeliveryViews(items []NotificationDelivery) []map[string]any {
 		output = append(output, map[string]any{
 			"id": item.ID, "routeId": item.RouteID, "routeName": item.RouteName,
 			"profileId": item.ProfileID, "profileName": item.ProfileName, "provider": item.ProviderKind,
-			"eventType": item.EventType, "status": item.Status, "attempts": item.Attempts,
-			"responseStatus": item.ResponseStatus, "responseBody": item.ResponseBody,
+			"eventType": item.EventType, "status": item.Status, "severity": item.Severity,
+			"attempts": item.Attempts, "availableAt": item.AvailableAt,
+			"suppressedReason": item.SuppressedReason,
+			"responseStatus":   item.ResponseStatus, "responseBody": item.ResponseBody,
 			"providerMessageId": item.ProviderMessageID, "lastError": item.LastError,
 			"occurredAt": item.OccurredAt, "createdAt": item.CreatedAt, "deliveredAt": item.DeliveredAt,
 		})

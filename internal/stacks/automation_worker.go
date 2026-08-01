@@ -248,7 +248,7 @@ func (s *Service) processNextNotificationDelivery(ctx context.Context) (bool, er
 	if deliveryErr == nil {
 		return true, s.repository.CompleteNotificationDelivery(finishCtx, item.ID, status, body, messageID)
 	}
-	delay := time.Duration(1<<min(item.Attempts, 6)) * time.Second
+	delay := notificationRetryDelay(deliveryErr, item.Attempts)
 	if err := s.repository.FailNotificationDelivery(finishCtx, item.ID, status, body, deliveryErr, delay); err != nil {
 		return true, err
 	}

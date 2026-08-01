@@ -170,12 +170,54 @@ func serveTestSMTP(listener net.Listener, messageData chan<- string, serverError
 	}
 }
 
+func TestNotificationTemplatesSeverityAndRetry(t *testing.T) {
+	item := NotificationDelivery{
+		EventType: "deployment.failed", Severity: "critical", OccurredAt: "2026-08-01T10:00:00Z",
+		AggregateType: "deployment", AggregateID: "42", StackName: "API", StackKey: "api",
+		Payload: map[string]any{"status": "failed", "message": "build failed", "deploymentId": 42},
+		RouteConfig: map[string]any{
+			"subjectTemplate": "{{event.severity}} · {{event.type}} · {{stack.name}}",
+			"bodyTemplate":    "Status={{status}} message={{message}} deployment={{deployment.id}}",
+		},
+	}
+	message, err := renderNotificationMessage(item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if message.Title != "critical · deployment.failed · API" || message.Text != "Status=failed message=build failed deployment=42" {
+		t.Fatalf("rendered notification = %#v", message)
+	}
+	for _, value := range []string{"{{password}}", "{{payload.secret}}", "{{event.type", "hello }}"} {
+		if err := validateNotificationTemplate(value, 500); err == nil {
+			t.Fatalf("invalid template %q was accepted", value)
+		}
+	}
+	if notificationSeverity("deployment.failed", map[string]any{}) != "critical" ||
+		notificationSeverity("backup.drill.skipped", map[string]any{}) != "warning" ||
+		notificationSeverity("deployment.succeeded", map[string]any{}) != "info" {
+		t.Fatal("notification severity classification is incorrect")
+	}
+	if notificationSeverityAllows("critical", "warning") || !notificationSeverityAllows("warning", "critical") {
+		t.Fatal("notification severity threshold is incorrect")
+	}
+	retryErr := &notificationRetryError{message: "rate limited", retryAfter: 45 * time.Second}
+	if delay := notificationRetryDelay(retryErr, 1); delay != 45*time.Second {
+		t.Fatalf("retry delay = %s", delay)
+	}
+	if delay := notificationRetryAfter("120", time.Now()); delay != 120*time.Second {
+		t.Fatalf("Retry-After delay = %s", delay)
+	}
+}
+
 func TestNotificationRouteConfiguration(t *testing.T) {
 	profiles := []struct {
 		profile IntegrationProfile
 		config  map[string]any
 	}{
-		{IntegrationProfile{Kind: "slack"}, map[string]any{"channel": "#ops"}},
+		{IntegrationProfile{Kind: "slack"}, map[string]any{
+			"channel": "#ops", "minimumSeverity": "warning", "cooldownSeconds": 300,
+			"subjectTemplate": "{{event.type}} · {{stack.name}}", "bodyTemplate": "{{status}} {{message}}",
+		}},
 		{IntegrationProfile{Kind: "telegram", Config: map[string]any{"defaultChatId": "-100123"}}, map[string]any{}},
 		{IntegrationProfile{Kind: "smtp"}, map[string]any{"recipients": []any{"Ops <ops@example.com>"}}},
 	}
@@ -186,5 +228,11 @@ func TestNotificationRouteConfiguration(t *testing.T) {
 	}
 	if _, err := validateNotificationRouteConfig(IntegrationProfile{Kind: "smtp"}, map[string]any{"recipients": []any{"bad"}, "password": "leak"}); err == nil {
 		t.Fatal("invalid or secret-bearing SMTP route was accepted")
+	}
+	if _, err := validateNotificationRouteConfig(IntegrationProfile{Kind: "slack"}, map[string]any{"minimumSeverity": "emergency"}); err == nil {
+		t.Fatal("invalid severity was accepted")
+	}
+	if _, err := validateNotificationRouteConfig(IntegrationProfile{Kind: "slack"}, map[string]any{"cooldownSeconds": 604801}); err == nil {
+		t.Fatal("invalid cooldown was accepted")
 	}
 }
