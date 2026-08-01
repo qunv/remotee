@@ -33,7 +33,8 @@ RUN LDFLAGS="-s -w \
     && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee ./cmd/server \
     && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-migrate ./cmd/migrate \
     && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-docker-proxy ./cmd/docker-proxy \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-office-preview ./cmd/office-preview
+    && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-office-preview ./cmd/office-preview \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="$LDFLAGS" -o /out/remotee-agent ./cmd/agent
 
 FROM docker:29.2.1-cli AS dockercli
 
@@ -53,6 +54,26 @@ LABEL org.opencontainers.image.title="Remotee Docker API Proxy" \
       org.opencontainers.image.revision="${REMOTEE_COMMIT}" \
       org.opencontainers.image.created="${REMOTEE_BUILD_TIME}"
 CMD ["./remotee-docker-proxy"]
+
+FROM debian:bookworm-slim AS agent
+
+ARG REMOTEE_VERSION
+ARG REMOTEE_COMMIT
+ARG REMOTEE_BUILD_TIME
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /out/remotee-agent ./remotee-agent
+COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=dockercli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+RUN mkdir -p /opt/remotee-agent/stacks
+EXPOSE 8090
+LABEL org.opencontainers.image.title="Remotee Agent" \
+      org.opencontainers.image.version="${REMOTEE_VERSION}" \
+      org.opencontainers.image.revision="${REMOTEE_COMMIT}" \
+      org.opencontainers.image.created="${REMOTEE_BUILD_TIME}"
+CMD ["./remotee-agent"]
 
 FROM debian:bookworm-slim AS office-preview
 

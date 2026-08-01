@@ -183,7 +183,7 @@ Phase 1 được triển khai trên deployment queue/outbox của Phase 0: signe
 - promotion tạo stack version mới, gắn immutable digest rồi queue deployment; build chỉ thành công sau promotion;
 - React build settings/history/manual trigger.
 
-### Phase 3 — Scale-out có kiểm soát
+### Phase 3 — Scale-out có kiểm soát · hoàn thành MVP
 
 #### F3.1. Project/environment/resource ownership
 
@@ -215,6 +215,8 @@ Phase 1 được triển khai trên deployment queue/outbox của Phase 0: signe
 - session start/stop audit và idle timeout;
 - container exec trước, host SSH sau;
 - không lưu raw keystroke chứa secret.
+
+**Đã triển khai và kiểm chứng:** migration 007 backfill `default/production/local`; project membership và quota; scoped stack list/detail/mutation/audit; Remotee Agent với inventory, health, timeout/concurrency và target abstraction; signed GitHub/GitLab/generic preview webhook với exact-revision build, fork/secret policy, ephemeral environment/domain, TTL cleanup và signed callback; one-time WebSocket container terminal với ownership inspection, idle/max-duration, start/stop audit và byte counters. Migration smoke, remote-agent deployment, scoped RBAC, terminal và preview lifecycle smoke đều pass; Phase 0–2 regression, race, UI build và Docker proxy boundary cũng pass.
 
 ### Phase 4 — External ecosystem
 

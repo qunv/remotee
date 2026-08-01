@@ -345,7 +345,8 @@ LIMIT $2`, stackID, limit)
 
 func (r *Repository) FindVersionStack(ctx context.Context, stackID, versionID int64) (Stack, bool, error) {
 	row := r.pool.QueryRow(ctx, `
-SELECT stacks.id,stacks.stack_key,stacks.display_name,stacks.description,
+SELECT stacks.id,stacks.project_id,stacks.environment_id,stacks.server_id,COALESCE(stacks.parent_stack_id,0),stacks.preview_key,
+       stacks.stack_key,stacks.display_name,stacks.description,
        versions.id,COALESCE(stacks.deployed_version_id,0),versions.version_number,
        versions.compose_yaml,pgp_sym_decrypt(versions.environment_cipher,$3),
        pgp_sym_decrypt(versions.secrets_cipher,$3),versions.config_json::text,versions.note,

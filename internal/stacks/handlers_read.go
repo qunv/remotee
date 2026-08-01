@@ -9,27 +9,49 @@ import (
 )
 
 func (s *Service) list(w http.ResponseWriter, r *http.Request) error {
-	stacks, err := s.repository.List(r.Context())
+	principal, _ := access.PrincipalFrom(r.Context())
+	globalAdmin := principal.Role == access.RoleAdmin
+	stacks, err := s.repository.ListScoped(r.Context(), principal.ID, globalAdmin)
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readListFailed"), err)
 	}
 	runtime, runtimeErr := dockerRuntime(r.Context(), s.engine)
 	managed := make(map[string]struct{}, len(stacks))
 	items := make([]map[string]any, 0, len(stacks))
+	canOperate := false
 	for _, stack := range stacks {
 		managed[stack.Key] = struct{}{}
-		items = append(items, stackSummary(stack, runtime[stack.Key]))
+		scope, _, scopeErr := s.repository.ScopeForStack(r.Context(), stack.ID, principal.ID, globalAdmin)
+		if scopeErr != nil {
+			return databaseError(platformi18n.Text(r, "stack.readFailed"), scopeErr)
+		}
+		var summary *runtimeSummary
+		if scope.ServerType == "local" {
+			summary = runtime[stack.Key]
+		} else if services, inspectErr := s.targets.Inspect(r.Context(), stack.ServerID, stack.Key); inspectErr == nil {
+			summary = runtimeSummaryFromCompose(services)
+		}
+		view := stackSummary(stack, summary)
+		view["projectId"], view["projectKey"], view["projectName"] = scope.ProjectID, scope.ProjectKey, scope.ProjectName
+		view["environmentId"], view["environmentKey"], view["environmentName"] = scope.EnvironmentID, scope.EnvironmentKey, scope.EnvironmentName
+		view["serverId"], view["serverKey"], view["serverName"] = scope.ServerID, scope.ServerKey, scope.ServerName
+		view["scopeRole"] = scope.Role
+		if scope.Role.OperateDocker() {
+			canOperate = true
+		}
+		items = append(items, view)
 	}
 	discovered := make([]map[string]any, 0)
-	for _, key := range runtimeKeys(runtime) {
-		if _, ok := managed[key]; !ok {
-			discovered = append(discovered, discoveredSummary(key, runtime[key], platformi18n.Text(r, "stack.discoveredDescription")))
+	if globalAdmin {
+		for _, key := range runtimeKeys(runtime) {
+			if _, ok := managed[key]; !ok {
+				discovered = append(discovered, discoveredSummary(key, runtime[key], platformi18n.Text(r, "stack.discoveredDescription")))
+			}
 		}
 	}
-	principal, _ := access.PrincipalFrom(r.Context())
 	available, composeMessage := s.compose.Available(r.Context())
 	output := map[string]any{
-		"readOnly": s.readOnly || s.engine.ReadOnly(), "canOperate": principal.Role.OperateDocker(),
+		"readOnly": s.readOnly || s.engine.ReadOnly(), "canOperate": canOperate || principal.Role.OperateDocker(),
 		"composeAvailable": available, "items": items, "discovered": discovered,
 	}
 	if composeMessage != "" {
@@ -48,6 +70,14 @@ func (s *Service) detail(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	principal, _ := access.PrincipalFrom(r.Context())
+	scope, allowed, err := s.repository.ScopeForStack(r.Context(), id, principal.ID, principal.Role == access.RoleAdmin)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
+	if !allowed {
+		return notFoundStack(r)
+	}
 	stack, ok, err := s.repository.Find(r.Context(), id)
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
@@ -63,7 +93,7 @@ func (s *Service) detail(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 	}
-	services, runtimeErr := s.compose.Inspect(r.Context(), stack.Key)
+	services, runtimeErr := s.targets.Inspect(r.Context(), stack.ServerID, stack.Key)
 	masked, secretNames := maskedSecrets(stack.Secrets)
 	versionItems := make([]map[string]any, 0, len(versions))
 	for _, version := range versions {
@@ -83,6 +113,12 @@ func (s *Service) detail(w http.ResponseWriter, r *http.Request) error {
 		"services": services, "note": stack.Note, "createdBy": stack.CreatedByName,
 		"createdAt": stack.CreatedAt, "updatedAt": stack.UpdatedAt, "versions": versionItems,
 		"catalog": nil,
+		"scope": map[string]any{
+			"projectId": scope.ProjectID, "projectKey": scope.ProjectKey, "projectName": scope.ProjectName,
+			"environmentId": scope.EnvironmentID, "environmentKey": scope.EnvironmentKey, "environmentName": scope.EnvironmentName,
+			"environmentKind": scope.EnvironmentKind, "serverId": scope.ServerID, "serverKey": scope.ServerKey,
+			"serverName": scope.ServerName, "serverType": scope.ServerType, "role": scope.Role,
+		},
 	}
 	if hasCatalogPin {
 		output["catalog"] = map[string]any{"slug": catalogPin.Slug, "version": catalogPin.Version}
@@ -100,6 +136,9 @@ func (s *Service) logs(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if _, _, err := s.requireStackRead(r, id); err != nil {
+		return err
+	}
 	stack, ok, err := s.repository.Find(r.Context(), id)
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
@@ -107,7 +146,7 @@ func (s *Service) logs(w http.ResponseWriter, r *http.Request) error {
 	if !ok {
 		return notFoundStack(r)
 	}
-	logs, tail, err := s.compose.Logs(r.Context(), stack.Key, parseTail(r.URL.Query().Get("tail")))
+	logs, tail, err := s.targets.Logs(r.Context(), stack.ServerID, stack.Key, parseTail(r.URL.Query().Get("tail")))
 	if err != nil {
 		return composeError(r, http.StatusBadGateway, err)
 	}

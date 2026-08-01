@@ -46,6 +46,7 @@ PY
   docker network rm remotee-edge_default >/dev/null 2>&1 || true
   docker volume rm remotee-edge_caddy_data remotee-edge_caddy_config >/dev/null 2>&1 || true
   docker run --rm -v "$PWD/local-data/stacks:/stacks" alpine:3.20 sh -c 'rm -rf /stacks/remotee-edge' >/dev/null 2>&1 || true
+  docker run --rm -v "$PWD/local-data/stacks:/stacks" alpine:3.20 sh -c 'rm -rf -- "/stacks/$1"' sh "$stack_key" >/dev/null 2>&1 || true
   rm -f "$cookie_jar"
 }
 trap cleanup EXIT

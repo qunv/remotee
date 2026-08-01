@@ -278,25 +278,10 @@ func (m *ComposeManager) RemoveProjectFiles(key string) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{"compose.yaml", ".env", ".gitignore"} {
-		if err := os.Remove(filepath.Join(directory, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	}
-	if err := os.RemoveAll(filepath.Join(directory, "secrets")); err != nil {
-		return err
-	}
-	entries, err := os.ReadDir(directory)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if len(entries) == 0 {
-		return os.Remove(directory)
-	}
-	return nil
+	// ProjectDirectory resolves validated keys below the managed stack root.
+	// Remove the full materialized project so generated build workspaces cannot
+	// survive preview or stack deletion.
+	return os.RemoveAll(directory)
 }
 
 func (m *ComposeManager) LoadDiscovered(ctx context.Context, key, workingDirectory string, configFiles []string) (DiscoveredProject, error) {

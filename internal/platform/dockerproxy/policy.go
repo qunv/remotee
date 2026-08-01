@@ -181,6 +181,7 @@ type containerMount struct {
 }
 
 func (p Policy) validateExecCreate(request *http.Request) error {
+	terminalMode := strings.EqualFold(strings.TrimSpace(request.Header.Get("X-Remotee-Terminal-Mode")), "tty")
 	var value struct {
 		AttachStdin  bool     `json:"AttachStdin"`
 		AttachStdout bool     `json:"AttachStdout"`
@@ -196,8 +197,14 @@ func (p Policy) validateExecCreate(request *http.Request) error {
 	if err := p.decodeJSONBody(request, &value, "exec create"); err != nil {
 		return err
 	}
-	if value.AttachStdin || !value.AttachStdout || !value.AttachStderr || value.Privileged || value.DetachKeys != "" {
-		return denyBody("interactive or privileged exec sessions are not allowed")
+	if !value.AttachStdout || !value.AttachStderr || value.Privileged || value.DetachKeys != "" {
+		return denyBody("detached or privileged exec sessions are not allowed")
+	}
+	if value.AttachStdin && !terminalMode {
+		return denyBody("interactive exec stdin requires terminal mode")
+	}
+	if terminalMode && (!value.AttachStdin || !value.Tty) {
+		return denyBody("terminal mode requires attached stdin and TTY")
 	}
 	if len(value.Env) > 0 || strings.TrimSpace(value.User) != "" || strings.TrimSpace(value.WorkingDir) != "" {
 		return denyBody("exec environment, user, and working directory overrides are not allowed")

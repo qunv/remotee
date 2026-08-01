@@ -32,6 +32,9 @@ func (s *Service) automationWorker(ctx context.Context) {
 }
 
 func (s *Service) processAutomationWork(ctx context.Context) (bool, error) {
+	if processed, err := s.processNextPreview(ctx); processed || err != nil {
+		return processed, err
+	}
 	if processed, err := s.processNextHealthPolicy(ctx); processed || err != nil {
 		return processed, err
 	}
@@ -63,7 +66,7 @@ func (s *Service) processNextHealthPolicy(ctx context.Context) (bool, error) {
 	if policy.Mode == "http" {
 		observation.Healthy, observation.Message = s.checkHTTPHealth(checkCtx, policy.EndpointURL)
 	} else {
-		observation.Healthy, observation.Message = s.checkDockerHealth(checkCtx, policy.StackKey, policy.ServiceName)
+		observation.Healthy, observation.Message = s.checkDockerHealth(checkCtx, policy.StackID, policy.StackKey, policy.ServiceName)
 	}
 	finishCtx, finishCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer finishCancel()
@@ -91,8 +94,15 @@ func (s *Service) checkHTTPHealth(ctx context.Context, endpoint string) (bool, s
 	return true, fmt.Sprintf("HTTP %d", response.StatusCode)
 }
 
-func (s *Service) checkDockerHealth(ctx context.Context, stackKey, serviceName string) (bool, string) {
-	services, err := s.compose.Inspect(ctx, stackKey)
+func (s *Service) checkDockerHealth(ctx context.Context, stackID int64, stackKey, serviceName string) (bool, string) {
+	stack, ok, err := s.repository.Find(ctx, stackID)
+	if err != nil {
+		return false, err.Error()
+	}
+	if !ok {
+		return false, "Managed stack was not found"
+	}
+	services, err := s.targets.Inspect(ctx, stack.ServerID, stackKey)
 	if err != nil {
 		return false, err.Error()
 	}

@@ -109,10 +109,14 @@ func scheduledTaskTerminalState(operationErr error, cancelRequested bool) (strin
 	return "failed", operationErr.Error()
 }
 
-func (s *Service) executeScheduledTask(ctx context.Context, task ScheduledTask, runID int64) (string, string, int, error) {
+type runningComposeContainer struct {
+	ID string
+}
+
+func (s *Service) findTaskContainer(ctx context.Context, task ScheduledTask) (runningComposeContainer, error) {
 	services, err := s.compose.Inspect(ctx, task.StackKey)
 	if err != nil {
-		return "", "", -1, err
+		return runningComposeContainer{}, err
 	}
 	containerID := ""
 	for _, service := range services {
@@ -127,15 +131,24 @@ func (s *Service) executeScheduledTask(ctx context.Context, task ScheduledTask, 
 		}
 	}
 	if containerID == "" {
-		return "", "", -1, fmt.Errorf("running Compose service %q was not found", task.ServiceName)
+		return runningComposeContainer{}, fmt.Errorf("running Compose service %q was not found", task.ServiceName)
 	}
 	var inspected dockerContainerInspect
 	if err := s.engine.Do(ctx, http.MethodGet, "/containers/"+dockerEscape(containerID)+"/json", nil, nil, &inspected); err != nil {
-		return containerID, "", -1, err
+		return runningComposeContainer{}, err
 	}
 	if !inspected.State.Running || inspected.Config.Labels["com.docker.compose.project"] != task.StackKey || inspected.Config.Labels["com.docker.compose.service"] != task.ServiceName {
-		return containerID, "", -1, fmt.Errorf("container ownership changed before task execution")
+		return runningComposeContainer{}, fmt.Errorf("container ownership changed before execution")
 	}
+	return runningComposeContainer{ID: inspected.ID}, nil
+}
+
+func (s *Service) executeScheduledTask(ctx context.Context, task ScheduledTask, runID int64) (string, string, int, error) {
+	container, err := s.findTaskContainer(ctx, task)
+	if err != nil {
+		return "", "", -1, err
+	}
+	containerID := container.ID
 	pidFile := fmt.Sprintf("/tmp/remotee-task-%d.pid", runID)
 	supervisor := `set -eu
 pidfile="$1"
@@ -155,37 +168,37 @@ wait "$child"`
 		"X-Remotee-Compose-Project": []string{task.StackKey},
 		"X-Remotee-Compose-Service": []string{task.ServiceName},
 	}
-	if err := s.engine.DoWithHeaders(ctx, http.MethodPost, "/containers/"+dockerEscape(inspected.ID)+"/exec", nil, ownershipHeaders, body, &created); err != nil {
-		return inspected.ID, "", -1, err
+	if err := s.engine.DoWithHeaders(ctx, http.MethodPost, "/containers/"+dockerEscape(containerID)+"/exec", nil, ownershipHeaders, body, &created); err != nil {
+		return containerID, "", -1, err
 	}
 	if created.ID == "" {
-		return inspected.ID, "", -1, fmt.Errorf("Docker did not return an exec ID")
+		return containerID, "", -1, fmt.Errorf("Docker did not return an exec ID")
 	}
 	var output strings.Builder
 	if err := s.engine.Do(ctx, http.MethodPost, "/exec/"+dockerEscape(created.ID)+"/start", nil, map[string]any{"Detach": false, "Tty": true}, &limitedStringWriter{builder: &output, remaining: developerOutputLimit}); err != nil {
 		if ctx.Err() != nil {
-			if terminateErr := s.terminateScheduledTask(inspected.ID, created.ID, pidFile, task.StackKey, task.ServiceName); terminateErr == nil {
-				return inspected.ID, output.String(), -1, ctx.Err()
+			if terminateErr := s.terminateScheduledTask(containerID, created.ID, pidFile, task.StackKey, task.ServiceName); terminateErr == nil {
+				return containerID, output.String(), -1, ctx.Err()
 			} else {
-				return inspected.ID, output.String(), -1, fmt.Errorf("task cancellation failed: %w", terminateErr)
+				return containerID, output.String(), -1, fmt.Errorf("task cancellation failed: %w", terminateErr)
 			}
 		}
-		return inspected.ID, output.String(), -1, err
+		return containerID, output.String(), -1, err
 	}
 	var execInfo dockerExecInspectResponse
 	if err := s.engine.Do(ctx, http.MethodGet, "/exec/"+dockerEscape(created.ID)+"/json", nil, nil, &execInfo); err != nil {
-		return inspected.ID, output.String(), -1, err
+		return containerID, output.String(), -1, err
 	}
 	if execInfo.Running {
-		return inspected.ID, output.String(), -1, fmt.Errorf("exec remained running after attached start completed")
+		return containerID, output.String(), -1, fmt.Errorf("exec remained running after attached start completed")
 	}
-	if execInfo.ContainerID != inspected.ID {
-		return inspected.ID, output.String(), execInfo.ExitCode, fmt.Errorf("exec container ownership changed")
+	if execInfo.ContainerID != containerID {
+		return containerID, output.String(), execInfo.ExitCode, fmt.Errorf("exec container ownership changed")
 	}
 	if execInfo.ExitCode != 0 {
-		return inspected.ID, output.String(), execInfo.ExitCode, fmt.Errorf("task exited with code %d", execInfo.ExitCode)
+		return containerID, output.String(), execInfo.ExitCode, fmt.Errorf("task exited with code %d", execInfo.ExitCode)
 	}
-	return inspected.ID, output.String(), execInfo.ExitCode, nil
+	return containerID, output.String(), execInfo.ExitCode, nil
 }
 
 func (s *Service) terminateScheduledTask(containerID, execID, pidFile, project, service string) error {
@@ -349,11 +362,11 @@ func (s *Service) executeSourceBuild(ctx context.Context, source GitSource, run 
 		}
 	}
 	digest := inspected.ID
-	if len(inspected.RepoDigests) > 0 {
-		digest = inspected.RepoDigests[0]
+	if repositoryDigest := matchingRepositoryDigest(imageRef, inspected.RepoDigests); repositoryDigest != "" {
+		digest = repositoryDigest
 	}
 	if source.RegistryUsername != "" && !strings.Contains(digest, "@sha256:") {
-		return imageRef, "", cloneOutput + "\n" + buildOutput.String(), fmt.Errorf("registry push did not return an immutable repository digest")
+		return imageRef, "", cloneOutput + "\n" + buildOutput.String(), fmt.Errorf("registry push did not return an immutable repository digest for %s", imageRef)
 	}
 	return imageRef, digest, strings.TrimSpace(cloneOutput + "\n" + buildOutput.String()), nil
 }
@@ -383,6 +396,20 @@ func (s *Service) pushBuiltImage(ctx context.Context, source GitSource, imageRef
 		return output.String(), err
 	}
 	return output.String(), nil
+}
+
+func matchingRepositoryDigest(imageRef string, repoDigests []string) string {
+	repository, _, err := splitTaggedImageReference(imageRef)
+	if err != nil {
+		return ""
+	}
+	prefix := repository + "@sha256:"
+	for _, digest := range repoDigests {
+		if strings.HasPrefix(digest, prefix) {
+			return digest
+		}
+	}
+	return ""
 }
 
 func splitTaggedImageReference(value string) (string, string, error) {
@@ -439,9 +466,21 @@ func (s *Service) cloneSource(ctx context.Context, source GitSource, run SourceB
 	if err != nil {
 		return "", err
 	}
-	command := []string{"-c", "http.followRedirects=false", "clone", "--depth", "1", "--branch", source.Branch, source.RepositoryURL, "/workspace/repo"}
+	script := `set -eu
+repo="$1"
+branch="$2"
+revision="$3"
+git -c http.followRedirects=false clone --filter=blob:none --no-checkout "$repo" /workspace/repo
+cd /workspace/repo
+if [ -n "$revision" ]; then
+  git -c http.followRedirects=false fetch --depth 1 origin "$revision"
+else
+  git -c http.followRedirects=false fetch --depth 1 origin "refs/heads/$branch"
+fi
+git checkout --detach FETCH_HEAD`
+	command := []string{script, "remotee-clone", source.RepositoryURL, source.Branch, run.Revision}
 	name := fmt.Sprintf("remotee-build-clone-%d", run.ID)
-	body := map[string]any{"Image": image, "Cmd": command, "Tty": true, "HostConfig": map[string]any{"NetworkMode": "bridge", "ExtraHosts": []string{extraHost}, "Binds": []string{workspace + ":/workspace"}, "ReadonlyRootfs": true, "AutoRemove": false, "CapDrop": []string{"ALL"}, "SecurityOpt": []string{"no-new-privileges"}, "Memory": int64(512 << 20), "PidsLimit": 128, "Tmpfs": map[string]string{"/tmp": "rw,noexec,nosuid,size=64m,mode=1777"}}}
+	body := map[string]any{"Image": image, "Entrypoint": []string{"/bin/sh", "-c"}, "Cmd": command, "Tty": true, "HostConfig": map[string]any{"NetworkMode": "bridge", "ExtraHosts": []string{extraHost}, "Binds": []string{workspace + ":/workspace"}, "ReadonlyRootfs": true, "AutoRemove": false, "CapDrop": []string{"ALL"}, "SecurityOpt": []string{"no-new-privileges"}, "Memory": int64(512 << 20), "PidsLimit": 128, "Tmpfs": map[string]string{"/tmp": "rw,noexec,nosuid,size=64m,mode=1777"}}}
 	var created dockerCreateResponse
 	if err := s.engine.Do(ctx, http.MethodPost, "/containers/create", url.Values{"name": []string{name}}, body, &created); err != nil {
 		return "", err

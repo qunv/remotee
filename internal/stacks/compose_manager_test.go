@@ -112,6 +112,30 @@ func TestWriteProjectFilesAndSecretCleanup(t *testing.T) {
 	}
 }
 
+func TestComposeManagerRemoveProjectFilesRemovesGeneratedWorkspace(t *testing.T) {
+	root := t.TempDir()
+	manager, err := NewComposeManager(root, nil, "unix:///var/run/docker.sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory, err := manager.ProjectDirectory("preview-cleanup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(directory, "build", "repo", ".git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "build", "repo", "Dockerfile"), []byte("FROM scratch\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.RemoveProjectFiles("preview-cleanup"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(directory); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("project directory still exists: %v", err)
+	}
+}
+
 func TestComposePolicy(t *testing.T) {
 	root := t.TempDir()
 	allowed := map[string]any{"services": map[string]any{

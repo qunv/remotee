@@ -5,6 +5,120 @@ export type StackHealthFilter = 'all' | 'attention' | 'running' | 'stopped' | 'p
 export type StackAction = 'start' | 'stop' | 'restart' | 'rebuild' | 'pull' | 'redeploy' | 'down';
 export type ContainerAction = 'start' | 'stop' | 'restart' | 'remove';
 
+export type ProjectRole = 'admin' | 'operator' | 'viewer';
+
+export interface ManagedProject {
+  id: number;
+  key: string;
+  name: string;
+  description: string;
+  maxEnvironments: number;
+  maxResources: number;
+  maxPreviews: number;
+  role: ProjectRole;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ManagedEnvironment {
+  id: number;
+  projectId: number;
+  projectKey: string;
+  key: string;
+  name: string;
+  kind: 'production' | 'staging' | 'custom' | 'preview';
+  namingPrefix: string;
+  maxResources: number;
+  resourceCount: number;
+  ephemeral: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ManagedServer {
+  id: number;
+  key: string;
+  name: string;
+  type: 'local' | 'agent';
+  endpoint?: string;
+  agentToken?: string;
+  enabled: boolean;
+  concurrencyLimit: number;
+  timeoutSeconds: number;
+  healthStatus: 'unknown' | 'healthy' | 'unhealthy' | 'disabled';
+  healthMessage: string;
+  lastCheckedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DockerScaleDetail {
+  projects: ManagedProject[];
+  environments: ManagedEnvironment[];
+  servers: ManagedServer[];
+  canManageServers: boolean;
+  canCreateProject: boolean;
+}
+
+export interface StackScope {
+  projectId: number;
+  projectKey: string;
+  projectName: string;
+  environmentId: number;
+  environmentKey: string;
+  environmentName: string;
+  environmentKind: ManagedEnvironment['kind'];
+  serverId: number;
+  serverKey: string;
+  serverName: string;
+  serverType: ManagedServer['type'];
+  role: ProjectRole;
+}
+
+export interface StackPreviewPolicy {
+  stackId: number;
+  enabled: boolean;
+  provider: 'generic' | 'github' | 'gitlab';
+  domainSuffix: string;
+  serviceName: string;
+  targetPort: number;
+  publishedPortEnv: string;
+  ttlMinutes: number;
+  maxPreviews: number;
+  allowForks: boolean;
+  secretPolicy: 'none' | 'inherit';
+  callbackUrl: string;
+  callbackSecret?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StackPreviewEnvironment {
+  id: number;
+  baseStackId: number;
+  stackId: number;
+  environmentId: number;
+  externalId: string;
+  environmentKey: string;
+  revision: string;
+  sourceNamespace: string;
+  forked: boolean;
+  domain: string;
+  publishedPort: number;
+  status: string;
+  lastError: string;
+  callbackStatus: string;
+  expiresAt: string;
+  closedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StackPreviewDetail {
+  policy: StackPreviewPolicy | null;
+  items: StackPreviewEnvironment[];
+}
+
 export interface StackSummary {
   id: number;
   managed: boolean;
@@ -26,6 +140,16 @@ export interface StackSummary {
   sourceDirectory?: string;
   configFileCount?: number;
   importError?: string;
+  projectId?: number;
+  projectKey?: string;
+  projectName?: string;
+  environmentId?: number;
+  environmentKey?: string;
+  environmentName?: string;
+  serverId?: number;
+  serverKey?: string;
+  serverName?: string;
+  scopeRole?: ProjectRole;
 }
 
 export interface StackListResponse {
@@ -347,11 +471,15 @@ export interface StackDetail {
   updatedAt: string;
   versions: StackVersion[];
   catalog: StackCatalogPin | null;
+  scope: StackScope;
   runtimeWarning?: string;
   runtimeWarningKey?: string;
 }
 
 export interface StackPayload {
+  projectId?: number;
+  environmentId?: number;
+  serverId?: number;
   key?: string;
   name: string;
   description: string;
@@ -444,12 +572,24 @@ export interface ImageListResponse {
 }
 
 export const dockerApi = {
+  scale: () => apiRequest<DockerScaleDetail>('/api/docker/scale'),
+  createProject: (payload: { key: string; name: string; description: string; maxEnvironments: number; maxResources: number; maxPreviews: number }) => apiRequest<{ ok: boolean; project: ManagedProject }>('/api/docker/projects', { method: 'POST', body: JSON.stringify(payload) }),
+  createEnvironment: (projectId: number, payload: { key: string; name: string; kind: Exclude<ManagedEnvironment['kind'], 'preview'>; namingPrefix: string; maxResources: number }) => apiRequest<{ ok: boolean; environment: ManagedEnvironment }>(`/api/docker/projects/${projectId}/environments`, { method: 'POST', body: JSON.stringify(payload) }),
+  projectMembers: (projectId: number) => apiRequest<{ items: Array<{ projectId: number; userId: number; username: string; displayName: string; role: ProjectRole; grantedAt: string }> }>(`/api/docker/projects/${projectId}/members`),
+  saveProjectMember: (projectId: number, payload: { userId: number; role: ProjectRole }) => apiRequest<{ ok: boolean }>(`/api/docker/projects/${projectId}/members`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteProjectMember: (projectId: number, userId: number) => apiRequest<{ ok: boolean }>(`/api/docker/projects/${projectId}/members/${userId}`, { method: 'DELETE' }),
+  createServer: (payload: { key: string; name: string; endpoint: string; agentToken: string; enabled: boolean; concurrencyLimit: number; timeoutSeconds: number }) => apiRequest<{ ok: boolean; server: ManagedServer }>('/api/docker/servers', { method: 'POST', body: JSON.stringify(payload) }),
+  updateServer: (serverId: number, payload: { key?: string; name: string; endpoint: string; agentToken: string; enabled: boolean; concurrencyLimit: number; timeoutSeconds: number }) => apiRequest<{ ok: boolean; server: ManagedServer }>(`/api/docker/servers/${serverId}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteServer: (serverId: number) => apiRequest<{ ok: boolean }>(`/api/docker/servers/${serverId}`, { method: 'DELETE' }),
   stacks: () => apiRequest<StackListResponse>('/api/docker/stacks'),
   stack: (id: number) => apiRequest<StackDetail>(`/api/docker/stacks/${id}`),
   stackDeployments: (id: number, limit = 25) => apiRequest<StackDeploymentsResponse>(`/api/docker/stacks/${id}/deployments?limit=${limit}`),
   catalog: () => apiRequest<{ items: CatalogTemplate[]; version: number }>('/api/docker/catalog'),
   installCatalog: (template: string, payload: { key: string; name: string; description: string; environment: Record<string, string>; deploy: boolean }) => apiRequest<DockerMutationResponse & { generatedSecrets: Record<string, string>; template: CatalogTemplate }>(`/api/docker/catalog/${encodeURIComponent(template)}/install`, { method: 'POST', body: JSON.stringify(payload) }),
   upgradeCatalog: (stackId: number, template: string, deploy = true) => apiRequest<DockerMutationResponse & { generatedSecrets: Record<string, string>; template: CatalogTemplate }>(`/api/docker/stacks/${stackId}/catalog/${encodeURIComponent(template)}/upgrade`, { method: 'POST', body: JSON.stringify({ deploy }) }),
+  stackPreviews: (id: number) => apiRequest<StackPreviewDetail>(`/api/docker/stacks/${id}/previews`),
+  saveStackPreviewPolicy: (id: number, payload: { enabled: boolean; provider: StackPreviewPolicy['provider']; domainSuffix: string; serviceName: string; targetPort: number; publishedPortEnv: string; ttlMinutes: number; maxPreviews: number; allowForks: boolean; secretPolicy: StackPreviewPolicy['secretPolicy']; callbackUrl: string; callbackSecret?: string }) => apiRequest<{ ok: boolean; policy: StackPreviewPolicy; hookPath: string; webhookSecret: string; callbackSecret?: string }>(`/api/docker/stacks/${id}/previews/policy`, { method: 'PUT', body: JSON.stringify(payload) }),
+  createTerminalCapability: (id: number, payload: { serviceName: string; command: string[] }) => apiRequest<{ ok: boolean; token: string; websocketPath: string; expiresAt: string; serviceName: string }>(`/api/docker/stacks/${id}/terminal-capabilities`, { method: 'POST', body: JSON.stringify(payload) }),
   stackAutomation: (id: number) => apiRequest<StackAutomationDetail>(`/api/docker/stacks/${id}/automation`),
   saveStackSource: (id: number, payload: { repositoryUrl: string; branch: string; composePath: string; enabled: boolean; buildEnabled: boolean; dockerfilePath: string; buildContext: string; buildService: string; imageRepository: string; registryUsername: string; registryPassword: string }) => apiRequest<{ ok: boolean; source: StackGitSource; hookPath: string; webhookSecret: string; message?: string }>(`/api/docker/stacks/${id}/automation/source`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteStackSource: (id: number) => apiRequest<{ ok: boolean }>(`/api/docker/stacks/${id}/automation/source`, { method: 'DELETE' }),

@@ -12,7 +12,7 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql"}
+	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql"}
 	if len(entries) != len(wantMigrations) {
 		t.Fatalf("migration files = %#v, want %v", entries, wantMigrations)
 	}
@@ -106,6 +106,29 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	} {
 		if !strings.Contains(developerPlatformSource, required) {
 			t.Fatalf("developer platform migration is missing %q", required)
+		}
+	}
+
+	scaleOut, err := Migrations.ReadFile("migrations/007_stack_scale_out.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scaleOutSource := strings.ToLower(string(scaleOut))
+	for _, required := range []string{
+		"create table if not exists managed_projects",
+		"create table if not exists project_members",
+		"create table if not exists managed_environments",
+		"create table if not exists managed_servers",
+		"create table if not exists stack_preview_policies",
+		"create table if not exists stack_preview_environments",
+		"create table if not exists terminal_capabilities",
+		"create table if not exists terminal_sessions",
+		"docker_stacks_environment_project_fk",
+		"stack_preview_environments_active_port_idx",
+		"terminal_capabilities_expiry_idx",
+	} {
+		if !strings.Contains(scaleOutSource, required) {
+			t.Fatalf("scale-out migration is missing %q", required)
 		}
 	}
 

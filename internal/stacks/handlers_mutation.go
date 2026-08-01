@@ -2,6 +2,7 @@ package stacks
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/qunv/remotee/internal/access"
 	"github.com/qunv/remotee/internal/platform/httpx"
@@ -9,7 +10,7 @@ import (
 )
 
 func (s *Service) create(w http.ResponseWriter, r *http.Request) error {
-	principal, err := s.requireMutation(r)
+	principal, err := s.requireWritable(r)
 	if err != nil {
 		return err
 	}
@@ -21,7 +22,15 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	validation, err := s.compose.Validate(r.Context(), payload.Key, payload.ComposeYAML, payload.Environment, payload.Secrets, principal.Role == access.RoleAdmin)
+	scope, err := s.repository.ResolveCreateScope(r.Context(), payload.ProjectID, payload.EnvironmentID, payload.ServerID, principal.ID, principal.Role == access.RoleAdmin)
+	if err != nil {
+		return httpx.Forbidden(platformi18n.Text(r, "stack.scopeDenied"))
+	}
+	if scope.NamingPrefix != "" && !strings.HasPrefix(payload.Key, scope.NamingPrefix+"-") {
+		return httpx.BadRequest(platformi18n.Text(r, "stack.namingBoundary"))
+	}
+	payload.ProjectID, payload.EnvironmentID, payload.ServerID = scope.ProjectID, scope.EnvironmentID, scope.ServerID
+	validation, err := s.targets.Validate(r.Context(), payload.ServerID, payload.Key, payload.ComposeYAML, payload.Environment, payload.Secrets, principal.Role == access.RoleAdmin)
 	if err != nil {
 		return httpx.BadRequest(err.Error())
 	}
@@ -40,7 +49,8 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	details := map[string]any{"stackId": stack.ID, "version": stack.VersionNumber, "deployRequested": deploy}
+	details := stackAuditDetails(stack)
+	details["deployRequested"] = deploy
 	if deploy {
 		details["deploymentId"] = deployment.ID
 		details["reused"] = !deploymentCreated
@@ -84,7 +94,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request) error {
 	}
 	payload.Key = existing.Key
 	payload.Secrets = mergeSecrets(payload.Secrets, existing.Secrets)
-	validation, err := s.compose.Validate(r.Context(), existing.Key, payload.ComposeYAML, payload.Environment, payload.Secrets, principal.Role == access.RoleAdmin)
+	validation, err := s.targets.Validate(r.Context(), existing.ServerID, existing.Key, payload.ComposeYAML, payload.Environment, payload.Secrets, principal.Role == access.RoleAdmin)
 	if err != nil {
 		return httpx.BadRequest(err.Error())
 	}
@@ -103,7 +113,8 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	details := map[string]any{"stackId": stack.ID, "version": stack.VersionNumber, "deployRequested": deploy}
+	details := stackAuditDetails(stack)
+	details["deployRequested"] = deploy
 	if deploy {
 		details["deploymentId"] = deployment.ID
 		details["reused"] = !deploymentCreated
@@ -150,7 +161,7 @@ func (s *Service) action(w http.ResponseWriter, r *http.Request) error {
 		s.writeAudit(r.Context(), principal.ID, "docker.stack."+action, stack.Key, details)
 		return httpx.JSON(w, http.StatusAccepted, queuedDeploymentResponse(deployment, created, platformi18n.Text(r, "stack.deploymentQueued")))
 	}
-	output, err := s.compose.Action(r.Context(), stack.Key, action)
+	output, err := s.targets.Action(r.Context(), stack.ServerID, stack.Key, action)
 	if err != nil {
 		return composeError(r, http.StatusBadGateway, err)
 	}
@@ -199,7 +210,8 @@ func (s *Service) rollback(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	details := map[string]any{"stackId": stack.ID, "version": stack.VersionNumber, "deployRequested": deploy}
+	details := stackAuditDetails(stack)
+	details["deployRequested"] = deploy
 	if deploy {
 		details["deploymentId"], details["reused"] = deployment.ID, !deploymentCreated
 	}
@@ -239,7 +251,7 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Conflict(platformi18n.Text(r, "stack.deploymentActive"))
 	}
 	if stack.DeployedVersionID != 0 {
-		if _, err := s.compose.Action(r.Context(), stack.Key, "down"); err != nil {
+		if _, err := s.targets.Action(r.Context(), stack.ServerID, stack.Key, "down"); err != nil {
 			return composeError(r, http.StatusBadGateway, err)
 		}
 	}
@@ -250,10 +262,11 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request) error {
 	if !deleted {
 		return httpx.NotFound(platformi18n.Text(r, "stack.notFound"))
 	}
-	if err := s.compose.RemoveProjectFiles(stack.Key); err != nil {
+	if err := s.targets.RemoveProjectFiles(r.Context(), stack.ServerID, stack.Key); err != nil {
 		return composeError(r, http.StatusInternalServerError, err)
 	}
-	details := map[string]any{"stackId": stack.ID, "volumesRetained": true}
+	details := stackAuditDetails(stack)
+	details["volumesRetained"] = true
 	s.writeAudit(r.Context(), principal.ID, "docker.stack.delete", stack.Key, details)
 	return httpx.OK(w, map[string]any{
 		"ok": true, "message": platformi18n.Text(r, "stack.deleted"), "messageKey": "stack.deleted",
@@ -286,17 +299,22 @@ func (s *Service) importStack(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.BadRequest(err.Error())
 	}
-	validation, err := s.compose.Validate(r.Context(), input.Key, project.ComposeYAML, project.Environment, map[string]string{}, principal.Role == access.RoleAdmin)
+	scope, err := s.repository.ResolveCreateScope(r.Context(), 0, 0, 0, principal.ID, principal.Role == access.RoleAdmin)
+	if err != nil {
+		return httpx.Forbidden(platformi18n.Text(r, "stack.scopeDenied"))
+	}
+	validation, err := s.targets.Validate(r.Context(), scope.ServerID, input.Key, project.ComposeYAML, project.Environment, map[string]string{}, principal.Role == access.RoleAdmin)
 	if err != nil {
 		return httpx.BadRequest(err.Error())
 	}
 	payload := StackPayload{
+		ProjectID: scope.ProjectID, EnvironmentID: scope.EnvironmentID, ServerID: scope.ServerID,
 		Key: input.Key, Name: input.Key,
 		Description: platformi18n.Text(r, "stack.importDescription"),
 		ComposeYAML: project.ComposeYAML, Environment: project.Environment, Secrets: map[string]string{},
 		Note: platformi18n.Text(r, "stack.importNote"),
 	}
-	if _, err := s.compose.Materialize(r.Context(), input.Key, payload.ComposeYAML, payload.Environment, payload.Secrets); err != nil {
+	if _, err := s.targets.Materialize(r.Context(), scope.ServerID, input.Key, payload.ComposeYAML, payload.Environment, payload.Secrets); err != nil {
 		return composeError(r, http.StatusInternalServerError, err)
 	}
 	stack, created, err := s.repository.Create(r.Context(), payload, validation.Config, principal.ID)
@@ -309,10 +327,10 @@ func (s *Service) importStack(w http.ResponseWriter, r *http.Request) error {
 	if err := s.repository.MarkDeployed(r.Context(), stack.ID, stack.CurrentVersionID); err != nil {
 		return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
 	}
-	details := map[string]any{
-		"stackId": stack.ID, "sourceDirectory": project.WorkingDirectory,
-		"configFileCount": len(project.ConfigFiles), "deployed": true,
-	}
+	details := stackAuditDetails(stack)
+	details["sourceDirectory"] = project.WorkingDirectory
+	details["configFileCount"] = len(project.ConfigFiles)
+	details["deployed"] = true
 	s.writeAudit(r.Context(), principal.ID, "docker.stack.import", stack.Key, details)
 	return httpx.JSON(w, http.StatusCreated, map[string]any{
 		"ok": true, "id": stack.ID, "key": stack.Key, "deployed": true,

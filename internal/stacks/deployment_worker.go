@@ -19,6 +19,7 @@ type deploymentLifecycle struct {
 	outboxWake     chan struct{}
 	automationWake chan struct{}
 	webhookWake    chan struct{}
+	targetWake     chan struct{}
 
 	activeMu    sync.Mutex
 	active      map[int64]context.CancelFunc
@@ -31,6 +32,7 @@ func newDeploymentLifecycle() deploymentLifecycle {
 		outboxWake:     make(chan struct{}, 1),
 		automationWake: make(chan struct{}, 1),
 		webhookWake:    make(chan struct{}, 1),
+		targetWake:     make(chan struct{}, 1),
 		active:         map[int64]context.CancelFunc{},
 		activeTasks:    map[int64]context.CancelFunc{},
 	}
@@ -53,6 +55,9 @@ func (s *Service) Start(parent context.Context) {
 	if err := s.repository.ReconcileAutomation(reconcileCtx); err != nil {
 		s.logger.Error("reconcile stack automation", "error", err)
 	}
+	if err := s.repository.ReconcileTerminalSessions(reconcileCtx); err != nil {
+		s.logger.Error("reconcile terminal sessions", "error", err)
+	}
 	if err := s.repository.ReconcileDeveloperJobs(reconcileCtx); err != nil {
 		s.logger.Error("reconcile stack developer jobs", "error", err)
 	}
@@ -64,14 +69,16 @@ func (s *Service) Start(parent context.Context) {
 			go s.deploymentWorker(ctx, worker+1)
 		}
 	}
-	s.lifecycle.wg.Add(3)
+	s.lifecycle.wg.Add(4)
 	go s.outboxWorker(ctx)
 	go s.automationWorker(ctx)
 	go s.webhookDeliveryWorker(ctx)
+	go s.targetHealthWorker(ctx)
 	s.signalDeployments()
 	s.signalOutbox()
 	s.signalAutomation()
 	s.signalWebhooks()
+	s.signalTargets()
 }
 
 func (s *Service) Close(ctx context.Context) error {
@@ -116,6 +123,13 @@ func (s *Service) signalAutomation() {
 func (s *Service) signalWebhooks() {
 	select {
 	case s.lifecycle.webhookWake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Service) signalTargets() {
+	select {
+	case s.lifecycle.targetWake <- struct{}{}:
 	default:
 	}
 }
@@ -191,7 +205,7 @@ func (s *Service) executeDeployment(ctx context.Context, stack Stack, action str
 	case "create", "update", "rollback":
 		composeAction = "start"
 	}
-	output, err := s.compose.Deploy(ctx, stack.Key, stack.ComposeYAML, stack.Environment, stack.Secrets, composeAction)
+	output, err := s.targets.Deploy(ctx, stack.ServerID, stack.Key, stack.ComposeYAML, stack.Environment, stack.Secrets, composeAction)
 	if err != nil {
 		return output, err
 	}

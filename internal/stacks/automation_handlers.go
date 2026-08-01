@@ -33,6 +33,9 @@ func (s *Service) automationDetail(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
+	if _, _, err := s.requireStackRead(r, stackID); err != nil {
+		return err
+	}
 	stack, ok, err := s.repository.Find(r.Context(), stackID)
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)

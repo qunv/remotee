@@ -97,7 +97,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		}
 	}
 	normalized, ok := normalizePath(request.URL.Path)
-	if !ok || (isUpgrade(request) && normalized != "/session") || !p.policy.Allowed(request.Method, request.URL.Path) {
+	if !ok || (isUpgrade(request) && normalized != "/session" && !terminalUpgradePath(normalized)) || !p.policy.Allowed(request.Method, request.URL.Path) {
 		p.reject(w, request, http.StatusForbidden, "endpoint is not allowlisted")
 		return
 	}
@@ -114,6 +114,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		p.reject(w, request, status, err.Error())
 		return
 	}
+	request.Header.Del("X-Remotee-Terminal-Mode")
 	p.allowed.Add(1)
 	w.Header().Set("X-Remotee-Docker-Proxy", "allowed")
 	p.proxy.ServeHTTP(w, request)
@@ -194,6 +195,10 @@ func (p *Proxy) metrics(w http.ResponseWriter, request *http.Request) {
 	_, _ = fmt.Fprintf(w,
 		"# TYPE remotee_docker_proxy_requests_total counter\nremotee_docker_proxy_requests_total{decision=\"allowed\"} %d\nremotee_docker_proxy_requests_total{decision=\"denied\"} %d\n# TYPE remotee_docker_proxy_upstream_errors_total counter\nremotee_docker_proxy_upstream_errors_total %d\n",
 		p.allowed.Load(), p.denied.Load(), p.errors.Load())
+}
+
+func terminalUpgradePath(value string) bool {
+	return strings.HasPrefix(value, "/exec/") && strings.HasSuffix(value, "/start")
 }
 
 func isUpgrade(request *http.Request) bool {

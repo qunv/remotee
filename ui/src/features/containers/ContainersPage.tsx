@@ -13,6 +13,7 @@ import { ImageWorkspace } from './ImageWorkspace';
 import { StackDetailModal } from './StackDetailModal';
 import { StackEditorModal } from './StackEditorModal';
 import { StackWorkspace } from './StackWorkspace';
+import { StackScaleSection } from './StackScaleSection';
 import './containers.css';
 
 interface StackEditorState { id?: number; discoveredKey?: string }
@@ -92,6 +93,7 @@ export function ContainersPage({ user }: { user: RemoteeUser }) {
         { value: 'containers', label: tx('docker.containers', 'Container', 'Containers'), icon: <ServerCog /> },
         { value: 'images', label: tx('docker.images', 'Image', 'Images'), icon: <Boxes /> },
       ]} />
+      {view === 'stacks' ? <StackScaleSection /> : null}
       {view === 'stacks' ? <StackWorkspace data={stacksQuery.data} loading={stacksQuery.isPending} filter={stackFilter} search={stackSearch} onFilter={setStackFilter} onSearch={setStackSearch} onCreate={() => setStackEditor({})} onEdit={(id) => { setStackDetailId(null); setStackEditor({ id }); }} onOpen={setStackDetailId} onRefresh={refreshAll} /> : null}
       {view === 'containers' ? <ContainerWorkspace data={containersQuery.data} stacks={stacksQuery.data?.items ?? []} search={containerSearch} onSearch={setContainerSearch} onCreate={() => setContainerModalOpen(true)} onOpenStack={setStackDetailId} onShowStacks={() => setView('stacks')} onRefresh={refreshAll} /> : null}
       {view === 'images' ? <ImageWorkspace data={imagesQuery.data} search={imageSearch} onSearch={setImageSearch} onPull={() => setImageModal({ mode: 'pull' })} onTag={(image) => setImageModal({ mode: 'tag', image })} onRefresh={refreshAll} /> : null}

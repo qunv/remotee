@@ -134,3 +134,61 @@ func TestRenderCaddyfile(t *testing.T) {
 		t.Fatal("disabled route rendered")
 	}
 }
+
+func TestParsePreviewEvents(t *testing.T) {
+	tests := []struct {
+		name, provider, body, externalID, revision, namespace string
+		forked, closing                                       bool
+	}{
+		{name: "generic", provider: "generic", body: `{"action":"open","externalId":"feature-12","revision":"abcdef012345","sourceNamespace":"team/app"}`, externalID: "feature-12", revision: "abcdef012345", namespace: "team/app"},
+		{name: "github fork", provider: "github", body: `{"action":"closed","pull_request":{"number":42,"head":{"sha":"1234567890abcdef","repo":{"full_name":"fork/app","fork":true}}}}`, externalID: "42", revision: "1234567890abcdef", namespace: "fork/app", forked: true, closing: true},
+		{name: "gitlab", provider: "gitlab", body: `{"object_attributes":{"iid":7,"action":"update","last_commit":{"id":"fedcba9876543210"},"source":{"path_with_namespace":"team/source"},"source_project_id":11,"target_project_id":10}}`, externalID: "7", revision: "fedcba9876543210", namespace: "team/source", forked: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			event, err := parsePreviewEvent(test.provider, []byte(test.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if event.ExternalID != test.externalID || event.Revision != test.revision || event.Namespace != test.namespace || event.Forked != test.forked || event.Closing != test.closing {
+				t.Fatalf("event=%+v", event)
+			}
+		})
+	}
+}
+
+func TestParsePreviewEventRejectsMissingRevision(t *testing.T) {
+	if _, err := parsePreviewEvent("generic", []byte(`{"action":"open","externalId":"12"}`)); err == nil {
+		t.Fatal("preview event without revision accepted")
+	}
+	closed, err := parsePreviewEvent("generic", []byte(`{"action":"close","externalId":"12"}`))
+	if err != nil || !closed.Closing {
+		t.Fatalf("closing event rejected: %+v %v", closed, err)
+	}
+}
+
+func TestAgentEndpointValidation(t *testing.T) {
+	for _, value := range []string{"https://agent.example.com", "http://127.0.0.1:8090", "http://10.0.0.2:8090", "http://agent:8090", "http://localhost:8090"} {
+		if err := validateAgentEndpoint(value); err != nil {
+			t.Fatalf("valid endpoint %q rejected: %v", value, err)
+		}
+	}
+	for _, value := range []string{"http://8.8.8.8:8090", "http://agent.example.com:8090", "ftp://agent.example.com", "https://user@example.com", "https://agent.example.com?token=x"} {
+		if err := validateAgentEndpoint(value); err == nil {
+			t.Fatalf("invalid endpoint accepted: %q", value)
+		}
+	}
+}
+
+func TestMatchingRepositoryDigest(t *testing.T) {
+	digests := []string{
+		"remotee/old@sha256:1111",
+		"registry.example.com/team/app@sha256:2222",
+	}
+	if got := matchingRepositoryDigest("registry.example.com/team/app:preview", digests); got != digests[1] {
+		t.Fatalf("digest=%q", got)
+	}
+	if got := matchingRepositoryDigest("remotee/new:preview", digests); got != "" {
+		t.Fatalf("unexpected digest=%q", got)
+	}
+}

@@ -44,6 +44,7 @@ PY
   fi
   docker rm -f "$sink_name" >/dev/null 2>&1 || true
   docker run --rm -v "$sink_dir:/data" alpine:3.22 sh -c 'rm -rf /data/* /data/.[!.]* /data/..?*' >/dev/null 2>&1 || true
+  docker run --rm -v "$PWD/local-data/stacks:/stacks" alpine:3.20 sh -c 'rm -rf -- "/stacks/$1"' sh "$stack_key" >/dev/null 2>&1 || true
   rm -rf "$sink_dir" "$cookie_jar"
 }
 trap cleanup EXIT

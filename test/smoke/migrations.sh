@@ -69,10 +69,24 @@ SELECT
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='docker_stack_sources' AND column_name='registry_password_cipher'),
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='stack_routes' AND column_name='service_name'),
   to_regclass('public.scheduled_container_task_runs_active_idx') IS NOT NULL,
-  to_regclass('public.source_build_runs_idempotency_idx') IS NOT NULL;")"
-IFS='|' read -r migration_count table_count firmware_table_count has_reauth has_session_hash has_public_unlock has_session_unlock has_download_reservations has_stack_deployments has_event_outbox has_idempotency has_cancel has_sources has_webhooks has_deliveries has_health has_incidents has_backup_schedules has_backup_runs has_build_runs has_tasks has_task_runs has_routes has_edge has_catalog_pin has_registry_cipher has_route_service has_task_active_idx has_build_idempotency_idx <<<"$result"
+  to_regclass('public.source_build_runs_idempotency_idx') IS NOT NULL,
+  to_regclass('public.managed_projects') IS NOT NULL,
+  to_regclass('public.project_members') IS NOT NULL,
+  to_regclass('public.managed_environments') IS NOT NULL,
+  to_regclass('public.managed_servers') IS NOT NULL,
+  to_regclass('public.stack_preview_policies') IS NOT NULL,
+  to_regclass('public.stack_preview_environments') IS NOT NULL,
+  to_regclass('public.terminal_capabilities') IS NOT NULL,
+  to_regclass('public.terminal_sessions') IS NOT NULL,
+  to_regclass('public.stack_preview_environments_active_port_idx') IS NOT NULL,
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='docker_stacks' AND column_name='project_id'),
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='docker_stacks' AND column_name='server_id'),
+  EXISTS(SELECT 1 FROM managed_projects WHERE project_key='default'),
+  EXISTS(SELECT 1 FROM managed_environments WHERE environment_key='production'),
+  EXISTS(SELECT 1 FROM managed_servers WHERE server_key='local');")"
+IFS='|' read -r migration_count table_count firmware_table_count has_reauth has_session_hash has_public_unlock has_session_unlock has_download_reservations has_stack_deployments has_event_outbox has_idempotency has_cancel has_sources has_webhooks has_deliveries has_health has_incidents has_backup_schedules has_backup_runs has_build_runs has_tasks has_task_runs has_routes has_edge has_catalog_pin has_registry_cipher has_route_service has_task_active_idx has_build_idempotency_idx has_projects has_members has_environments has_servers has_preview_policies has_previews has_terminal_caps has_terminal_sessions has_preview_port_idx has_stack_project has_stack_server has_default_project has_production_env has_local_server <<<"$result"
 test "$migration_count" = "$expected_migration_count"
-test "$table_count" = 46
+test "$table_count" = 54
 test "$firmware_table_count" = 0
 test "$has_reauth" = t
 test "$has_session_hash" = t
@@ -100,5 +114,19 @@ test "$has_registry_cipher" = t
 test "$has_route_service" = t
 test "$has_task_active_idx" = t
 test "$has_build_idempotency_idx" = t
+test "$has_projects" = t
+test "$has_members" = t
+test "$has_environments" = t
+test "$has_servers" = t
+test "$has_preview_policies" = t
+test "$has_previews" = t
+test "$has_terminal_caps" = t
+test "$has_terminal_sessions" = t
+test "$has_preview_port_idx" = t
+test "$has_stack_project" = t
+test "$has_stack_server" = t
+test "$has_default_project" = t
+test "$has_production_env" = t
+test "$has_local_server" = t
 
 printf 'migration smoke passed: database=%s remotee_migrations=%s tables=%s firmware_tables=%s seeded_users=%s idempotent=yes\n' "$database" "$migration_count" "$table_count" "$firmware_table_count" "$seeded_users"

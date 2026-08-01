@@ -93,3 +93,17 @@ func TestReadOnlyPolicyRejectsMutations(t *testing.T) {
 		t.Fatal("mutation allowed in read-only mode")
 	}
 }
+
+func TestPolicyAllowsInteractiveExecOnlyForTerminalMode(t *testing.T) {
+	policy := Policy{}
+	body := `{"AttachStdin":true,"AttachStdout":true,"AttachStderr":true,"Tty":true,"Cmd":["sh"]}`
+	request := httptest.NewRequest(http.MethodPost, "/v1.45/containers/abc/exec", strings.NewReader(body))
+	if err := policy.ValidateRequest(request); err == nil {
+		t.Fatal("interactive exec without terminal mode must be rejected")
+	}
+	request = httptest.NewRequest(http.MethodPost, "/v1.45/containers/abc/exec", strings.NewReader(body))
+	request.Header.Set("X-Remotee-Terminal-Mode", "tty")
+	if err := policy.ValidateRequest(request); err != nil {
+		t.Fatalf("terminal exec rejected: %v", err)
+	}
+}

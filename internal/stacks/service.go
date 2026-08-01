@@ -2,11 +2,13 @@ package stacks
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/qunv/remotee/internal/access"
@@ -23,6 +25,7 @@ type Auditor interface {
 type Service struct {
 	repository *Repository
 	compose    *ComposeManager
+	targets    *TargetManager
 	engine     Engine
 	audit      Auditor
 	logger     *slog.Logger
@@ -38,14 +41,24 @@ func NewService(repository *Repository, compose *ComposeManager, engine Engine, 
 	if err != nil {
 		return nil, fmt.Errorf("initialize stack automation encryption: %w", err)
 	}
+	serviceLogger := serviceLogger(logger)
 	return &Service{
-		repository: repository, compose: compose, engine: engine, audit: audit,
-		logger: serviceLogger(logger), box: box, httpClient: newAutomationHTTPClient(),
+		repository: repository, compose: compose, targets: NewTargetManager(repository, compose, box, serviceLogger),
+		engine: engine, audit: audit, logger: serviceLogger, box: box, httpClient: newAutomationHTTPClient(),
 		readOnly: cfg.ReadOnly, lifecycle: newDeploymentLifecycle(),
 	}, nil
 }
 
 func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, bool) http.Handler) {
+	mux.Handle("GET /api/docker/scale", authorize(s.scaleDetail, false))
+	mux.Handle("POST /api/docker/projects", authorize(s.createProject, false))
+	mux.Handle("POST /api/docker/projects/{projectId}/environments", authorize(s.createEnvironment, false))
+	mux.Handle("GET /api/docker/projects/{projectId}/members", authorize(s.projectMembers, false))
+	mux.Handle("PUT /api/docker/projects/{projectId}/members", authorize(s.upsertProjectMember, false))
+	mux.Handle("DELETE /api/docker/projects/{projectId}/members/{userId}", authorize(s.deleteProjectMember, false))
+	mux.Handle("POST /api/docker/servers", authorize(s.createServer, false))
+	mux.Handle("PUT /api/docker/servers/{serverId}", authorize(s.updateServer, false))
+	mux.Handle("DELETE /api/docker/servers/{serverId}", authorize(s.deleteServer, false))
 	mux.Handle("GET /api/docker/catalog", authorize(s.catalogList, false))
 	mux.Handle("POST /api/docker/catalog/{template}/install", authorize(s.catalogInstall, false))
 	mux.Handle("POST /api/docker/stacks/{id}/catalog/{template}/upgrade", authorize(s.catalogUpgrade, false))
@@ -67,6 +80,11 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 	mux.Handle("PUT /api/docker/stacks/{id}/automation/backups/{scheduleId}", authorize(s.updateBackupSchedule, false))
 	mux.Handle("DELETE /api/docker/stacks/{id}/automation/backups/{scheduleId}", authorize(s.deleteBackupSchedule, false))
 	mux.Handle("POST /api/docker/stacks/{id}/automation/backups/{scheduleId}/run", authorize(s.runBackupNow, false))
+	mux.Handle("POST /api/docker/stacks/{id}/terminal-capabilities", authorize(s.createTerminalCapability, false))
+	mux.Handle("GET /api/docker/terminal/{token}", http.HandlerFunc(s.terminalWebSocket))
+	mux.Handle("GET /api/docker/stacks/{id}/previews", authorize(s.previewDetail, false))
+	mux.Handle("PUT /api/docker/stacks/{id}/previews/policy", authorize(s.upsertPreviewPolicy, false))
+	mux.Handle("POST /api/hooks/previews/{hookToken}", httpx.Adapt(s.previewWebhook))
 	mux.Handle("GET /api/docker/stacks/{id}/developer", authorize(s.developerDetail, false))
 	mux.Handle("POST /api/docker/stacks/{id}/developer/tasks", authorize(s.createScheduledTask, false))
 	mux.Handle("PUT /api/docker/stacks/{id}/developer/tasks/{taskId}", authorize(s.updateScheduledTask, false))
@@ -87,13 +105,50 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 	mux.Handle("POST /api/docker/stacks/{id}/versions/{versionId}/rollback", authorize(s.rollback, false))
 }
 
-func (s *Service) requireMutation(r *http.Request) (access.Principal, error) {
+func (s *Service) requireStackRead(r *http.Request, stackID int64) (access.Principal, ResourceScope, error) {
 	principal, _ := access.PrincipalFrom(r.Context())
+	scope, ok, err := s.repository.ScopeForStack(r.Context(), stackID, principal.ID, principal.Role == access.RoleAdmin)
+	if err != nil {
+		return access.Principal{}, ResourceScope{}, databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
+	if !ok {
+		return access.Principal{}, ResourceScope{}, notFoundStack(r)
+	}
+	return principal, scope, nil
+}
+
+func (s *Service) requireWritable(r *http.Request) (access.Principal, error) {
+	principal, _ := access.PrincipalFrom(r.Context())
+	if s.readOnly || s.engine.ReadOnly() {
+		return access.Principal{}, httpx.Forbidden(platformi18n.Text(r, "docker.readOnly"))
+	}
 	if !principal.Role.OperateDocker() {
 		return access.Principal{}, httpx.Forbidden(platformi18n.Text(r, "stack.roleDenied"))
 	}
+	return principal, nil
+}
+
+func (s *Service) requireMutation(r *http.Request) (access.Principal, error) {
+	principal, _ := access.PrincipalFrom(r.Context())
 	if s.readOnly || s.engine.ReadOnly() {
 		return access.Principal{}, httpx.Forbidden(platformi18n.Text(r, "docker.readOnly"))
+	}
+	if stackValue := strings.TrimSpace(r.PathValue("id")); stackValue != "" {
+		stackID, err := strconv.ParseInt(stackValue, 10, 64)
+		if err != nil || stackID <= 0 {
+			return access.Principal{}, notFoundStack(r)
+		}
+		scope, ok, err := s.repository.ScopeForStack(r.Context(), stackID, principal.ID, principal.Role == access.RoleAdmin)
+		if err != nil {
+			return access.Principal{}, databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+		}
+		if !ok || !scope.Role.OperateDocker() {
+			return access.Principal{}, httpx.Forbidden(platformi18n.Text(r, "stack.roleDenied"))
+		}
+		return principal, nil
+	}
+	if !principal.Role.OperateDocker() {
+		return access.Principal{}, httpx.Forbidden(platformi18n.Text(r, "stack.roleDenied"))
 	}
 	return principal, nil
 }
@@ -141,19 +196,23 @@ func validatePayload(r *http.Request, input stackPayloadInput, creating bool) (S
 	if input.Deploy != nil {
 		deploy = *input.Deploy
 	}
-	return StackPayload{Key: key, Name: *input.Name, Description: description, ComposeYAML: *input.ComposeYAML,
+	return StackPayload{ProjectID: input.ProjectID, EnvironmentID: input.EnvironmentID, ServerID: input.ServerID,
+		Key: key, Name: *input.Name, Description: description, ComposeYAML: *input.ComposeYAML,
 		Environment: environment, Secrets: secrets, Note: note, Deploy: &deploy}, deploy, nil
 }
 
 type stackPayloadInput struct {
-	Key         *string           `json:"key"`
-	Name        *string           `json:"name"`
-	Description *string           `json:"description"`
-	ComposeYAML *string           `json:"composeYaml"`
-	Environment map[string]string `json:"environment"`
-	Secrets     map[string]string `json:"secrets"`
-	Note        *string           `json:"note"`
-	Deploy      *bool             `json:"deploy"`
+	ProjectID     int64             `json:"projectId"`
+	EnvironmentID int64             `json:"environmentId"`
+	ServerID      int64             `json:"serverId"`
+	Key           *string           `json:"key"`
+	Name          *string           `json:"name"`
+	Description   *string           `json:"description"`
+	ComposeYAML   *string           `json:"composeYaml"`
+	Environment   map[string]string `json:"environment"`
+	Secrets       map[string]string `json:"secrets"`
+	Note          *string           `json:"note"`
+	Deploy        *bool             `json:"deploy"`
 }
 
 func validateStringMap(r *http.Request, name string, values map[string]string, maximumItems, maximumValueBytes int) error {
@@ -202,8 +261,51 @@ func maskedSecrets(secrets map[string]string) (map[string]string, []string) {
 }
 
 func (s *Service) writeAudit(ctx context.Context, actorID int64, action, target string, details any) {
-	if s.audit != nil {
-		s.audit.Write(ctx, actorID, action, target, details)
+	if s.audit == nil {
+		return
+	}
+	if strings.HasPrefix(action, "docker.stack.") {
+		values, _ := details.(map[string]any)
+		if values == nil {
+			values = map[string]any{}
+		}
+		stackID := int64Value(values["stackId"])
+		if stackID == 0 {
+			stackID, _ = strconv.ParseInt(target, 10, 64)
+			if stackID > 0 {
+				values["stackId"] = stackID
+			}
+		}
+		if stackID > 0 && int64Value(values["projectId"]) == 0 {
+			if stack, ok, err := s.repository.Find(ctx, stackID); err == nil && ok {
+				for key, value := range stackAuditDetails(stack) {
+					if _, exists := values[key]; !exists {
+						values[key] = value
+					}
+				}
+			}
+		}
+		details = values
+	}
+	s.audit.Write(ctx, actorID, action, target, details)
+}
+
+func int64Value(value any) int64 {
+	switch current := value.(type) {
+	case int64:
+		return current
+	case int:
+		return int64(current)
+	case float64:
+		return int64(current)
+	case json.Number:
+		parsed, _ := current.Int64()
+		return parsed
+	case string:
+		parsed, _ := strconv.ParseInt(current, 10, 64)
+		return parsed
+	default:
+		return 0
 	}
 }
 
@@ -246,8 +348,18 @@ func ensureAction(r *http.Request, value string) error {
 	}
 }
 
+func stackAuditDetails(stack Stack) map[string]any {
+	return map[string]any{
+		"stackId": stack.ID, "projectId": stack.ProjectID, "environmentId": stack.EnvironmentID,
+		"serverId": stack.ServerID, "parentStackId": stack.ParentStackID, "previewKey": stack.PreviewKey,
+		"version": stack.VersionNumber,
+	}
+}
+
 func operationDetails(stack Stack, action string) map[string]any {
-	return map[string]any{"stackId": stack.ID, "version": stack.VersionNumber, "action": action}
+	details := stackAuditDetails(stack)
+	details["action"] = action
+	return details
 }
 
 func parseVersionID(r *http.Request) (int64, error) {

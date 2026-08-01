@@ -9,6 +9,11 @@ const (
 
 type Stack struct {
 	ID                int64
+	ProjectID         int64
+	EnvironmentID     int64
+	ServerID          int64
+	ParentStackID     int64
+	PreviewKey        string
 	Key               string
 	Name              string
 	Description       string
@@ -39,14 +44,19 @@ type Version struct {
 }
 
 type StackPayload struct {
-	Key         string            `json:"key"`
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	ComposeYAML string            `json:"composeYaml"`
-	Environment map[string]string `json:"environment"`
-	Secrets     map[string]string `json:"secrets"`
-	Note        string            `json:"note"`
-	Deploy      *bool             `json:"deploy"`
+	ProjectID     int64             `json:"projectId"`
+	EnvironmentID int64             `json:"environmentId"`
+	ServerID      int64             `json:"serverId"`
+	ParentStackID int64             `json:"parentStackId"`
+	PreviewKey    string            `json:"previewKey"`
+	Key           string            `json:"key"`
+	Name          string            `json:"name"`
+	Description   string            `json:"description"`
+	ComposeYAML   string            `json:"composeYaml"`
+	Environment   map[string]string `json:"environment"`
+	Secrets       map[string]string `json:"secrets"`
+	Note          string            `json:"note"`
+	Deploy        *bool             `json:"deploy"`
 }
 
 func objectJSON(value any) string {

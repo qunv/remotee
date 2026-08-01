@@ -26,6 +26,9 @@ func (s *Service) deployments(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if _, _, err := s.requireStackRead(r, stackID); err != nil {
+		return err
+	}
 	if _, ok, err := s.repository.Find(r.Context(), stackID); err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 	} else if !ok {

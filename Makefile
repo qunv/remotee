@@ -1,4 +1,4 @@
-.PHONY: up down logs build release-build ps local-up local-down ui-install ui-dev ui-typecheck ui-build ui-check ui-shell-smoke ui-files-smoke ui-file-mutations-smoke ui-chat-smoke ui-members-smoke ui-profile-smoke ui-access-smoke ui-activity-smoke ui-settings-smoke ui-security-smoke go-test go-race compose-check smoke sharing-smoke file-request-smoke archive-smoke office-preview-smoke stacks-smoke automation-smoke developer-platform-smoke observability-smoke docker-proxy-smoke migration-smoke restart-smoke rate-limit-smoke http-limit-smoke backup-restore-smoke production-soak-smoke rollback-drill-smoke release-freeze production-preflight production-deploy production-verify production-observe deployment-rehearsal standalone-check full-gate
+.PHONY: up down logs build release-build ps local-up local-down ui-install ui-dev ui-typecheck ui-build ui-check ui-shell-smoke ui-files-smoke ui-file-mutations-smoke ui-chat-smoke ui-members-smoke ui-profile-smoke ui-access-smoke ui-activity-smoke ui-settings-smoke ui-security-smoke go-test go-race compose-check smoke sharing-smoke file-request-smoke archive-smoke office-preview-smoke stacks-smoke automation-smoke developer-platform-smoke scale-out-smoke observability-smoke docker-proxy-smoke migration-smoke restart-smoke rate-limit-smoke http-limit-smoke backup-restore-smoke production-soak-smoke rollback-drill-smoke release-freeze production-preflight production-deploy production-verify production-observe deployment-rehearsal standalone-check full-gate
 
 up:
 	docker compose up -d --build --remove-orphans
@@ -36,8 +36,8 @@ ps:
 	docker compose ps
 
 local-up:
-	mkdir -p local-data/workspace local-data/server local-data/stacks
-	docker compose -f docker-compose.local.yml up -d --build --remove-orphans
+	mkdir -p local-data/workspace local-data/server local-data/stacks local-data/agent-stacks
+	REMOTEE_LOCAL_UID=$$(id -u) REMOTEE_LOCAL_GID=$$(id -g) docker compose -f docker-compose.local.yml up -d --build --remove-orphans
 
 local-down:
 	docker compose -f docker-compose.local.yml down
@@ -104,6 +104,7 @@ compose-check:
 	REMOTEE_DATABASE_PASSWORD=strong-test-password \
 	REMOTEE_SECURITY_SECRET=0123456789abcdef0123456789abcdef \
 	REMOTEE_BOOTSTRAP_ADMIN_PASSWORD=bootstrap-test-password \
+	REMOTEE_AGENT_TOKEN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
 	REMOTEE_METRICS_TOKEN=mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm \
 	REMOTEE_OFFICE_PREVIEW_TOKEN=oooooooooooooooooooooooooooooooo \
 	docker compose -f docker-compose.local.yml config >/dev/null
@@ -162,6 +163,9 @@ automation-smoke:
 
 developer-platform-smoke:
 	APP_BASE_URL=$${APP_BASE_URL:-http://127.0.0.1:8080} bash test/smoke/developer_platform.sh
+
+scale-out-smoke:
+	APP_BASE_URL=$${APP_BASE_URL:-http://127.0.0.1:8080} bash test/smoke/scale_out.sh
 
 observability-smoke:
 	APP_BASE_URL=$${APP_BASE_URL:-http://127.0.0.1:8080} test/smoke/observability.sh

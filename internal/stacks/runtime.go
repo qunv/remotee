@@ -69,6 +69,25 @@ func dockerRuntime(ctx context.Context, engine Engine) (map[string]*runtimeSumma
 	return output, nil
 }
 
+func runtimeSummaryFromCompose(items []map[string]any) *runtimeSummary {
+	summary := &runtimeSummary{Services: map[string]struct{}{}, RunningServices: map[string]struct{}{}}
+	for _, item := range items {
+		service := firstMapString(item, "Service", "service", "Name", "name")
+		state := strings.ToLower(firstMapString(item, "State", "state"))
+		summary.Containers++
+		if service != "" {
+			summary.Services[service] = struct{}{}
+		}
+		if state == "running" {
+			summary.RunningContainers++
+			if service != "" {
+				summary.RunningServices[service] = struct{}{}
+			}
+		}
+	}
+	return summary
+}
+
 func runtimeState(runtime *runtimeSummary, configured int) string {
 	if runtime == nil || runtime.Containers == 0 {
 		return "not-created"

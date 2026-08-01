@@ -30,6 +30,7 @@ func (e *APIError) Error() string {
 type Client struct {
 	http           *http.Client
 	baseURL        string
+	endpoint       string
 	readOnly       bool
 	defaultTimeout time.Duration
 }
@@ -77,7 +78,7 @@ func New(endpoint string, readOnly bool, timeout time.Duration) (*Client, error)
 		return nil, fmt.Errorf("unsupported Docker endpoint scheme %q", parsed.Scheme)
 	}
 	return &Client{
-		http: &http.Client{Transport: transport}, baseURL: strings.TrimRight(baseURL, "/"),
+		http: &http.Client{Transport: transport}, baseURL: strings.TrimRight(baseURL, "/"), endpoint: endpoint,
 		readOnly: readOnly, defaultTimeout: timeout,
 	}, nil
 }

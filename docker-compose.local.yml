@@ -46,13 +46,46 @@ services:
       DOCKER_PROXY_SOCKET: /var/run/docker.sock
       DOCKER_PROXY_LISTEN: :2375
       DOCKER_PROXY_READ_ONLY: ${REMOTEE_DOCKER_READ_ONLY:-false}
-      DOCKER_PROXY_ALLOWED_BIND_ROOTS: /opt/remotee/stacks,${PWD}/local-data/stacks
+      DOCKER_PROXY_ALLOWED_BIND_ROOTS: /opt/remotee/stacks,${PWD}/local-data/stacks,${PWD}/local-data/agent-stacks
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     tmpfs:
       - /tmp:size=16m,mode=1777
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:2375/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    networks:
+      - docker-api
+
+  agent:
+    image: ${REMOTEE_LOCAL_AGENT_IMAGE:-remotee-agent:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: agent
+      args: *remotee-build-args
+    container_name: ${REMOTEE_LOCAL_AGENT_CONTAINER:-remotee_local_agent}
+    restart: unless-stopped
+    user: "${REMOTEE_LOCAL_UID:-1000}:${REMOTEE_LOCAL_GID:-1000}"
+    depends_on:
+      docker-proxy:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      REMOTEE_AGENT_LISTEN: :8090
+      REMOTEE_AGENT_TOKEN: ${REMOTEE_AGENT_TOKEN:?set REMOTEE_AGENT_TOKEN}
+      REMOTEE_AGENT_STACK_ROOT: ${PWD}/local-data/agent-stacks
+      REMOTEE_AGENT_DOCKER_HOST: tcp://docker-proxy:2375
+    volumes:
+      - ${PWD}/local-data/agent-stacks:${PWD}/local-data/agent-stacks
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent -H 'Authorization: Bearer ${REMOTEE_AGENT_TOKEN}' http://127.0.0.1:8090/v1/health"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -109,6 +142,8 @@ services:
       docker-proxy:
         condition: service_healthy
       office-preview:
+        condition: service_healthy
+      agent:
         condition: service_healthy
     environment:
       REMOTEE_CONFIG_FILE: /app/config/remotee.json

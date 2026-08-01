@@ -264,11 +264,14 @@ func (s *Service) catalogList(w http.ResponseWriter, r *http.Request) error {
 }
 
 type catalogInstallInput struct {
-	Key         string            `json:"key"`
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	Environment map[string]string `json:"environment"`
-	Deploy      *bool             `json:"deploy"`
+	ProjectID     int64             `json:"projectId"`
+	EnvironmentID int64             `json:"environmentId"`
+	ServerID      int64             `json:"serverId"`
+	Key           string            `json:"key"`
+	Name          string            `json:"name"`
+	Description   string            `json:"description"`
+	Environment   map[string]string `json:"environment"`
+	Deploy        *bool             `json:"deploy"`
 }
 
 func (s *Service) catalogInstall(w http.ResponseWriter, r *http.Request) error {
@@ -306,12 +309,20 @@ func (s *Service) catalogInstall(w http.ResponseWriter, r *http.Request) error {
 		secrets[name], generated[name] = value, value
 	}
 	deploy := boolValue(input.Deploy, true)
+	scope, err := s.repository.ResolveCreateScope(r.Context(), input.ProjectID, input.EnvironmentID, input.ServerID, principal.ID, principal.Role == access.RoleAdmin)
+	if err != nil {
+		return httpx.Forbidden(platformi18n.Text(r, "stack.scopeDenied"))
+	}
+	if scope.NamingPrefix != "" && !strings.HasPrefix(input.Key, scope.NamingPrefix+"-") {
+		return httpx.BadRequest(platformi18n.Text(r, "stack.namingBoundary"))
+	}
 	payload := StackPayload{
+		ProjectID: scope.ProjectID, EnvironmentID: scope.EnvironmentID, ServerID: scope.ServerID,
 		Key: input.Key, Name: input.Name, Description: input.Description,
 		ComposeYAML: template.ComposeYAML, Environment: environment, Secrets: secrets,
 		Note: "Catalog " + template.Slug + "@" + template.Version, Deploy: &deploy,
 	}
-	validation, err := s.compose.Validate(r.Context(), payload.Key, payload.ComposeYAML, payload.Environment, payload.Secrets, principal.Role == access.RoleAdmin)
+	validation, err := s.targets.Validate(r.Context(), payload.ServerID, payload.Key, payload.ComposeYAML, payload.Environment, payload.Secrets, principal.Role == access.RoleAdmin)
 	if err != nil {
 		return httpx.BadRequest(err.Error())
 	}
