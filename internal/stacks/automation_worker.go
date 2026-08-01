@@ -42,6 +42,9 @@ func (s *Service) processAutomationWork(ctx context.Context) (bool, error) {
 		if processed, err := s.processDeveloperWork(ctx); processed || err != nil {
 			return processed, err
 		}
+		if processed, err := s.processNextRestoreRun(ctx); processed || err != nil {
+			return processed, err
+		}
 		if _, _, queued, err := s.repository.ClaimBackupSchedule(ctx); err != nil {
 			return false, err
 		} else if queued {
@@ -170,6 +173,34 @@ func (s *Service) processNextBackupRun(ctx context.Context) (bool, error) {
 	}
 	if status == "succeeded" {
 		s.pruneBackupArtifacts(finishCtx, schedule)
+	}
+	s.signalOutbox()
+	return true, nil
+}
+
+func (s *Service) processNextRestoreRun(ctx context.Context) (bool, error) {
+	schedule, source, restore, ok, err := s.repository.ClaimRestoreRun(ctx)
+	if err != nil || !ok {
+		return ok, err
+	}
+	s.signalOutbox()
+	operationCtx, cancel := context.WithTimeout(ctx, 60*time.Minute)
+	actualChecksum, output, operationErr := s.executeRestore(operationCtx, schedule, source, restore)
+	cancel()
+	status := "succeeded"
+	errorMessage := ""
+	if operationErr != nil {
+		status = "failed"
+		errorMessage = operationErr.Error()
+	}
+	finishCtx, finishCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer finishCancel()
+	if err := s.repository.FinishRestoreRun(
+		finishCtx, restore, status, actualChecksum,
+		redactDeploymentText(output, nil, backupOutputLimit),
+		redactDeploymentText(errorMessage, nil, deploymentErrorLimit),
+	); err != nil {
+		return true, err
 	}
 	s.signalOutbox()
 	return true, nil

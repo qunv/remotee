@@ -12,7 +12,7 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql", "008_external_ecosystem.sql"}
+	wantMigrations := []string{"001_init.sql", "002_preserve_audit_actor_ids.sql", "003_docker_stack_deployments.sql", "004_docker_stack_deployment_queue.sql", "005_stack_automation.sql", "006_stack_developer_platform.sql", "007_stack_scale_out.sql", "008_external_ecosystem.sql", "009_backup_restore.sql"}
 	if len(entries) != len(wantMigrations) {
 		t.Fatalf("migration files = %#v, want %v", entries, wantMigrations)
 	}
@@ -153,6 +153,24 @@ func TestCanonicalMigrationSet(t *testing.T) {
 	} {
 		if !strings.Contains(externalSource, required) {
 			t.Fatalf("external ecosystem migration is missing %q", required)
+		}
+	}
+
+	restore, err := Migrations.ReadFile("migrations/009_backup_restore.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	restoreSource := strings.ToLower(string(restore))
+	for _, required := range []string{
+		"create table if not exists resource_restore_runs",
+		"backup_run_id",
+		"expected_checksum_sha256",
+		"actual_checksum_sha256",
+		"status in ('queued','running','succeeded','failed')",
+		"resource_restore_runs_one_active_target_idx",
+	} {
+		if !strings.Contains(restoreSource, required) {
+			t.Fatalf("backup restore migration is missing %q", required)
 		}
 	}
 

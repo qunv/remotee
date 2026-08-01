@@ -82,6 +82,7 @@ func (s *Service) Register(mux *http.ServeMux, authorize func(httpx.Handler, boo
 	mux.Handle("PUT /api/docker/stacks/{id}/automation/backups/{scheduleId}", authorize(s.updateBackupSchedule, false))
 	mux.Handle("DELETE /api/docker/stacks/{id}/automation/backups/{scheduleId}", authorize(s.deleteBackupSchedule, false))
 	mux.Handle("POST /api/docker/stacks/{id}/automation/backups/{scheduleId}/run", authorize(s.runBackupNow, false))
+	mux.Handle("POST /api/docker/stacks/{id}/automation/backups/{scheduleId}/runs/{runId}/restore", authorize(s.restoreBackupRun, false))
 	mux.Handle("POST /api/docker/stacks/{id}/terminal-capabilities", authorize(s.createTerminalCapability, false))
 	mux.Handle("GET /api/docker/terminal/{token}", http.HandlerFunc(s.terminalWebSocket))
 	mux.Handle("GET /api/docker/stacks/{id}/previews", authorize(s.previewDetail, false))

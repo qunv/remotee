@@ -71,12 +71,16 @@ func (s *Service) automationDetail(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
 	}
+	restoreRuns, err := s.repository.RestoreRuns(r.Context(), stackID, 50)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
 	output := map[string]any{
 		"stackId": stack.ID, "stackKey": stack.Key,
 		"source": nil, "webhooks": webhookSubscriptionViews(subscriptions),
 		"deliveries": webhookDeliveryViews(deliveries), "healthPolicy": nil,
 		"incidents": healthIncidentViews(incidents), "backupSchedules": []map[string]any{},
-		"backupRuns": backupRunViews(runs),
+		"backupRuns": backupRunViews(runs), "restoreRuns": restoreRunViews(restoreRuns),
 	}
 	if hasSource {
 		output["source"] = gitSourceView(source)
@@ -657,6 +661,63 @@ func (s *Service) runBackupNow(w http.ResponseWriter, r *http.Request) error {
 	return httpx.JSON(w, http.StatusAccepted, map[string]any{"ok": true, "runId": run.ID, "status": run.Status})
 }
 
+type restoreBackupInput struct {
+	Confirmation string `json:"confirmation"`
+}
+
+func (s *Service) restoreBackupRun(w http.ResponseWriter, r *http.Request) error {
+	principal, err := s.requireMutation(r)
+	if err != nil {
+		return err
+	}
+	stackID, err := parsePathID(r, "id")
+	if err != nil {
+		return err
+	}
+	scheduleID, err := parseAutomationID(r, "scheduleId")
+	if err != nil {
+		return err
+	}
+	runID, err := parseAutomationID(r, "runId")
+	if err != nil {
+		return err
+	}
+	var input restoreBackupInput
+	if err := httpx.DecodeJSON(r, 4096, &input); err != nil {
+		return err
+	}
+	schedule, source, ok, err := s.repository.BackupArtifact(r.Context(), stackID, scheduleID, runID)
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.readFailed"), err)
+	}
+	if !ok {
+		return httpx.NotFound(platformi18n.Text(r, "stack.backupNotFound"))
+	}
+	if strings.TrimSpace(input.Confirmation) != schedule.DatabaseName {
+		return httpx.BadRequest("Type the database name exactly to confirm this destructive restore.")
+	}
+	restore, err := s.repository.TriggerRestore(r.Context(), stackID, scheduleID, source.ID, "restore", schedule.DatabaseName, principal.ID)
+	if errors.Is(err, errRestoreAlreadyActive) {
+		return httpx.Conflict("A restore is already queued or running for this database.")
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return httpx.NotFound(platformi18n.Text(r, "stack.backupNotFound"))
+	}
+	if err != nil {
+		return databaseError(platformi18n.Text(r, "stack.saveFailed"), err)
+	}
+	s.signalAutomation()
+	s.signalOutbox()
+	s.writeAudit(r.Context(), principal.ID, "docker.stack.backup.restore", strconv.FormatInt(restore.ID, 10), map[string]any{
+		"stackId": stackID, "scheduleId": scheduleID, "backupRunId": source.ID,
+		"targetDatabaseName": schedule.DatabaseName, "checksumSha256": source.ChecksumSHA256,
+	})
+	return httpx.JSON(w, http.StatusAccepted, map[string]any{
+		"ok": true, "restoreRunId": restore.ID, "status": restore.Status,
+		"targetDatabaseName": restore.TargetDatabaseName,
+	})
+}
+
 func parseAutomationID(r *http.Request, name string) (int64, error) {
 	value, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil || value <= 0 {
@@ -902,6 +963,21 @@ func (s *Service) backupScheduleView(item BackupSchedule) map[string]any {
 		"destination": destination, "enabled": item.Enabled,
 		"nextRunAt": item.NextRunAt, "lastRunAt": item.LastRunAt,
 	}
+}
+
+func restoreRunViews(items []RestoreRun) []map[string]any {
+	output := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		output = append(output, map[string]any{
+			"id": item.ID, "backupRunId": item.BackupRunID, "scheduleId": item.ScheduleID,
+			"stackId": item.StackID, "mode": item.Mode, "targetDatabaseName": item.TargetDatabaseName,
+			"status": item.Status, "expectedChecksumSha256": item.ExpectedChecksumSHA256,
+			"actualChecksumSha256": item.ActualChecksumSHA256, "output": item.Output,
+			"errorMessage": item.ErrorMessage, "requestedBy": item.RequestedBy,
+			"startedAt": item.StartedAt, "finishedAt": item.FinishedAt,
+		})
+	}
+	return output
 }
 
 func backupRunViews(items []BackupRun) []map[string]any {

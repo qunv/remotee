@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+var errRestoreAlreadyActive = errors.New("a restore is already queued or running for this database")
+
 func (r *Repository) ReconcileAutomation(ctx context.Context) error {
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -49,6 +51,30 @@ RETURNING id,schedule_id,stack_id`)
 		}
 	}
 	if err := rows.Err(); err != nil {
+		return err
+	}
+	restoreRows, err := tx.Query(ctx, `
+UPDATE resource_restore_runs SET status='failed',finished_at=NOW(),error_message='Remotee restarted before the restore completed.'
+WHERE status='running'
+RETURNING id,mode,backup_run_id,schedule_id,stack_id,target_database_name`)
+	if err != nil {
+		return err
+	}
+	defer restoreRows.Close()
+	for restoreRows.Next() {
+		var runID, backupRunID, scheduleID, stackID int64
+		var mode, targetDatabaseName string
+		if err := restoreRows.Scan(&runID, &mode, &backupRunID, &scheduleID, &stackID, &targetDatabaseName); err != nil {
+			return err
+		}
+		if err := appendOutboxEventTx(ctx, tx, "backup."+mode+".failed", "resource_restore_run", strconv.FormatInt(runID, 10), map[string]any{
+			"stackId": stackID, "scheduleId": scheduleID, "backupRunId": backupRunID,
+			"restoreRunId": runID, "mode": mode, "targetDatabaseName": targetDatabaseName, "reason": "service_restart",
+		}); err != nil {
+			return err
+		}
+	}
+	if err := restoreRows.Err(); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

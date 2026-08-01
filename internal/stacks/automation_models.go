@@ -170,6 +170,23 @@ type BackupRun struct {
 	FinishedAt     string
 }
 
+type RestoreRun struct {
+	ID                     int64
+	BackupRunID            int64
+	ScheduleID             int64
+	StackID                int64
+	Mode                   string
+	TargetDatabaseName     string
+	Status                 string
+	ExpectedChecksumSHA256 string
+	ActualChecksumSHA256   string
+	Output                 string
+	ErrorMessage           string
+	RequestedBy            int64
+	StartedAt              string
+	FinishedAt             string
+}
+
 type healthObservation struct {
 	Healthy bool
 	Message string

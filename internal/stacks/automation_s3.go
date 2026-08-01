@@ -50,6 +50,59 @@ func (s *Service) uploadS3Object(ctx context.Context, destination BackupDestinat
 	return nil
 }
 
+func (s *Service) downloadS3Object(ctx context.Context, destination BackupDestination, objectKey, targetPath string, expectedSize int64) error {
+	if expectedSize <= 0 {
+		return fmt.Errorf("backup artifact has an invalid expected size")
+	}
+	requestURL, err := s3ObjectURL(destination, objectKey)
+	if err != nil {
+		return err
+	}
+	emptyHash := sha256.Sum256(nil)
+	checksum := hex.EncodeToString(emptyHash[:])
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("X-Amz-Content-Sha256", checksum)
+	signS3Request(request, destination, checksum, time.Now().UTC())
+	response, err := s.httpClient.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		body, _ := io.ReadAll(io.LimitReader(response.Body, automationHTTPBodyLimit))
+		return fmt.Errorf("S3 download returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+	}
+	temporaryPath := targetPath + ".part"
+	file, err := os.OpenFile(temporaryPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	written, copyErr := io.Copy(file, io.LimitReader(response.Body, expectedSize+1))
+	syncErr := file.Sync()
+	closeErr := file.Close()
+	if copyErr != nil || syncErr != nil || closeErr != nil || written != expectedSize {
+		_ = os.Remove(temporaryPath)
+		switch {
+		case copyErr != nil:
+			return copyErr
+		case syncErr != nil:
+			return syncErr
+		case closeErr != nil:
+			return closeErr
+		default:
+			return fmt.Errorf("S3 artifact size mismatch: expected %d, got %d", expectedSize, written)
+		}
+	}
+	if err := os.Rename(temporaryPath, targetPath); err != nil {
+		_ = os.Remove(temporaryPath)
+		return err
+	}
+	return nil
+}
+
 func (s *Service) deleteS3Object(ctx context.Context, destination BackupDestination, objectKey string) error {
 	requestURL, err := s3ObjectURL(destination, objectKey)
 	if err != nil {
