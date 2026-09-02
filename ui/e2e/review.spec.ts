@@ -140,6 +140,7 @@ async function inspectAccessibility(page: Page, route: string, findings: Finding
 }
 
 async function inspectUX(page: Page, route: string, findings: Finding[]) {
+  const viewport = page.viewportSize();
   const unnamed = await page.locator('button, a[href], input, select, textarea').evaluateAll((elements) =>
     elements
       .filter((el) => {
@@ -177,6 +178,87 @@ async function inspectUX(page: Page, route: string, findings: Finding[]) {
       message: `${unnamed.length} interactive element(s) have no visible or accessible label`,
       detail: unnamed,
     });
+  }
+
+  const targets = await page.locator('button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"]').evaluateAll((elements) => {
+    const issues: Array<Record<string, unknown>> = [];
+    for (const element of elements) {
+      if (!(element instanceof HTMLElement)) continue;
+      const style = getComputedStyle(element);
+      if (element.hidden || style.display === 'none' || style.visibility === 'hidden' || element.getClientRects().length === 0) continue;
+      if ('disabled' in element && (element as HTMLButtonElement).disabled) continue;
+      const input = element as HTMLInputElement;
+      const clickTarget = ['checkbox', 'radio'].includes(input.type) && input.labels?.length ? input.labels[0] : element;
+      const rect = clickTarget.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      if (rect.width >= 40 && rect.height >= 36) continue;
+      issues.push({
+        tag: element.tagName,
+        id: element.id,
+        type: input.type || '',
+        className: String(element.className || '').slice(0, 160),
+        text: (element.getAttribute('aria-label') || element.textContent || '').trim().slice(0, 100),
+        width: Math.round(rect.width * 10) / 10,
+        height: Math.round(rect.height * 10) / 10,
+      });
+      if (issues.length >= 30) break;
+    }
+    return issues;
+  });
+  if (targets.length) {
+    const belowWebMinimum = targets.filter((item) => Number(item.width) < 24 || Number(item.height) < 24);
+    findings.push({
+      severity: belowWebMinimum.length ? 'high' : viewport && viewport.width <= 600 ? 'medium' : 'low',
+      category: 'ux',
+      route,
+      message: `${targets.length} interactive target(s) are below the Remotee 40×36px quality target${belowWebMinimum.length ? `; ${belowWebMinimum.length} fall below 24px in one dimension` : ''}`,
+      detail: targets,
+    });
+  }
+
+  const tinyText = await page.locator('button, a, label, small, p, td, th, .eyebrow, .nav-item').evaluateAll((elements) => {
+    const issues: Array<Record<string, unknown>> = [];
+    for (const element of elements) {
+      if (!(element instanceof HTMLElement)) continue;
+      const style = getComputedStyle(element);
+      const text = (element.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text || element.hidden || style.display === 'none' || style.visibility === 'hidden' || element.getClientRects().length === 0) continue;
+      const size = Number.parseFloat(style.fontSize);
+      if (!Number.isFinite(size) || size >= 10) continue;
+      issues.push({
+        tag: element.tagName,
+        id: element.id,
+        className: String(element.className || '').slice(0, 160),
+        text: text.slice(0, 100),
+        fontSize: size,
+      });
+      if (issues.length >= 30) break;
+    }
+    return issues;
+  });
+  if (tinyText.length) {
+    findings.push({
+      severity: 'medium',
+      category: 'ux',
+      route,
+      message: `${tinyText.length} visible text element(s) render below 10px`,
+      detail: tinyText,
+    });
+  }
+
+  if (viewport && viewport.width <= 600 && route !== '/login') {
+    const mobileNav = await page.locator('.sidebar .nav-item[data-screen]').evaluateAll((items) => items.filter((item) => {
+      const style = getComputedStyle(item);
+      return style.display !== 'none' && style.visibility !== 'hidden' && (item as HTMLElement).getClientRects().length > 0;
+    }).length);
+    if (mobileNav > 5) {
+      findings.push({
+        severity: 'high',
+        category: 'ux',
+        route,
+        message: `Mobile primary navigation exposes ${mobileNav} destinations; quality target is at most 5`,
+      });
+    }
   }
 }
 
@@ -252,4 +334,108 @@ test('authenticated application review', async ({ page }, testInfo) => {
   console.log(`REVIEW_SUMMARY ${JSON.stringify(report.summary)}`);
   expect(runtimeErrors, 'browser runtime errors').toEqual([]);
   expect(badResponses, 'HTTP 5xx responses').toEqual([]);
+});
+
+test('screen chunks load on demand and cold commands wait for readiness', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Bundle loading is verified once on the desktop project.');
+  const loadedScripts: string[] = [];
+  page.on('response', (response) => {
+    if (response.request().resourceType() === 'script') loadedScripts.push(response.url());
+  });
+
+  await login(page);
+  await page.waitForLoadState('networkidle');
+  expect(loadedScripts.some((url) => /ContainersPage-[^/]+\.js/.test(url)), 'Docker screen must stay lazy on dashboard').toBe(false);
+  expect(loadedScripts.some((url) => /FilesPage-[^/]+\.js/.test(url)), 'Files screen must stay lazy on dashboard').toBe(false);
+  expect(loadedScripts.some((url) => /xterm-[^/]+\.js/.test(url)), 'Terminal runtime must stay lazy on dashboard').toBe(false);
+
+  const stackId = await page.evaluate(async () => {
+    const response = await fetch('/api/docker/stacks');
+    if (!response.ok) return null;
+    const body = await response.json() as { items?: Array<{ id?: number }> };
+    const id = Number(body.items?.[0]?.id);
+    return Number.isFinite(id) && id > 0 ? id : null;
+  });
+
+  if (stackId) {
+    const opened = await page.evaluate((id) => window.RemoteeCommandBridge?.openStack?.(id), stackId);
+    expect(opened).not.toBe(false);
+    await page.waitForURL('**/containers');
+    await expect(page.locator('#stack-detail-modal')).toBeVisible();
+  } else {
+    await page.locator('a[data-screen="containers"]:visible').first().click();
+    await page.waitForURL('**/containers');
+    await expect(page.locator('[data-react-containers="true"]')).toBeVisible();
+  }
+
+  await expect.poll(() => loadedScripts.some((url) => /ContainersPage-[^/]+\.js/.test(url))).toBe(true);
+  expect(loadedScripts.some((url) => /FilesPage-[^/]+\.js/.test(url)), 'Files chunk must remain unloaded while using Docker').toBe(false);
+  expect(loadedScripts.some((url) => /xterm-[^/]+\.js/.test(url)), 'xterm must load only after opening an actual terminal').toBe(false);
+});
+
+test('user reduced-motion preference disables global motion', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Preference behavior is verified once on desktop.');
+  await login(page);
+  const result = await page.evaluate(() => {
+    const preferences = window.RemoteePreferences?.get();
+    if (!preferences || !window.RemoteePreferences) throw new Error('Preferences bridge is unavailable.');
+    window.RemoteePreferences.preview({ ...preferences, reduceMotion: true }, false, 'playwright-reduced-motion');
+    const target = document.querySelector<HTMLElement>('.nav-item');
+    const style = target ? getComputedStyle(target) : null;
+    const state = {
+      attribute: document.documentElement.dataset.reduceMotion,
+      transitionDuration: style?.transitionDuration ?? '',
+      animationDuration: style?.animationDuration ?? '',
+    };
+    window.RemoteePreferences.preview(preferences, false, 'playwright-reduced-motion-restore');
+    return state;
+  });
+  const maxDurationSeconds = (value: string) => Math.max(...value.split(',').map((part) => {
+    const token = part.trim();
+    const number = Number.parseFloat(token);
+    if (!Number.isFinite(number)) return Number.POSITIVE_INFINITY;
+    return token.endsWith('ms') ? number / 1000 : number;
+  }));
+  expect(result.attribute).toBe('true');
+  expect(maxDurationSeconds(result.transitionDuration)).toBeLessThanOrEqual(0.001);
+  expect(maxDurationSeconds(result.animationDuration)).toBeLessThanOrEqual(0.001);
+});
+
+test('shell keyboard and navigation interactions', async ({ page }) => {
+  await login(page);
+
+  const commandTrigger = page.locator('#command-palette-trigger');
+  await commandTrigger.focus();
+  await commandTrigger.click();
+  await expect(page.locator('#command-palette-backdrop')).toBeVisible();
+  await expect(page.locator('#command-palette-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#command-palette-backdrop')).toHaveCount(0);
+  await expect(commandTrigger).toBeFocused();
+
+  const themeToggle = page.locator('#theme-toggle');
+  const initialThemeState = await themeToggle.getAttribute('aria-pressed');
+  await themeToggle.click();
+  await expect.poll(() => themeToggle.getAttribute('aria-pressed')).not.toBe(initialThemeState);
+  await themeToggle.click();
+  await expect.poll(() => themeToggle.getAttribute('aria-pressed')).toBe(initialThemeState);
+
+  const filesLink = page.locator('a[data-screen="files"]:visible').first();
+  await filesLink.click();
+  await page.waitForURL('**/files');
+  await page.goBack();
+  await page.waitForURL('**/dashboard');
+  await expect(page.locator('#screen-root')).toBeVisible();
+
+  const viewport = page.viewportSize();
+  if (viewport && viewport.width <= 600) {
+    await expect(page.locator('.mobile-navigation .nav-item[data-screen]')).toHaveCount(4);
+    const moreTrigger = page.locator('#mobile-more-trigger');
+    await moreTrigger.click();
+    await expect(page.locator('#mobile-more-panel')).toBeVisible();
+    await expect(page.locator('#mobile-more-panel a, #mobile-more-panel button').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#mobile-more-panel')).toHaveCount(0);
+    await expect(moreTrigger).toBeFocused();
+  }
 });

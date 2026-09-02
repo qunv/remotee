@@ -23,7 +23,7 @@
 .react-access-identity { display: flex; align-items: center; gap: .7rem; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .react-access-identity:disabled { cursor: default; opacity: .75; }
 .react-access-identity > span:last-child { display: grid; gap: .15rem; }
-.react-access-identity small { color: var(--muted); }
+.react-access-identity small { color: var(--muted); font-size: 10px; }
 .react-access-avatar { display: grid; width: 36px; height: 36px; overflow: hidden; flex: 0 0 auto; place-items: center; border-radius: 50%; color: white; background: linear-gradient(135deg, #2563eb, #0ea5e9); font-weight: 700; }
 .react-access-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .react-access-scope { display: inline-flex; max-width: 260px; color: var(--muted); font-size: 12px; line-height: 1.5; }

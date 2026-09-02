@@ -80,7 +80,7 @@
 .react-settings-thresholds label > span { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .react-settings-thresholds strong { color: var(--ink); font-size: 12px; }
 .react-settings-thresholds output { color: var(--accent); font-size: 13px; font-weight: 800; }
-.react-settings-thresholds input[type='range'] { min-height: 20px; border: 0; padding: 0; background: transparent; box-shadow: none; accent-color: var(--accent); }
+.react-settings-thresholds input[type='range'] { min-height: var(--control-sm, 36px); border: 0; padding: 7px 0; background: transparent; box-shadow: none; accent-color: var(--accent); cursor: pointer; }
 .react-settings-thresholds p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .react-settings-action-card, .react-settings-account-grid article { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; min-height: 88px; align-items: center; gap: .8rem; border: 1px solid var(--line); border-radius: 14px; padding: .85rem .95rem; background: var(--surface-subtle); }
 .react-settings-action-card > span, .react-settings-account-grid article > span { display: grid; width: 40px; height: 40px; overflow: hidden; place-items: center; border-radius: 12px; color: var(--accent); background: var(--accent-soft); }

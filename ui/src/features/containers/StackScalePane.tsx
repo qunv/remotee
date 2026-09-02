@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { FitAddon } from '@xterm/addon-fit';
-import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { CloudCog, Copy, ExternalLink, Play, RefreshCw, ShieldCheck, SquareTerminal } from 'lucide-react';
 import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
@@ -103,29 +101,46 @@ export function StackScalePane({ detail, canOperate }: Props) {
 
 function TerminalPanel({ websocketPath, service, onClose }: { websocketPath: string; service: string; onClose: () => void }) {
   const host = useRef<HTMLDivElement>(null);
+  const [runtimeState, setRuntimeState] = useState<'loading' | 'ready' | 'error'>('loading');
   useEffect(() => {
-    if (!host.current) return;
-    const terminal = new Terminal({ cursorBlink: true, convertEol: true, fontSize: 12, scrollback: 3000 });
-    const fit = new FitAddon();
-    terminal.loadAddon(fit);
-    terminal.open(host.current);
-    fit.fit();
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(`${protocol}//${window.location.host}${websocketPath}`);
-    socket.binaryType = 'arraybuffer';
-    socket.addEventListener('open', () => terminal.focus());
-    socket.addEventListener('message', (event) => {
-      if (event.data instanceof ArrayBuffer) terminal.write(new Uint8Array(event.data));
-      else terminal.write(String(event.data));
-    });
-    socket.addEventListener('close', () => terminal.writeln('\r\n[session closed]'));
-    socket.addEventListener('error', () => terminal.writeln('\r\n[terminal connection failed]'));
-    const input = terminal.onData((data) => { if (socket.readyState === WebSocket.OPEN) socket.send(data); });
-    const resize = new ResizeObserver(() => fit.fit());
-    resize.observe(host.current);
-    return () => { resize.disconnect(); input.dispose(); socket.close(); terminal.dispose(); };
+    const element = host.current;
+    if (!element) return;
+    let disposed = false;
+    let disposeSession: (() => void) | null = null;
+    setRuntimeState('loading');
+    void Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit')])
+      .then(([xtermModule, fitModule]) => {
+        if (disposed || !element.isConnected) return;
+        const terminal = new xtermModule.Terminal({ cursorBlink: true, convertEol: true, fontSize: 12, scrollback: 3000 });
+        const fit = new fitModule.FitAddon();
+        terminal.loadAddon(fit);
+        terminal.open(element);
+        fit.fit();
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const socket = new WebSocket(`${protocol}//${window.location.host}${websocketPath}`);
+        socket.binaryType = 'arraybuffer';
+        socket.addEventListener('open', () => terminal.focus());
+        socket.addEventListener('message', (event) => {
+          if (event.data instanceof ArrayBuffer) terminal.write(new Uint8Array(event.data));
+          else terminal.write(String(event.data));
+        });
+        socket.addEventListener('close', () => terminal.writeln('\r\n[session closed]'));
+        socket.addEventListener('error', () => terminal.writeln('\r\n[terminal connection failed]'));
+        const input = terminal.onData((data) => { if (socket.readyState === WebSocket.OPEN) socket.send(data); });
+        const resize = new ResizeObserver(() => fit.fit());
+        resize.observe(element);
+        disposeSession = () => { resize.disconnect(); input.dispose(); socket.close(); terminal.dispose(); };
+        setRuntimeState('ready');
+      })
+      .catch(() => { if (!disposed) setRuntimeState('error'); });
+    return () => {
+      disposed = true;
+      disposeSession?.();
+      element.replaceChildren();
+    };
   }, [websocketPath]);
-  return <div className="stack-terminal-shell"><header><strong>{service}</strong><button className="button button-secondary button-small" type="button" onClick={onClose}>Close</button></header><div className="stack-terminal-host" ref={host} /></div>;
+  const english = window.RemoteeI18n?.getLanguage() === 'en';
+  return <div className="stack-terminal-shell"><header><strong>{service}</strong><button className="button button-secondary button-small" type="button" onClick={onClose}>Close</button></header>{runtimeState === 'loading' ? <div className="stack-terminal-runtime-state" role="status">{english ? 'Loading terminal runtime…' : 'Đang tải terminal…'}</div> : null}{runtimeState === 'error' ? <div className="notice stack-terminal-runtime-state" role="alert">{english ? 'Unable to load terminal runtime.' : 'Không thể tải terminal runtime.'}</div> : null}<div className="stack-terminal-host" ref={host} aria-busy={runtimeState === 'loading'} /></div>;
 }
 
 function CardTitle({ icon, title, detail }: { icon: React.ReactNode; title: string; detail: string }) { return <header className="stack-automation-card-title"><span>{icon}</span><div><h5>{title}</h5><p>{detail}</p></div></header>; }

@@ -1,9 +1,13 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { RemoteeUser } from '../../lib/api';
 import { queryClient } from '../../lib/query-client';
+import { ScreenChunkFallback } from '../shell/ScreenChunkFallback';
+import { dispatchWhenScreenReady, markScreenNotReady } from '../shell/screen-ready';
 import { dockerApi, type ContainerAction } from './docker-api';
-import { ContainersPage } from './ContainersPage';
+
+const ContainersPage = lazy(() => import('./ContainersPage').then((module) => ({ default: module.ContainersPage })));
 
 let containersRoot: Root | null = null;
 let containersContainer: HTMLElement | null = null;
@@ -16,12 +20,13 @@ export function mountContainers(container: HTMLElement, user: RemoteeUser): void
   }
   containersRoot?.render(
     <QueryClientProvider client={queryClient}>
-      <ContainersPage user={user} />
+      <Suspense fallback={<ScreenChunkFallback />}><ContainersPage user={user} /></Suspense>
     </QueryClientProvider>,
   );
 }
 
 export function unmountContainers(): void {
+  markScreenNotReady('containers');
   containersRoot?.unmount();
   containersRoot = null;
   containersContainer = null;
@@ -31,18 +36,12 @@ export async function refreshContainers(): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: ['docker'] });
 }
 
-function dispatchAfterReactCommit(name: string, detail: Record<string, unknown>): void {
-  const dispatch = () => window.dispatchEvent(new CustomEvent(name, { detail }));
-  dispatch();
-  window.requestAnimationFrame(() => window.requestAnimationFrame(dispatch));
-}
-
 export function focusContainer(name: string): void {
-  dispatchAfterReactCommit('remotee-react-containers-focus', { name });
+  dispatchWhenScreenReady('containers', 'remotee-react-containers-focus', { name });
 }
 
 export function openStack(id: number): void {
-  dispatchAfterReactCommit('remotee-react-stack-open', { id });
+  dispatchWhenScreenReady('containers', 'remotee-react-stack-open', { id });
 }
 
 export async function runContainerAction(id: string, action: ContainerAction, name = ''): Promise<boolean> {

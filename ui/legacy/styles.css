@@ -87,10 +87,10 @@ body {
   margin: 0;
   color: var(--ink);
   background: var(--canvas);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 14px;
+  font-family: var(--font-ui, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-size: var(--type-body, 14px);
   font-size-adjust: var(--ui-font-size-adjust);
-  line-height: 1.45;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   overscroll-behavior-y: none;
@@ -481,7 +481,7 @@ input:disabled {
 
 .button {
   display: inline-flex;
-  min-height: 39px;
+  min-height: var(--control-md, 40px);
   padding: 9px 13px;
   align-items: center;
   justify-content: center;
@@ -560,10 +560,10 @@ input:disabled {
 }
 
 .button-small {
-  min-height: 29px;
-  padding: 6px 9px;
+  min-height: var(--control-sm, 36px);
+  padding: 7px 10px;
   border-radius: 7px;
-  font-size: 11px;
+  font-size: var(--type-label, 11px);
 }
 
 .status-chip,
@@ -1190,9 +1190,9 @@ input:disabled {
   display: block;
   margin-bottom: 4px;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 
 .network-speed strong {
@@ -1271,8 +1271,8 @@ input:disabled {
 
 .interface-chip.is-up i { background: var(--success); }
 .interface-chip.is-primary { border-color: #bed0fa; background: var(--primary-soft); }
-.interface-chip b { padding: 2px 4px; border-radius: 4px; color: #3564d4; background: rgba(255, 255, 255, 0.62); font-size: 7px; text-transform: uppercase; }
-.interface-chip small { color: var(--muted); font-size: 8px; font-weight: 580; }
+.interface-chip b { padding: 2px 4px; border-radius: 4px; color: #3564d4; background: rgba(255, 255, 255, 0.62); font-size: 10px; text-transform: uppercase; }
+.interface-chip small { color: var(--muted); font-size: 10px; font-weight: 580; }
 .interface-chip.is-primary small { color: var(--muted-on-primary-soft); }
 
 /* -------------------------------------------------------------------------- */
@@ -1356,7 +1356,7 @@ input:disabled {
 
 .file-volume-select-label select {
   min-width: 190px;
-  height: 32px;
+  height: var(--control-sm, 36px);
   padding: 0 31px 0 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1371,11 +1371,11 @@ input:disabled {
 
 .file-view-switch {
   display: inline-flex;
-  height: 32px;
+  min-height: var(--control-md, 40px);
   flex: 0 0 auto;
   align-self: flex-end;
   padding: 2px;
-  gap: 2px;
+  gap: 4px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
@@ -1383,9 +1383,9 @@ input:disabled {
 
 .file-view-switch button {
   display: grid;
-  width: 30px;
-  height: 26px;
-  min-height: 0;
+  width: var(--control-sm, 36px);
+  height: var(--control-sm, 36px);
+  min-height: var(--control-sm, 36px);
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -1553,7 +1553,10 @@ input:disabled {
 }
 
 .file-crumb {
-  padding: 3px 0;
+  display: inline-flex;
+  min-height: var(--control-sm, 36px);
+  padding: 7px 2px;
+  align-items: center;
   border: 0;
   color: #607089;
   background: transparent;
@@ -2356,7 +2359,7 @@ button.file-grid-main:hover .file-grid-copy strong {
 }
 
 .search-control input {
-  min-height: 37px;
+  min-height: var(--control-md, 40px);
   padding: 8px 12px 8px 34px;
   border-color: #dbe4f1;
   border-radius: 8px;
@@ -2827,8 +2830,10 @@ member directory and profile                                      */
 
 .icon-button {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: var(--control-sm, 36px);
+  min-width: var(--control-sm, 36px);
+  height: var(--control-sm, 36px);
+  min-height: var(--control-sm, 36px);
   padding: 0;
   border: 0;
   border-radius: 8px;
@@ -5370,7 +5375,7 @@ member directory and profile                                      */
 .stack-card-title > div { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
 .stack-card-title h4 { margin: 0; overflow: hidden; color: var(--ink); font-size: 15px; font-weight: 780; text-overflow: ellipsis; white-space: nowrap; }
 .stack-card-title p { margin: 3px 0 0; overflow: hidden; color: var(--muted-light); font: 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
-.stack-runtime-pill { display: inline-flex; min-height: 23px; padding: 0 8px; flex: 0 0 auto; align-items: center; gap: 5px; border-radius: 999px; font-size: 9px; font-weight: 760; }
+.stack-runtime-pill { display: inline-flex; min-height: 28px; padding: 0 9px; flex: 0 0 auto; align-items: center; gap: 5px; border-radius: 999px; font-size: 10px; font-weight: 760; }
 .stack-runtime-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .stack-runtime-pill.is-running { color: var(--success); background: var(--success-soft); }
 .stack-runtime-pill.is-partial { color: #a56b11; background: var(--warning-soft); }
@@ -5383,8 +5388,8 @@ member directory and profile                                      */
 .stack-card-metrics strong,
 .stack-card-metrics small { display: block; }
 .stack-card-metrics strong { color: var(--ink); font-size: 14px; }
-.stack-card-metrics small { margin-top: 2px; color: var(--muted); font-size: 9px; }
-.stack-card-version { display: flex; min-height: 20px; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted-light); font-size: 9px; }
+.stack-card-metrics small { margin-top: 2px; color: var(--muted); font-size: 10px; }
+.stack-card-version { display: flex; min-height: 22px; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted-light); font-size: 10px; }
 .stack-pending-version { padding: 3px 6px; border-radius: 999px; color: #9b6514; background: var(--warning-soft); font-weight: 720; }
 .stack-card-actions { display: flex; margin-top: auto; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 .stack-empty { display: grid; min-height: 220px; padding: 28px; grid-column: 1 / -1; color: var(--muted); text-align: center; place-content: center; }
@@ -5397,7 +5402,7 @@ member directory and profile                                      */
 .stack-container-link strong,
 .stack-container-link small { display: block; }
 .stack-container-link strong { font-size: 11px; }
-.stack-container-link small { margin-top: 2px; color: var(--muted); font-size: 9px; }
+.stack-container-link small { margin-top: 2px; color: var(--muted); font-size: 10px; }
 
 .stack-editor-card { width: min(1080px, 100%); padding: 23px; }
 .stack-meta-grid { margin-top: 17px; }
@@ -5936,7 +5941,7 @@ member directory and profile                                      */
   margin-top: 3px;
   overflow: hidden;
   color: var(--muted-light);
-  font: 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 10px var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5944,8 +5949,8 @@ member directory and profile                                      */
   margin: 5px 0 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: 9px;
-  line-height: 1.45;
+  font-size: 10px;
+  line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5972,7 +5977,7 @@ member directory and profile                                      */
 .discovered-stack-metrics strong,
 .discovered-stack-metrics small { display: block; }
 .discovered-stack-metrics strong { color: var(--ink); font-size: 14px; }
-.discovered-stack-metrics small { margin-top: 2px; color: var(--muted); font-size: 8px; }
+.discovered-stack-metrics small { margin-top: 2px; color: var(--muted); font-size: 10px; }
 .discovered-stack-actions {
   display: flex;
   justify-content: flex-end;

@@ -1,4 +1,4 @@
-.react-activity-page { display: grid; gap: 1rem; }
+.react-activity-page { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .react-activity-integrity { display: flex; align-items: center; gap: .9rem; border: 1px solid color-mix(in srgb, var(--success) 32%, var(--line)); border-radius: 16px; padding: .9rem 1rem; background: color-mix(in srgb, var(--success-soft) 72%, var(--surface)); }
 .react-activity-integrity.is-invalid { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); background: color-mix(in srgb, var(--danger-soft) 72%, var(--surface)); }
 .react-activity-integrity > span { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 13px; color: var(--success); background: var(--surface); }
@@ -28,7 +28,7 @@
 .react-audit-category.is-storage { color: var(--success); background: var(--success-soft); }
 .react-audit-action { color: var(--ink); }
 .react-audit-target { display: block; max-width: 300px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.react-audit-inspect { display: inline-flex; align-items: center; gap: .3rem; border: 0; padding: 0; color: var(--accent); background: transparent; font-size: 11px; font-weight: 750; cursor: pointer; }
+.react-audit-inspect { display: inline-flex; min-height: var(--control-sm, 36px); align-items: center; gap: .3rem; border: 0; padding: 6px 4px; color: var(--accent); background: transparent; font-size: 11px; font-weight: 750; cursor: pointer; }
 .react-audit-inspect svg { width: 14px; }
 .react-activity-table-panel > footer { padding: .7rem .85rem; border-top: 1px solid var(--line); color: var(--muted); background: var(--surface-subtle); font-size: 11px; }
 .react-audit-detail-backdrop { position: fixed; z-index: 1300; inset: 0; border: 0; padding: 0; background: rgb(15 23 42 / .55); backdrop-filter: blur(4px); }

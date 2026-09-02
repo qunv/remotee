@@ -766,7 +766,7 @@
 
 .chat-sidebar-title strong { color: var(--ink); font-size: 13px; font-weight: 820; letter-spacing: -.01em; }
 
-.chat-sidebar-title small { margin-top: 2px; color: var(--muted); font-size: 9px; font-weight: 600; }
+.chat-sidebar-title small { margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 600; }
 
 .chat-unread-total,
 .chat-unread-badge {
@@ -864,7 +864,7 @@
 
 .chat-panel-heading h4 { overflow: hidden; color: var(--ink); font-size: 14px; font-weight: 820; letter-spacing: -.018em; text-overflow: ellipsis; white-space: nowrap; }
 
-.chat-panel-heading p { margin-top: 4px; color: var(--muted); font-size: 9px; line-height: 1.4; }
+.chat-panel-heading p { margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.45; }
 
 .chat-mobile-back {
   display: none;
@@ -1011,18 +1011,18 @@
 
 .chat-tool-button {
   display: inline-flex;
-  min-height: 32px;
-  padding: 5px 8px;
+  min-height: var(--control-sm, 36px);
+  padding: 6px 9px;
   align-items: center;
   gap: 5px;
   border-radius: 9px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 720;
 }
 
 .chat-tool-button .chat-tool-icon { display: inline-block; font-size: 15px; line-height: 1; }
 
-.chat-composer-hint { margin-left: auto; color: var(--muted); font-size: 8px; white-space: nowrap; }
+.chat-composer-hint { margin-left: auto; color: var(--muted); font-size: 10px; white-space: nowrap; }
 
 .chat-send-button {
   min-width: 78px;

@@ -20,7 +20,7 @@
 .react-profile-avatar img { width:100%; height:100%; object-fit:cover; }
 .react-profile-presence { position:absolute; right:5px; bottom:5px; width:18px; height:18px; border:4px solid var(--surface); border-radius:50%; background:var(--success); }
 .react-profile-avatar-actions { position:absolute; right:-5px; bottom:-5px; display:flex; gap:5px; }
-.react-profile-avatar-actions button { display:grid; width:32px; height:32px; border:1px solid var(--line); border-radius:10px; color:var(--primary); background:var(--surface); box-shadow:var(--shadow-sm); cursor:pointer; place-items:center; }
+.react-profile-avatar-actions button { display:grid; width:var(--control-md,40px); height:var(--control-md,40px); border:1px solid var(--line); border-radius:10px; color:var(--primary); background:var(--surface); box-shadow:var(--shadow-sm); cursor:pointer; place-items:center; }
 .react-profile-avatar-actions button.is-danger { color:var(--danger); }
 .react-profile-avatar-actions button:hover { border-color:var(--line-strong); background:var(--surface-subtle); }
 .react-profile-avatar-actions button:disabled { opacity:.55; cursor:not-allowed; }
@@ -32,7 +32,7 @@
 .react-profile-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
 .react-profile-actions .button { min-height:36px; }
 .react-profile-actions .button svg { width:15px; height:15px; }
-.react-profile-friend-state { display:inline-flex; min-height:36px; padding:7px 11px; align-items:center; gap:6px; border-radius:9px; color:var(--success); background:var(--success-soft); font-size:9px; font-weight:800; }
+.react-profile-friend-state { display:inline-flex; min-height:36px; padding:7px 11px; align-items:center; gap:6px; border-radius:9px; color:var(--success); background:var(--success-soft); font-size:10px; font-weight:800; }
 .react-profile-friend-state svg { width:15px; height:15px; }
 .react-profile-summary { display:grid; padding:16px 22px 20px; gap:6px; border-top:1px solid var(--line); }
 .react-profile-summary strong { color:var(--ink); font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; }
@@ -50,7 +50,7 @@
 .react-profile-detail-list { display:grid; margin:0; }
 .react-profile-detail-list > div { display:grid; min-height:70px; padding:12px 17px; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); align-items:center; gap:12px; border-bottom:1px solid var(--line); }
 .react-profile-detail-list > div:last-child { border-bottom:0; }
-.react-profile-detail-list dt { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:.04em; }
+.react-profile-detail-list dt { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:10px; font-weight:750; text-transform:uppercase; letter-spacing:.04em; }
 .react-profile-detail-list dt > span { display:grid; width:29px; height:29px; border-radius:8px; color:var(--primary); background:var(--primary-soft); place-items:center; }
 .react-profile-detail-list .is-hometown dt > span { color:var(--success); background:var(--success-soft); }
 .react-profile-detail-list .is-education dt > span { color:var(--info); background:var(--info-soft); }
@@ -60,16 +60,16 @@
 .react-profile-settings-stack { display:grid; gap:14px; }
 .react-profile-editor { overflow:hidden; }
 .react-profile-form-grid,.react-profile-password-grid { display:grid; padding:17px; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
-.react-profile-editor label { display:grid; gap:6px; color:var(--ink-soft); font-size:9px; font-weight:750; }
+.react-profile-editor label { display:grid; gap:6px; color:var(--ink-soft); font-size:10px; font-weight:750; }
 .react-profile-editor label.is-full { grid-column:1/-1; }
 .react-profile-editor input,.react-profile-editor textarea { width:100%; color:var(--ink); background:var(--surface); border-color:var(--line); }
 .react-profile-editor textarea { resize:vertical; }
 .react-profile-editor footer { display:flex; min-height:62px; padding:12px 17px; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--line); background:var(--surface-subtle); }
-.react-profile-editor footer p { max-width:520px; margin:0; color:var(--muted); font-size:9px; line-height:1.5; }
+.react-profile-editor footer p { max-width:520px; margin:0; color:var(--muted); font-size:10px; line-height:1.55; }
 .react-profile-editor footer .button { flex:0 0 auto; }
 .react-profile-security-note { display:flex; margin:16px 17px 0; padding:12px; align-items:flex-start; gap:9px; border:1px solid var(--warning-border); border-radius:10px; color:var(--warning); background:var(--warning-soft); }
 .react-profile-security-note svg { width:18px; height:18px; flex:0 0 auto; }
-.react-profile-security-note p { margin:0; color:var(--ink-soft); font-size:9px; line-height:1.55; }
+.react-profile-security-note p { margin:0; color:var(--ink-soft); font-size:10px; line-height:1.6; }
 @media(max-width:980px){.react-profile-workspace{grid-template-columns:1fr}.react-profile-details{order:2}.react-profile-settings-stack{order:1}.react-profile-hero-body{grid-template-columns:auto minmax(0,1fr)}.react-profile-actions{grid-column:1/-1;justify-content:flex-start;padding-left:134px}}
-@media(max-width:720px){.react-profile-page .ui-workspace-actions{display:grid;grid-template-columns:1fr}.react-profile-page .ui-workspace-actions .button{width:100%}.react-profile-cover{min-height:180px}.react-profile-hero-body{padding:0 16px 16px;gap:13px}.react-profile-avatar-shell,.react-profile-avatar{width:92px;height:92px}.react-profile-avatar-shell{margin-top:-40px}.react-profile-avatar{border-radius:24px;font-size:22px}.react-profile-identity h3{font-size:18px}.react-profile-actions{padding-left:105px}.react-profile-form-grid,.react-profile-password-grid{grid-template-columns:1fr}.react-profile-editor label.is-full{grid-column:auto}}
+@media(max-width:720px){.react-profile-avatar-actions button{width:var(--control-touch,44px);height:var(--control-touch,44px)}.react-profile-page .ui-workspace-actions{display:grid;grid-template-columns:1fr}.react-profile-page .ui-workspace-actions .button{width:100%}.react-profile-cover{min-height:180px}.react-profile-hero-body{padding:0 16px 16px;gap:13px}.react-profile-avatar-shell,.react-profile-avatar{width:92px;height:92px}.react-profile-avatar-shell{margin-top:-40px}.react-profile-avatar{border-radius:24px;font-size:22px}.react-profile-identity h3{font-size:18px}.react-profile-actions{padding-left:105px}.react-profile-form-grid,.react-profile-password-grid{grid-template-columns:1fr}.react-profile-editor label.is-full{grid-column:auto}}
 @media(max-width:520px){.react-profile-cover-actions{top:10px;right:10px}.react-profile-cover-actions .button span{display:none}.react-profile-hero-body{grid-template-columns:1fr;align-items:center;text-align:center}.react-profile-avatar-shell{margin:-42px auto 0}.react-profile-identity{padding-top:0}.react-profile-identity>div{justify-content:center;flex-wrap:wrap}.react-profile-actions{padding-left:0;justify-content:center}.react-profile-actions .button{flex:1}.react-profile-summary{padding-inline:16px}.react-profile-detail-list>div{grid-template-columns:1fr;gap:7px}.react-profile-detail-list dd{text-align:left}.react-profile-editor footer{align-items:stretch;flex-direction:column}.react-profile-editor footer .button{width:100%}}

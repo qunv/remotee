@@ -16,9 +16,9 @@
 .react-member-heading { display:flex; min-width:0; align-items:center; gap:7px; }
 .react-member-heading strong { min-width:0; overflow:hidden; color:var(--ink); font-size:13px; font-weight:780; text-overflow:ellipsis; white-space:nowrap; }
 .react-member-heading .role-pill { flex:0 0 auto; }
-.react-member-copy > small { display:block; margin-top:4px; color:var(--muted); font-size:9px; }
+.react-member-copy > small { display:block; margin-top:4px; color:var(--muted); font-size:10px; }
 .react-member-description { display:-webkit-box; min-height:44px; margin-top:14px; overflow:hidden; color:var(--ink-soft); font-size:10px; line-height:1.5; -webkit-box-orient:vertical; -webkit-line-clamp:3; }
-.react-member-meta { display:grid; margin-top:13px; gap:6px; color:var(--muted); font-size:9px; }
+.react-member-meta { display:grid; margin-top:13px; gap:6px; color:var(--muted); font-size:10px; }
 .react-member-meta span { display:flex; min-width:0; align-items:center; gap:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .react-member-meta svg { width:13px; height:13px; flex:0 0 auto; color:var(--primary); }
 .react-member-arrow { width:17px; height:17px; margin-top:4px; color:var(--muted-light); transition:transform var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard); }
@@ -26,7 +26,7 @@
 .react-member-card footer { display:flex; min-height:52px; padding:9px 12px 9px 18px; align-items:center; justify-content:space-between; gap:10px; border-top:1px solid var(--line); background:var(--surface-subtle); }
 .react-member-card footer .button svg { width:14px; height:14px; }
 .react-member-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; }
-.react-member-relationship { display:inline-flex; min-height:24px; padding:4px 8px; align-items:center; border-radius:999px; font-size:8px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; }
+.react-member-relationship { display:inline-flex; min-height:26px; padding:4px 8px; align-items:center; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; }
 .react-member-relationship.is-primary { color:var(--primary-text); background:var(--primary-soft); }
 .react-member-relationship.is-success { color:var(--success); background:var(--success-soft); }
 .react-member-relationship.is-warning { color:var(--warning); background:var(--warning-soft); }

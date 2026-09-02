@@ -215,11 +215,13 @@ body {
 .react-login-remember {
   position: relative;
   display: grid;
+  min-height: var(--control-sm, 36px);
+  padding-block: 0.35rem;
   grid-template-columns: 1.1rem minmax(0, 1fr);
   align-items: center;
   gap: 0.65rem;
   color: #52617a;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   line-height: 1.45;
   cursor: pointer;
   user-select: none;

@@ -2,7 +2,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 20px;
+  gap: var(--space-5, 20px);
 }
 
 .ui-workspace-heading {
@@ -14,16 +14,25 @@
   margin: 0;
 }
 
+.ui-workspace-heading h3 {
+  color: var(--ink);
+  font-size: var(--type-screen-title, 20px);
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
 .ui-workspace-heading .muted {
-  margin-top: 6px;
-  max-width: 70ch;
+  margin-top: var(--space-2, 8px);
+  max-width: 68ch;
+  font-size: var(--type-supporting, 12px);
 }
 
 .ui-workspace-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: var(--space-2, 8px);
   flex-wrap: wrap;
 }
 
@@ -31,7 +40,9 @@
   display: flex;
   width: fit-content;
   padding: 3px;
+  gap: 2px;
   border: 1px solid var(--line);
+  border-radius: var(--radius-md, 9px);
   background: var(--surface-subtle);
 }
 
@@ -41,9 +52,13 @@
   justify-content: center;
   gap: 6px;
   border: 0;
+  min-height: var(--control-sm, 36px);
   padding: 8px 12px;
+  border-radius: var(--radius-sm, 6px);
   color: var(--muted);
   background: transparent;
+  font-size: var(--type-label, 11px);
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -68,8 +83,10 @@
 
 .ui-query-notice {
   display: flex;
+  min-height: var(--control-md, 40px);
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2, 8px);
+  font-size: var(--type-supporting, 12px);
 }
 
 @media (max-width: 720px) {

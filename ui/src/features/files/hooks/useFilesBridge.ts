@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { FileItem } from '../files-api';
 import { filesApi } from '../files-api';
 import { normalizeFilePath, previewKind } from '../files-model';
+import { markScreenReady } from '../../shell/screen-ready';
 
 interface NavigationBridge {
   volume: string;
@@ -44,7 +45,9 @@ export function useFilesBridge({ navigation, onPreview, onInfo, resolveItem }: {
     };
     window.addEventListener('remotee-react-files-navigate', navigate);
     window.addEventListener('remotee-react-files-preview', preview);
+    const clearReady = markScreenReady('files');
     return () => {
+      clearReady();
       window.removeEventListener('remotee-react-files-navigate', navigate);
       window.removeEventListener('remotee-react-files-preview', preview);
     };

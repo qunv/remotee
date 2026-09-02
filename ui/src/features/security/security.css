@@ -13,7 +13,7 @@
 .react-security-posture-metrics > div { min-width: 50px; text-align: right; }
 .react-security-posture-metrics strong, .react-security-posture-metrics small { display: block; }
 .react-security-posture-metrics strong { color: var(--ink); font-size: 1.25rem; }
-.react-security-posture-metrics small { color: var(--muted); font-size: 9px; font-weight: 800; text-transform: uppercase; }
+.react-security-posture-metrics small { color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; }
 .react-security-checklist { overflow: hidden; padding: 0; }
 .react-security-checklist > header, .react-security-panel > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.1rem; border-bottom: 1px solid var(--line); }
 .react-security-checklist h3, .react-security-panel h3 { margin: 0; color: var(--ink); }
@@ -48,7 +48,7 @@
 .react-security-list article > div > div { display: flex; align-items: center; gap: .5rem; }
 .react-security-list strong, .react-security-list small { display: block; overflow-wrap: anywhere; }
 .react-security-list small { margin-top: .2rem; color: var(--muted); }
-.react-security-state { display: inline-flex !important; width: fit-content; min-height: 22px; align-items: center; border-radius: 999px; padding: .15rem .5rem; color: var(--muted); background: var(--surface-subtle); font-size: 9px; font-weight: 800; text-transform: uppercase; }
+.react-security-state { display: inline-flex !important; width: fit-content; min-height: 24px; align-items: center; border-radius: 999px; padding: .2rem .55rem; color: var(--muted); background: var(--surface-subtle); font-size: 10px; font-weight: 800; text-transform: uppercase; }
 .react-security-state.is-active { color: var(--success); background: var(--success-soft); }
 .react-security-empty { padding: 1.2rem; color: var(--muted); text-align: center; }
 .react-security-empty.is-error { color: var(--danger); }
@@ -65,7 +65,7 @@
 .react-security-modal > header { position: sticky; z-index: 2; top: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.15rem; border-bottom: 1px solid var(--line); background: var(--surface); }
 .react-security-modal h3 { margin: 0; color: var(--ink); }
 .react-security-modal > header .muted { margin: .25rem 0 0; }
-.react-security-modal > header > button { display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 10px; color: var(--muted); background: var(--surface-subtle); cursor: pointer; }
+.react-security-modal > header > button { display: grid; width: var(--control-sm, 36px); height: var(--control-sm, 36px); place-items: center; border: 0; border-radius: 10px; color: var(--muted); background: var(--surface-subtle); cursor: pointer; }
 .react-security-modal > header svg { width: 18px; }
 .react-security-form { display: grid; gap: .9rem; padding: 1rem 1.15rem; }
 .react-security-form > label { display: grid; gap: .4rem; color: var(--ink-soft); font-weight: 650; }

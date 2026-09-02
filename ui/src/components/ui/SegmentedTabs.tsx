@@ -17,7 +17,7 @@ interface SegmentedTabsProps<T extends string> {
 
 export function SegmentedTabs<T extends string>({ value, items, onChange, ariaLabel, className = '', dataAttribute }: SegmentedTabsProps<T>) {
   return (
-    <nav className={`ui-segmented-tabs ${className}`.trim()} aria-label={ariaLabel}>
+    <div className={`ui-segmented-tabs ${className}`.trim()} role="group" aria-label={ariaLabel}>
       {items.map((item) => {
         const data = dataAttribute ? { [dataAttribute]: item.value } : {};
         return (
@@ -35,6 +35,6 @@ export function SegmentedTabs<T extends string>({ value, items, onChange, ariaLa
           </button>
         );
       })}
-    </nav>
+    </div>
   );
 }

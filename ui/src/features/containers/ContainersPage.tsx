@@ -4,6 +4,7 @@ import { Boxes, Layers3, RefreshCw, ServerCog } from 'lucide-react';
 import { QueryNotice, SegmentedTabs, WorkspaceHeader } from '../../components/ui';
 import type { RemoteeUser } from '../../lib/api';
 import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
+import { markScreenReady } from '../shell/screen-ready';
 import { ContainerCreateModal } from './ContainerCreateModal';
 import { ContainerWorkspace } from './ContainerWorkspace';
 import { dockerApi, type DockerImage, type DockerView, type StackHealthFilter } from './docker-api';
@@ -54,7 +55,9 @@ export function ContainersPage({ user }: { user: RemoteeUser }) {
     };
     window.addEventListener('remotee-react-containers-focus', focusContainer);
     window.addEventListener('remotee-react-stack-open', openStack);
+    const clearReady = markScreenReady('containers');
     return () => {
+      clearReady();
       window.removeEventListener('remotee-react-containers-focus', focusContainer);
       window.removeEventListener('remotee-react-stack-open', openStack);
     };

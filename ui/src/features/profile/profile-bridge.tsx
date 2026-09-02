@@ -1,9 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { RemoteeUser } from '../../lib/api';
 import { queryClient } from '../../lib/query-client';
-import { ProfilePage } from './ProfilePage';
+import { ScreenChunkFallback } from '../shell/ScreenChunkFallback';
 import { profileQueryKey } from './hooks/useProfile';
+
+const ProfilePage = lazy(() => import('./ProfilePage').then((module) => ({ default: module.ProfilePage })));
 
 let profileRoot: Root | null = null;
 let profileContainer: HTMLElement | null = null;
@@ -18,7 +21,7 @@ export function mountProfile(container: HTMLElement, user: RemoteeUser, profileI
   }
   profileRoot?.render(
     <QueryClientProvider client={queryClient}>
-      <ProfilePage user={user} profileId={activeProfileId} />
+      <Suspense fallback={<ScreenChunkFallback />}><ProfilePage user={user} profileId={activeProfileId} /></Suspense>
     </QueryClientProvider>,
   );
 }

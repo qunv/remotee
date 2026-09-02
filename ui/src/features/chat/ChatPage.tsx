@@ -3,6 +3,7 @@ import { MessageSquarePlus, RefreshCw } from 'lucide-react';
 import type { RemoteeUser } from '../../lib/api';
 import { useStandaloneI18n } from '../i18n/useStandaloneI18n';
 import { QueryNotice, WorkspaceHeader } from '../../components/ui';
+import { markScreenReady } from '../shell/screen-ready';
 import type { ChatAttachment, ChatConversation, ChatMessage, SendChatMessageInput } from './chat-api';
 import { confirmChatAction, chatToast } from './chat-feedback';
 import { useChatConversations } from './hooks/useChatConversations';
@@ -51,7 +52,11 @@ export function ChatPage({ user }: { user: RemoteeUser }) {
       setMobileConversationOpen(true);
     };
     window.addEventListener('remotee-react-chat-open-conversation', openConversation);
-    return () => window.removeEventListener('remotee-react-chat-open-conversation', openConversation);
+    const clearReady = markScreenReady('chat');
+    return () => {
+      clearReady();
+      window.removeEventListener('remotee-react-chat-open-conversation', openConversation);
+    };
   }, []);
 
   const selected = useMemo<ChatConversation | null>(() => conversations.find((conversation) => conversation.id === selectedId) ?? null, [conversations, selectedId]);

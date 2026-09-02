@@ -1,8 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { RemoteeUser } from '../../lib/api';
 import { queryClient } from '../../lib/query-client';
-import { DashboardPage } from './DashboardPage';
+import { ScreenChunkFallback } from '../shell/ScreenChunkFallback';
+
+const DashboardPage = lazy(() => import('./DashboardPage').then((module) => ({ default: module.DashboardPage })));
 
 let dashboardRoot: Root | null = null;
 let dashboardContainer: HTMLElement | null = null;
@@ -15,7 +18,7 @@ export function mountDashboard(container: HTMLElement, user: RemoteeUser): void 
   }
   dashboardRoot?.render(
     <QueryClientProvider client={queryClient}>
-      <DashboardPage user={user} />
+      <Suspense fallback={<ScreenChunkFallback />}><DashboardPage user={user} /></Suspense>
     </QueryClientProvider>,
   );
 }
