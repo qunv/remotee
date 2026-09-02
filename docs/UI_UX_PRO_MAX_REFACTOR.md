@@ -174,12 +174,13 @@ The accepted Phase 7 tree passes:
 - `make ui-review` across desktop/tablet/mobile;
 - `make full-gate` (UI check, standalone packaging check, Go race tests and Compose config validation).
 
-For a local full-gate run, export `.env` into the process first because `standalone-check` expects required Compose variables in the environment:
+For local smoke/full-gate runs, export `.env` into the process first because the smoke login and `standalone-check` expect required credentials/Compose variables in the environment:
 
 ```bash
 set -a
 . ./.env
 set +a
+make smoke
 make full-gate
 ```
 
