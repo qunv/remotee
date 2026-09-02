@@ -21,7 +21,15 @@ export function SegmentedTabs<T extends string>({ value, items, onChange, ariaLa
       {items.map((item) => {
         const data = dataAttribute ? { [dataAttribute]: item.value } : {};
         return (
-          <button className={value === item.value ? 'is-active' : ''} type="button" onClick={() => onChange(item.value)} key={item.value} {...data}>
+          <button
+            className={value === item.value ? 'is-active' : ''}
+            type="button"
+            onClick={() => onChange(item.value)}
+            aria-label={item.label}
+            aria-pressed={value === item.value}
+            key={item.value}
+            {...data}
+          >
             {item.icon}
             <span>{item.label}</span>
           </button>

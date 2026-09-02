@@ -130,7 +130,7 @@ button {
 
 .eyebrow {
   margin: 0 0 6px;
-  color: #8995a9;
+  color: var(--muted-light);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.13em;
@@ -543,7 +543,7 @@ input:disabled {
 
 .button-danger {
   border-color: #f6d2d9;
-  color: #ca3d50;
+  color: var(--danger);
   background: var(--danger-soft);
 }
 
@@ -782,7 +782,7 @@ input:disabled {
 }
 
 .details-list dt {
-  color: #778398;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -1273,6 +1273,7 @@ input:disabled {
 .interface-chip.is-primary { border-color: #bed0fa; background: var(--primary-soft); }
 .interface-chip b { padding: 2px 4px; border-radius: 4px; color: #3564d4; background: rgba(255, 255, 255, 0.62); font-size: 7px; text-transform: uppercase; }
 .interface-chip small { color: var(--muted); font-size: 8px; font-weight: 580; }
+.interface-chip.is-primary small { color: var(--muted-on-primary-soft); }
 
 /* -------------------------------------------------------------------------- */
 /* Tables and states                                                           */
@@ -1282,7 +1283,7 @@ input:disabled {
   min-height: 27px;
   margin-top: 8px;
   padding: 0 10px;
-  color: #627087;
+  color: var(--status-neutral);
   background: #edf1f6;
 }
 
@@ -1439,7 +1440,7 @@ input:disabled {
   max-width: 380px;
   margin-top: 1px;
   overflow: hidden;
-  color: #8490a4;
+  color: var(--muted-light);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2334,7 +2335,7 @@ button.file-grid-main:hover .file-grid-copy strong {
 .container-count small {
   display: block;
   margin-top: 1px;
-  color: #8490a4;
+  color: var(--muted-light);
   font-size: 11px;
 }
 
@@ -2387,7 +2388,7 @@ table {
 th {
   padding: 13px 17px;
   border-bottom: 1px solid var(--line);
-  color: #7c8799;
+  color: var(--muted);
   background: #fafbfd;
   font-size: 10px;
   font-weight: 800;
@@ -2430,7 +2431,7 @@ tbody tr:last-child td {
 .table-secondary {
   display: block;
   margin-top: 3px;
-  color: #8b96a8;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.45;
 }
@@ -5371,7 +5372,7 @@ member directory and profile                                      */
 .stack-card-title p { margin: 3px 0 0; overflow: hidden; color: var(--muted-light); font: 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
 .stack-runtime-pill { display: inline-flex; min-height: 23px; padding: 0 8px; flex: 0 0 auto; align-items: center; gap: 5px; border-radius: 999px; font-size: 9px; font-weight: 760; }
 .stack-runtime-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.stack-runtime-pill.is-running { color: #13805e; background: var(--success-soft); }
+.stack-runtime-pill.is-running { color: var(--success); background: var(--success-soft); }
 .stack-runtime-pill.is-partial { color: #a56b11; background: var(--warning-soft); }
 .stack-runtime-pill.is-stopped { color: #b04949; background: var(--danger-soft); }
 .stack-runtime-pill.is-idle { color: #6c778a; background: var(--surface-subtle); }
@@ -5868,7 +5869,7 @@ member directory and profile                                      */
   align-items: center;
   border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--line));
   border-radius: 999px;
-  color: var(--primary);
+  color: var(--primary-text);
   background: var(--primary-soft);
   font-size: 9px;
   font-weight: 800;

@@ -31,7 +31,7 @@
   cursor: pointer;
 }
 .private-drive-nav button:hover { color: var(--ink); background: var(--surface-subtle); }
-.private-drive-nav button.is-active { color: var(--primary); background: var(--primary-soft); }
+.private-drive-nav button.is-active { color: var(--primary-text); background: var(--primary-soft); }
 .private-drive-nav button span { font-size: 15px; }
 .private-drive-search {
   display: grid;

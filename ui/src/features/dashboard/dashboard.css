@@ -128,7 +128,7 @@
 .react-chart-footer > span:last-child { text-align:right; }
 .react-chart-footer div { display:flex; gap:4px; }
 .react-chart-footer button { padding:3px 7px; border:1px solid var(--line); border-radius:6px; color:var(--muted); background:var(--surface); font-size:8px; cursor:pointer; }
-.react-chart-footer button.is-active { border-color:var(--primary); color:var(--primary); background:var(--primary-soft); }
+.react-chart-footer button.is-active { border-color:var(--primary); color:var(--primary-text); background:var(--primary-soft); }
 .network-speed svg { width:18px; height:18px; }
 .engine-dot.is-offline { background:var(--danger); box-shadow:0 0 0 4px var(--danger-soft); }
 .quick-panel .panel-heading > svg { width:20px; height:20px; color:var(--primary); }

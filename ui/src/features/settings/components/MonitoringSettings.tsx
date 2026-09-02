@@ -19,5 +19,5 @@ export function MonitoringSettings({ preferences, onChange }: { preferences: UiP
 }
 
 function Threshold({ id, outputId, title, minimum, maximum, value, onChange }: { id: string; outputId: string; title: string; minimum: number; maximum: number; value: number; onChange: (value: number) => void }) {
-  return <label><span><strong>{title}</strong><output id={outputId}>{value}%</output></span><input id={id} type="range" min={minimum} max={maximum} step={1} value={value} onChange={(event) => onChange(Number(event.target.value))} /></label>;
+  return <label><span><strong>{title}</strong><output id={outputId}>{value}%</output></span><input id={id} type="range" aria-label={title} min={minimum} max={maximum} step={1} value={value} onChange={(event) => onChange(Number(event.target.value))} /></label>;
 }

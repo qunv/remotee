@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowRight,
   Boxes,
+  Check,
   KeyRound,
   Languages,
   LoaderCircle,
@@ -197,7 +198,7 @@ export function LoginPage() {
       <label className="react-language-picker">
         <Languages className="size-4" aria-hidden="true" />
         <span>{text.language}</span>
-        <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+        <select aria-label={text.language} value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
           <option value="vi">Tiếng Việt</option>
           <option value="en">English</option>
         </select>
@@ -222,22 +223,26 @@ export function LoginPage() {
         </aside>
 
         <form className="react-login-card" onSubmit={submit} aria-busy={loginMutation.isPending}>
-          <div>
-            <p className="text-xs font-semibold tracking-[0.22em] text-blue-600">{text.command}</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">{text.title}</h2>
-            <p className="mt-3 leading-6 text-slate-600">{text.detail}</p>
+          <header className="react-login-card-header">
+            <p className="react-login-kicker">{text.command}</p>
+            <h2>{text.title}</h2>
+            <p>{text.detail}</p>
+          </header>
+
+          <div className="react-login-fields">
+            <label className="react-field">
+              <span>{text.username}</span>
+              <div><UserRound className="size-5" aria-hidden="true" /><input autoFocus={!username} autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={text.usernamePlaceholder} required /></div>
+            </label>
+            <label className="react-field">
+              <span>{text.password}</span>
+              <div><KeyRound className="size-5" aria-hidden="true" /><input autoFocus={Boolean(username)} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={text.passwordPlaceholder} required /></div>
+            </label>
           </div>
 
-          <label className="react-field">
-            <span>{text.username}</span>
-            <div><UserRound className="size-5" aria-hidden="true" /><input autoFocus={!username} autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={text.usernamePlaceholder} required /></div>
-          </label>
-          <label className="react-field">
-            <span>{text.password}</span>
-            <div><KeyRound className="size-5" aria-hidden="true" /><input autoFocus={Boolean(username)} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={text.passwordPlaceholder} required /></div>
-          </label>
-          <label className="flex cursor-pointer items-center gap-3 text-sm text-slate-600">
-            <input className="size-4 rounded border-slate-300" type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+          <label className="react-login-remember">
+            <input className="react-login-checkbox" type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+            <span className="react-login-checkmark" aria-hidden="true"><Check /></span>
             <span>{text.remember}</span>
           </label>
 
@@ -247,7 +252,7 @@ export function LoginPage() {
             <span>{loginMutation.isPending ? text.signingIn : text.signIn}</span>
             {loginMutation.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowRight className="size-5" />}
           </button>
-          <div className="flex items-start gap-2 rounded-xl bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-500"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" />{text.trust}</div>
+          <div className="react-login-trust"><ShieldCheck aria-hidden="true" />{text.trust}</div>
         </form>
       </section>
     </main>

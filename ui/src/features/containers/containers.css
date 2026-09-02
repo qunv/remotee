@@ -23,7 +23,7 @@
 .stack-filter-bar { display:flex; overflow-x:auto; gap:5px; scrollbar-width:none; }
 .stack-filter-bar::-webkit-scrollbar { display:none; }
 .stack-filter-bar button { min-height:30px; padding:5px 9px; border:1px solid var(--line); border-radius:7px; color:var(--muted); background:var(--surface); font-size:9px; font-weight:750; white-space:nowrap; cursor:pointer; }
-.stack-filter-bar button.is-active { border-color:color-mix(in srgb,var(--primary) 38%,var(--line)); color:var(--primary); background:var(--primary-soft); }
+.stack-filter-bar button.is-active { border-color:color-mix(in srgb,var(--primary) 38%,var(--line)); color:var(--primary-text); background:var(--primary-soft); }
 .managed-stacks-stage.operations-stage { min-width:0; }
 .stack-stage-heading { margin:2px 0 9px; }
 .stack-stage-heading h3 { margin:0; color:var(--ink); font-size:13px; }
@@ -131,7 +131,7 @@ body.react-domain-modal-open { overflow:hidden; }
 .react-containers-page .button svg,.react-containers-page .workspace-icon svg,.react-containers-page .docker-summary-icon svg { width:15px; height:15px; }
 .react-containers-page .docker-view-tabs { display:flex; width:fit-content; padding:3px; border:1px solid var(--line); background:var(--surface-subtle); }
 .react-containers-page .docker-view-tabs button { display:inline-flex; align-items:center; gap:6px; border:0; color:var(--muted); background:transparent; cursor:pointer; }
-.react-containers-page .docker-view-tabs button.is-active { color:var(--primary); background:var(--surface); box-shadow:var(--shadow-sm); }
+.react-containers-page .docker-view-tabs button.is-active { color:var(--primary-text); background:var(--surface); box-shadow:var(--shadow-sm); }
 .react-containers-page .docker-view-tabs svg { width:14px; height:14px; }
 .react-containers-page .is-spinning { animation:react-docker-spin .8s linear infinite; }
 @keyframes react-docker-spin { to { transform:rotate(360deg); } }

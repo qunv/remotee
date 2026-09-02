@@ -40,6 +40,7 @@
 .react-security-list { display: grid; }
 .react-security-list > article { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; align-items: center; gap: .8rem; min-height: 72px; padding: .8rem 1rem; border-top: 1px solid var(--line); background: var(--surface); }
 .react-security-list > article.is-current { box-shadow: inset 3px 0 var(--primary); background: var(--primary-soft); }
+.react-security-list > article.is-current small { color: var(--muted-on-primary-soft); }
 .react-security-list > article.is-unread { box-shadow: inset 3px 0 var(--warning); }
 .react-security-list > article > span:first-child { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 11px; color: var(--primary); background: var(--primary-soft); }
 .react-security-list svg { width: 18px; }

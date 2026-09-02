@@ -48,7 +48,7 @@
 }
 
 .ui-segmented-tabs button.is-active {
-  color: var(--primary);
+  color: var(--primary-text);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
@@ -59,6 +59,11 @@
   width: 15px;
   height: 15px;
   flex: 0 0 auto;
+}
+
+.table-wrap:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .ui-query-notice {

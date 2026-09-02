@@ -17,6 +17,7 @@ export function Topbar({ activeScreen, onOpenCommandPalette }: { activeScreen: S
   const hostname = window.location.hostname || 'remotee-server';
   const localEnvironment = ['localhost', '127.0.0.1', '::1'].includes(hostname) || hostname.endsWith('.local');
   const themeLabel = t(dark ? 'shell.lightMode' : 'shell.darkMode', {}, { defaultValue: dark ? 'Giao diện sáng' : 'Giao diện tối' });
+  const commandLabel = t('shell.commandPlaceholder', {}, { defaultValue: 'Tìm kiếm hoặc chạy lệnh…' });
 
   return (
     <header className="topbar">
@@ -32,9 +33,9 @@ export function Topbar({ activeScreen, onOpenCommandPalette }: { activeScreen: S
         <div className="topbar-title"><p id="page-kicker" className="eyebrow">{kicker}</p><h2 id="page-title">{title}</h2></div>
       </div>
 
-      <button id="command-palette-trigger" className="command-palette-trigger" type="button" aria-haspopup="dialog" aria-controls="command-palette-backdrop" onClick={() => onOpenCommandPalette()}>
+      <button id="command-palette-trigger" className="command-palette-trigger" type="button" aria-haspopup="dialog" aria-controls="command-palette-backdrop" aria-label={commandLabel} onClick={() => onOpenCommandPalette()}>
         <span className="command-palette-trigger-icon" aria-hidden="true"><Search /></span>
-        <span className="command-palette-trigger-text">{t('shell.commandPlaceholder', {}, { defaultValue: 'Tìm kiếm hoặc chạy lệnh…' })}</span>
+        <span className="command-palette-trigger-text">{commandLabel}</span>
         <kbd>Ctrl K</kbd>
       </button>
 
