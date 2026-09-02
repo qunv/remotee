@@ -136,7 +136,7 @@
 }
 .private-drive-item-meta { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; color: var(--muted); font-size: 10px; }
 .private-drive-pill,
-.private-drive-tag-row span { padding: 5px 8px; border-radius: 999px; color: var(--primary); background: var(--primary-soft); font-size: 9px; font-weight: 780; }
+.private-drive-tag-row span { padding: 5px 8px; border-radius: 999px; color: var(--primary); background: var(--primary-soft); font-size: 10px; font-weight: 780; }
 .private-drive-empty { display: grid; min-height: 230px; padding: 30px; place-items: center; align-content: center; text-align: center; }
 .private-drive-empty > span { display: grid; width: 58px; height: 58px; margin-bottom: 15px; place-items: center; border-radius: 18px; color: var(--primary); background: var(--primary-soft); font-size: 26px; }
 .private-drive-empty strong { color: var(--ink); font-size: 13px; }
@@ -144,7 +144,7 @@
 .private-drive-tag-cloud { display: flex; flex-wrap: wrap; gap: 9px; }
 .private-drive-tag-cloud button { display: inline-flex; min-height: 40px; padding: 0 13px; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-soft); background: var(--surface); cursor: pointer; }
 .private-drive-tag-cloud button:hover { border-color: var(--primary); color: var(--primary); }
-.private-drive-tag-cloud b { display: grid; min-width: 22px; height: 22px; padding: 0 5px; place-items: center; border-radius: 999px; color: var(--primary); background: var(--primary-soft); font-size: 9px; }
+.private-drive-tag-cloud b { display: grid; min-width: 22px; height: 22px; padding: 0 5px; place-items: center; border-radius: 999px; color: var(--primary); background: var(--primary-soft); font-size: 10px; }
 .private-drive-duplicate-list { display: grid; gap: 13px; }
 .private-drive-duplicate-group { overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
 .private-drive-duplicate-group header { display: flex; padding: 14px 16px; align-items: center; justify-content: space-between; gap: 14px; background: var(--surface-subtle); }
@@ -156,7 +156,7 @@
 .private-drive-duplicate-group > button { display: flex; width: 100%; padding: 12px 16px; align-items: center; justify-content: space-between; gap: 15px; border: 0; border-top: 1px solid var(--line); color: inherit; background: transparent; text-align: left; cursor: pointer; }
 .private-drive-duplicate-group > button:hover { background: var(--surface-subtle); }
 .private-drive-duplicate-group > button span { color: var(--ink-soft); font-size: 11px; }
-.private-drive-duplicate-group > button small { color: var(--muted); font-size: 9px; }
+.private-drive-duplicate-group > button small { color: var(--muted); font-size: 10px; }
 .private-drive-request-list { display: grid; gap: 12px; }
 .private-drive-request-list article { padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
 .private-drive-request-list h4 { margin: 8px 0 4px; color: var(--ink); font-size: 14px; }
@@ -164,7 +164,7 @@
 .private-drive-request-list dl { display: grid; margin: 14px 0; overflow: hidden; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 10px; }
 .private-drive-request-list dl div { padding: 10px 12px; border-right: 1px solid var(--line); }
 .private-drive-request-list dl div:last-child { border-right: 0; }
-.private-drive-request-list dt { color: var(--muted); font-size: 9px; }
+.private-drive-request-list dt { color: var(--muted); font-size: 10px; }
 .private-drive-request-list dd { margin: 3px 0 0; color: var(--ink-soft); font-size: 11px; font-weight: 750; overflow-wrap: anywhere; }
 .private-drive-request-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .private-drive-request-form { padding: 4px; }
@@ -200,7 +200,7 @@
 .private-drive-request-intro p { display: block; }
 .private-drive-request-intro strong { color: var(--ink); font-size: 13px; }
 .private-drive-request-intro p { margin: 4px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
-.private-drive-form-grid label > small { color: var(--muted); font-size: 9px; font-weight: 520; line-height: 1.45; }
+.private-drive-form-grid label > small { color: var(--muted); font-size: 10px; font-weight: 520; line-height: 1.45; }
 .private-drive-optional {
   display: inline-flex;
   width: max-content;
@@ -210,7 +210,7 @@
   border-radius: 999px;
   color: var(--primary);
   background: var(--primary-soft);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
   vertical-align: middle;
 }
@@ -249,7 +249,7 @@
 .private-drive-folder-picker > header > div:first-child { min-width: 0; }
 .private-drive-folder-picker > header span,
 .private-drive-folder-picker > header strong { display: block; }
-.private-drive-folder-picker > header span { color: var(--muted); font-size: 8px; font-weight: 850; letter-spacing: .1em; }
+.private-drive-folder-picker > header span { color: var(--muted); font-size: 10px; font-weight: 850; letter-spacing: .1em; }
 .private-drive-folder-picker > header strong { margin-top: 3px; overflow: hidden; color: var(--ink); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .private-drive-folder-picker > header > div:last-child { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 6px; }
 .private-drive-folder-list { display: grid; max-height: 260px; padding: 8px; overflow: auto; gap: 5px; }
@@ -274,13 +274,13 @@
 .private-drive-folder-list > button strong,
 .private-drive-folder-list > button small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .private-drive-folder-list > button strong { color: var(--ink-soft); font-size: 11px; }
-.private-drive-folder-list > button small { margin-top: 2px; color: var(--muted); font-size: 9px; }
+.private-drive-folder-list > button small { margin-top: 2px; color: var(--muted); font-size: 10px; }
 .private-drive-folder-list > button b { color: var(--muted); font-size: 18px; font-weight: 500; }
 .private-drive-folder-loading,
 .private-drive-folder-empty { display: grid; min-height: 112px; place-items: center; align-content: center; gap: 8px; color: var(--muted); text-align: center; font-size: 10px; }
 .private-drive-folder-empty > span { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 10px; color: var(--primary); background: var(--primary-soft); font-size: 17px; }
 .private-drive-folder-empty strong { color: var(--ink-soft); font-size: 11px; }
-.private-drive-folder-empty p { margin: 0; color: var(--muted); font-size: 9px; }
+.private-drive-folder-empty p { margin: 0; color: var(--muted); font-size: 10px; }
 .private-drive-check { display: flex !important; align-items: center; gap: 8px !important; }
 .private-drive-check input { width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; }
 .private-drive-created { display: grid; min-height: 280px; place-items: center; align-content: center; text-align: center; }
@@ -303,7 +303,7 @@
 .private-drive-version-list strong,
 .private-drive-version-list small { display: block; }
 .private-drive-version-list strong { color: var(--ink-soft); font-size: 11px; }
-.private-drive-version-list small { margin-top: 3px; color: var(--muted); font-size: 9px; }
+.private-drive-version-list small { margin-top: 3px; color: var(--muted); font-size: 10px; }
 .private-drive-version-list article > div:last-child { display: flex; flex-wrap: wrap; gap: 6px; }
 .private-drive-event-list article { display: flex; padding: 9px 10px; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
 .private-drive-event-list article:last-child { border-bottom: 0; }
@@ -311,7 +311,7 @@
 .private-drive-event-list strong,
 .private-drive-event-list small { display: block; }
 .private-drive-event-list strong { color: var(--ink-soft); font-size: 10px; }
-.private-drive-event-list small { margin-top: 2px; color: var(--muted); font-size: 9px; }
+.private-drive-event-list small { margin-top: 2px; color: var(--muted); font-size: 10px; }
 .private-drive-checksum { display: grid; min-height: 260px; place-items: center; align-content: center; text-align: center; }
 .private-drive-checksum > span { display: grid; width: 56px; height: 56px; place-items: center; border-radius: 17px; color: var(--primary); background: var(--primary-soft); font-size: 25px; }
 .private-drive-checksum h4 { margin: 14px 0 8px; color: var(--ink); }
@@ -334,7 +334,7 @@
 .private-drive-brand-grid { padding-top: 0; }
 .private-drive-share-grid label,
 .private-drive-brand-grid label { margin: 0; }
-.private-drive-share-grid small { color: var(--muted); font-size: 9px; }
+.private-drive-share-grid small { color: var(--muted); font-size: 10px; }
 .private-drive-brand-message { grid-column: 1 / -1; }
 @media (max-width: 760px) {
   .private-drive-search { grid-template-columns: auto minmax(120px, 1fr) auto; }
@@ -462,10 +462,10 @@
 .private-drive-request-section-heading strong,
 .private-drive-request-advanced summary strong { color: var(--ink); font-size: 11px; }
 .private-drive-request-section-heading small,
-.private-drive-request-advanced summary small { margin-top: 2px; color: var(--muted); font-size: 9px; font-weight: 560; }
+.private-drive-request-advanced summary small { margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 560; }
 .private-drive-request-form .private-drive-form-grid { gap: 11px 12px; }
 .private-drive-request-form .private-drive-form-grid label { gap: 5px; }
-.private-drive-request-form .private-drive-form-grid label > small { color: var(--muted); font-size: 8.5px; font-weight: 560; line-height: 1.45; }
+.private-drive-request-form .private-drive-form-grid label > small { color: var(--muted); font-size: 10px; font-weight: 560; line-height: 1.45; }
 .private-drive-request-form input,
 .private-drive-request-form textarea { border-color: var(--line-strong, var(--line)); }
 .private-drive-request-form input:focus,
@@ -494,7 +494,7 @@
   background: var(--surface-subtle);
 }
 .private-drive-request-advanced-body > label { display: grid; gap: 5px; color: var(--ink-soft); font-size: 10px; font-weight: 720; }
-.private-drive-request-advanced-body > label > small { color: var(--muted); font-size: 8.5px; font-weight: 560; }
+.private-drive-request-advanced-body > label > small { color: var(--muted); font-size: 10px; font-weight: 560; }
 .private-drive-color-field input[type="color"] {
   width: 74px !important;
   min-width: 74px !important;
@@ -548,7 +548,7 @@
 .private-drive-request-sender-option > span strong,
 .private-drive-request-sender-option > span small { display: block; }
 .private-drive-request-sender-option > span strong { color: var(--ink); font-size: 10px; }
-.private-drive-request-sender-option > span small { margin-top: 2px; color: var(--muted); font-size: 8.5px; font-weight: 560; }
+.private-drive-request-sender-option > span small { margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 560; }
 .private-drive-optional {
   display: inline-flex;
   width: fit-content;
@@ -558,7 +558,7 @@
   border-radius: 999px;
   color: var(--muted);
   background: var(--surface-subtle);
-  font-size: 7.5px;
+  font-size: 10px;
   font-weight: 780;
   vertical-align: middle;
 }
@@ -597,7 +597,7 @@
 .private-drive-index-note strong,
 .private-drive-index-note p { display: block; margin: 0; }
 .private-drive-index-note strong { font-size: 11px; }
-.private-drive-index-note p { margin-top: 3px; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.private-drive-index-note p { margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 
 
 /* File type icons and whole-row interaction for Private Drive results */
@@ -695,7 +695,7 @@
 .private-drive-request-list p { margin-top: 4px; color: var(--muted); }
 .private-drive-request-list dl { display: grid; margin: 12px 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .private-drive-request-list dl div { padding: 9px; border-radius: 8px; background: var(--surface-subtle); }
-.private-drive-request-list dt { color: var(--muted); font-size: 8px; font-weight: 800; text-transform: uppercase; }
+.private-drive-request-list dt { color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; }
 .private-drive-request-list dd { margin: 4px 0 0; overflow-wrap: anywhere; }
 .private-drive-request-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
 .private-drive-inspector > section > header h4 { margin: 0; }

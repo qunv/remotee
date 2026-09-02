@@ -133,3 +133,54 @@ Findings found by this reviewer should be fixed or explicitly classified before 
 5. Forms, feedback and overlay consistency.
 6. Performance, motion and bundle splitting.
 7. Full Playwright regression and final cleanup of legacy overrides.
+
+## Completion report — 2026-09-02
+
+All seven phases are complete. The main UI refactor and performance checkpoint is commit `72c770a` (`feat(ui): complete pro max refactor and performance polish`). Phase 7 then performs the final static cleanup, dependency audit, regression gates and documentation pass.
+
+### Performance result
+
+Production Vite output changed from one large authenticated JavaScript payload into route/screen chunks:
+
+- initial JS: about **1,193.5 kB → 218.7 kB** uncompressed (about 82% smaller);
+- initial JS gzip: about **309.3 kB → 68.7 kB** (about 78% smaller);
+- Docker screen: about **467.2 kB → 179.6 kB** before terminal runtime;
+- xterm runtime: about **287.3 kB**, now loaded only when an actual terminal session is opened;
+- Files, Chat, Security, Settings, Profile, Access, Activity and Members are independent lazy screen chunks;
+- login and authenticated application shells are split at the app-route boundary.
+
+Cold bridge actions that depend on lazy screens use a bounded screen-ready handshake, so actions such as opening a stack, navigating/previewing a file and opening a conversation are not lost while a chunk is loading.
+
+### Final visual and accessibility result
+
+The Phase 7 static sweep removes all active CSS font declarations below 10 px. `ui/legacy/retired/` is intentionally excluded because it is not part of the active interface. This closes readability gaps in deep surfaces that are not always visible in a route-level screenshot, including Docker automation/scale details, chat PiP, private-drive dialogs and legacy file/stack overlays.
+
+The final `make ui-review` run covers 11 routes on desktop, tablet and mobile and produces 33 route screenshots. Final structured reports are:
+
+- desktop: **0 critical / 0 high / 0 medium / 0 low**;
+- tablet: **0 critical / 0 high / 0 medium / 0 low**;
+- mobile: **0 critical / 0 high / 0 medium / 0 low**.
+
+The Playwright matrix reports 8 executed tests passed and 4 intentional skips because bundle-loading and reduced-motion contract checks run only once on the desktop project.
+
+### Final engineering gates
+
+The accepted Phase 7 tree passes:
+
+- `npm ci`;
+- full `npm audit` with **0 vulnerabilities** after moving the Vite/PostCSS transitive `nanoid` lock to 3.3.18;
+- `npm run check` (TypeScript + production Vite build);
+- `make smoke` against the local Go-only stack;
+- `make ui-review` across desktop/tablet/mobile;
+- `make full-gate` (UI check, standalone packaging check, Go race tests and Compose config validation).
+
+For a local full-gate run, export `.env` into the process first because `standalone-check` expects required Compose variables in the environment:
+
+```bash
+set -a
+. ./.env
+set +a
+make full-gate
+```
+
+Phase 7 acceptance requires a clean `git diff --check`, zero active `<10px` typography declarations, zero Playwright findings on all three viewports, successful smoke/full gates, and a reviewed final diff before push.
