@@ -99,8 +99,8 @@ docker inspect "$postgres_container" >/dev/null
   echo "PostgreSQL container is not running: $postgres_container" >&2
   exit 1
 }
-database_user="${REMOTEE_DATABASE_USER:-tuandvm}"
-database_name="${REMOTEE_DATABASE_NAME:-benzen-database}"
+database_user="${REMOTEE_DATABASE_USER:-remotee}"
+database_name="${REMOTEE_DATABASE_NAME:-remotee}"
 docker exec "$postgres_container" pg_isready -U "$database_user" -d "$database_name" >/dev/null
 schema_present="$(docker exec "$postgres_container" psql -At -v ON_ERROR_STOP=1 -U "$database_user" -d "$database_name" -c "SELECT to_regclass('public.app_users') IS NOT NULL")"
 if [[ "$schema_present" != t ]]; then

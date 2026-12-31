@@ -20,8 +20,8 @@ EOF
 
 backup_dir="$1"
 postgres_container="${REMOTEE_POSTGRES_CONTAINER:-remotee_postgres}"
-database_user="${REMOTEE_DATABASE_USER:-tuandvm}"
-live_database="${REMOTEE_DATABASE_NAME:-benzen-database}"
+database_user="${REMOTEE_DATABASE_USER:-remotee}"
+live_database="${REMOTEE_DATABASE_NAME:-remotee}"
 target_database="${REMOTEE_DRILL_DATABASE_NAME:-remotee_restore_drill_$(date -u +%Y%m%d%H%M%S)_$$}"
 started_at="$(date +%s)"
 

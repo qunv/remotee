@@ -65,6 +65,8 @@ make smoke
 
 `REMOTEE_BOOTSTRAP_ADMIN_PASSWORD` is used only when the database has no active administrator. Supply it for the first startup of a fresh database, then remove it from `.env` or the production runtime environment after the administrator has been created. Existing installations with an active admin do not require it.
 
+`REMOTEE_DATABASE_NAME` and `REMOTEE_DATABASE_USER` default to `remotee`. If your database was created with other names, keep both variables set to those names in `.env` or the production environment: changing them does not rename the database.
+
 Database schema được quản lý bằng các migration tăng dần trong `db/migrations/`. Go migrator lưu checksum, từ chối thay đổi migration đã áp dụng và chạy lại an toàn; `001_init.sql` vẫn là baseline còn mọi capability mới dùng migration mới.
 
 Để chứng minh project không đọc bất kỳ file nào từ thư mục cha:

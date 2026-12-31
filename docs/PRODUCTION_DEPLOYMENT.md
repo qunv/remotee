@@ -52,8 +52,8 @@ Các biến bắt buộc:
 ```bash
 REMOTEE_DATABASE_HOST=postgres
 REMOTEE_DATABASE_PORT=5432
-REMOTEE_DATABASE_NAME=benzen-database
-REMOTEE_DATABASE_USER=tuandvm
+REMOTEE_DATABASE_NAME=remotee
+REMOTEE_DATABASE_USER=remotee
 REMOTEE_DATABASE_PASSWORD=<strong value>
 REMOTEE_SECURITY_SECRET=<independent random value>
 REMOTEE_METRICS_TOKEN=<independent random value>

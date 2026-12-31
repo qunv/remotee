@@ -4,7 +4,7 @@ set -euo pipefail
 postgres_container="${SMOKE_POSTGRES_CONTAINER:-remotee_local_postgres}"
 network="${SMOKE_DOCKER_NETWORK:-remotee_local}"
 image="${SMOKE_APP_IMAGE:-remotee:local}"
-user="${REMOTEE_DATABASE_USER:-tuandvm}"
+user="${REMOTEE_DATABASE_USER:-remotee}"
 password="${REMOTEE_DATABASE_PASSWORD:?set REMOTEE_DATABASE_PASSWORD}"
 database="remotee_backup_smoke_${RANDOM}_$$"
 temporary="$(mktemp -d)"

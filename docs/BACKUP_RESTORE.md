@@ -94,8 +94,8 @@ Tạo bundle vào một thư mục trống:
 
 ```bash
 REMOTEE_POSTGRES_CONTAINER=remotee_postgres \
-REMOTEE_DATABASE_USER=tuandvm \
-REMOTEE_DATABASE_NAME=benzen-database \
+REMOTEE_DATABASE_USER=remotee \
+REMOTEE_DATABASE_NAME=remotee \
 REMOTEE_WORKSPACE_ROOT=/home/ubuntu/Workspace \
 ./tools/backup-remotee.sh /secure/backups/remotee/$(date -u +%Y%m%dT%H%M%SZ)
 ```
@@ -109,8 +109,8 @@ Chạy drill trước mỗi release lớn và theo lịch vận hành:
 ```bash
 REMOTEE_DRILL_CONFIRM=DRILL \
 REMOTEE_POSTGRES_CONTAINER=remotee_postgres \
-REMOTEE_DATABASE_USER=tuandvm \
-REMOTEE_DATABASE_NAME=benzen-database \
+REMOTEE_DATABASE_USER=remotee \
+REMOTEE_DATABASE_NAME=remotee \
 ./tools/restore-drill-remotee.sh /secure/backups/remotee/<timestamp>
 ```
 
@@ -142,8 +142,8 @@ docker stop remotee_app
 REMOTEE_RESTORE_CONFIRM=RESTORE \
 REMOTEE_POSTGRES_CONTAINER=remotee_postgres \
 REMOTEE_APP_CONTAINER=remotee_app \
-REMOTEE_DATABASE_USER=tuandvm \
-REMOTEE_DATABASE_NAME=benzen-database \
+REMOTEE_DATABASE_USER=remotee \
+REMOTEE_DATABASE_NAME=remotee \
 REMOTEE_WORKSPACE_ROOT=/home/ubuntu/Workspace \
 ./tools/restore-remotee.sh /secure/backups/remotee/<timestamp>
 ```

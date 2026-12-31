@@ -4,7 +4,7 @@ set -euo pipefail
 postgres_container="${SMOKE_POSTGRES_CONTAINER:-remotee_local_postgres}"
 network="${SMOKE_DOCKER_NETWORK:-remotee_local}"
 image="${SMOKE_APP_IMAGE:-remotee:local}"
-user="${REMOTEE_DATABASE_USER:-tuandvm}"
+user="${REMOTEE_DATABASE_USER:-remotee}"
 password="${REMOTEE_DATABASE_PASSWORD:?set REMOTEE_DATABASE_PASSWORD}"
 database="remotee_migration_smoke_${RANDOM}_$$"
 expected_migration_count="$(find db/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d '[:space:]')"
