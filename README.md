@@ -196,3 +196,7 @@ remotee/
 ├── docs/
 └── test/smoke/
 ```
+
+## Giấy phép
+
+Remotee được phát hành theo [giấy phép MIT](LICENSE).
